@@ -3,8 +3,10 @@
 
 // エンジン機能をインクルード
 #include "Camera.h"
+#include "DebugParameter.h"
 
 #include "Application/Scene/Transition/Fade.h"
+#include "Application/Player/Player.h"
 
 class GameScene : public GameEngine::IScene {
 public:
@@ -44,15 +46,34 @@ public:
 	/// <returns></returns>
 	std::unique_ptr<ITransitionEffect> GetTransitionEffect() override { return std::make_unique<Fade>(); }
 
-private: // シーン機能
-
-	// メインカメラ
-	std::unique_ptr<GameEngine::Camera> mainCamera_;
-
 private:
 
 	/// <summary>
 	/// 入力のコマンドを設定する
 	/// </summary>
 	void InputRegisterCommand();
+
+	/// <summary>
+	/// カメラをプレイヤーに追従
+	/// </summary>
+	void UpdateFollowCamera();
+
+private: // シーン機能
+
+	// -- メインカメラ --
+	std::unique_ptr<GameEngine::Camera> mainCamera_;
+	// カメラのオフセット
+	Vector3 cameraOffset_ = { 0.0f,10.0f,-10.0f };
+	// 見下ろし角度
+	float cameraPitch_ = 0.785f;
+	// カメラの左右の角度
+	float cameraYaw_ = 0.0f;
+	// オフセットから角度を自動で計算するか
+	bool isAutoLookAt_ = true;
+	// パラメータ機能
+	GameEngine::DebugParameter debugParame_{ "FollowCamera" };
+
+	// プレイヤー
+	Player* player_ = nullptr;
+
 };

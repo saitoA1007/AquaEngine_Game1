@@ -5,6 +5,8 @@ using namespace GameEngine;
 
 #include "PostProcess/PostEffectData.h"
 
+#include <cmath>
+
 GameScene::~GameScene() {
 }
 
@@ -25,6 +27,19 @@ GameScene::GameScene() {
 	// ライトを設定
 	auto* light = renderQueue_->GetLightManager();
 	light->directionalLight_->directionalLightData_.intensity = 0.9f;
+
+
+	// プレイヤーを生成
+	auto* playerModel = modelManager_->GetNameByModel("sphere.obj");
+	player_ = gameObjectManager_->AddObject<Player>(inputCommand_, playerModel);
+
+	// カメラの調整値を登録
+	int index = 0;
+	debugParame_.Register("Offset", cameraOffset_, index++);
+	debugParame_.Register("Pitch", cameraPitch_, index++);
+	debugParame_.Register("Yaw", cameraYaw_, index++);
+	debugParame_.Register("IsAutoLookAt", isAutoLookAt_, index++);
+	debugParame_.Apply();
 }
 
 void GameScene::Initialize() {
@@ -33,6 +48,11 @@ void GameScene::Initialize() {
 }
 
 void GameScene::Update() {
+	// エディタで値が変更されたときだけ反映する
+	debugParame_.ApplyIfDirty();
+	// 追従カメラ更新
+	UpdateFollowCamera();
+
 	mainCamera_->Update();
 }
 
@@ -72,4 +92,22 @@ void GameScene::InputRegisterCommand() {
 	inputCommand_->RegisterCommand("RushCharge", { MouseBinding{ 1, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_X, PressType::kTrigger } });
 	// RushStartコマンド
 	inputCommand_->RegisterCommand("RushStart", { MouseBinding{ 1, PressType::kRelease }, PadButtonBinding{ XINPUT_GAMEPAD_X, PressType::kRelease } });
+}
+
+void GameScene::UpdateFollowCamera() {
+	if (!player_) return;
+
+	// オフセットからプレイヤーを向く角度を計算する
+	if (isAutoLookAt_) {
+		float horizontal = std::sqrt(cameraOffset_.x * cameraOffset_.x + cameraOffset_.z * cameraOffset_.z);
+		cameraPitch_ = std::atan2(cameraOffset_.y, horizontal);
+		cameraYaw_ = std::atan2(-cameraOffset_.x, -cameraOffset_.z);
+	}
+
+	// プレイヤーの位置とオフセットを足したものをカメラ位置とする
+	mainCamera_->transform_.translate = player_->GetPos() + cameraOffset_;
+	
+	// 見下ろす
+	mainCamera_->transform_.rotate.x = cameraPitch_;
+	mainCamera_->transform_.rotate.y = cameraYaw_;
 }

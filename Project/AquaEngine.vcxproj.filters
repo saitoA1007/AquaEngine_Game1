@@ -757,6 +757,9 @@
       <Filter>Externals\imgui</Filter>
     </ClCompile>
     <ClCompile Include="EngineSource\Common\ParallelFor.cpp" />
+    <ClCompile Include="Application\Player\Player.cpp">
+      <Filter>Application\Player</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\CollisionConfig.h">
@@ -1447,6 +1450,9 @@
       <Filter>Externals\imgui</Filter>
     </ClInclude>
     <ClInclude Include="EngineSource\Common\ParallelFor.h" />
+    <ClInclude Include="Application\Player\Player.h">
+      <Filter>Application\Player</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Resources\Shaders\CS\ParticleUpdate.CS.hlsl" />
