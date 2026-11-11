@@ -1,0 +1,60 @@
+{
+    "Ice_CrystalCluster.obj_10": {
+        "Collider": {
+            "ColliderData": {
+                "_ColliderShapeType": "OBB",
+                "_anchorPoint": [
+                    0.5,
+                    0.5,
+                    0.5
+                ],
+                "_boxSize": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "_radius": 1.0,
+                "_rotate": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            }
+        },
+        "IsActiveCollider": false,
+        "Material": {
+            "Color": [
+                0.7,
+                0.9,
+                1.0,
+                1.0
+            ],
+            "Metalic": 0.0,
+            "Roughness": 0.05,
+            "SpecularColor": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ]
+        },
+        "SceneName": "Game",
+        "WorldWorldTransform": {
+            "Rotate": [
+                0.0,
+                6.84268,
+                0.0
+            ],
+            "Scale": [
+                0.9384188629361984,
+                0.9384188629361984,
+                0.9384188629361984
+            ],
+            "Translate": [
+                -27.4935,
+                0.0,
+                -43.9016
+            ]
+        }
+    }
+}

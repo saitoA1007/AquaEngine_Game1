@@ -2,7 +2,7 @@
     "Floor_Tile.obj_0": {
         "Collider": {
             "ColliderData": {
-                "_ColliderShapeType": "Hemisphere",
+                "_ColliderShapeType": "OBB",
                 "_anchorPoint": [
                     0.5,
                     0.5,
@@ -21,16 +21,16 @@
                 ]
             }
         },
-        "IsActiveCollider": true,
+        "IsActiveCollider": false,
         "Material": {
             "Color": [
-                0.550000011920929,
-                0.30000001192092896,
-                1.0,
+                0.16,
+                0.14,
+                0.2,
                 1.0
             ],
-            "Metalic": 0.20000000298023224,
-            "Roughness": 0.20000000298023224,
+            "Metalic": 0.3,
+            "Roughness": 0.5,
             "SpecularColor": [
                 1.0,
                 1.0,
@@ -42,18 +42,18 @@
         "WorldWorldTransform": {
             "Rotate": [
                 0.0,
-                0.0,
+                0,
                 0.0
             ],
             "Scale": [
-                40.0,
+                3.0,
                 1.0,
-                1.0
+                3.0
             ],
             "Translate": [
-                0.0,
-                0.0,
-                0.0
+                -66,
+                -0.2,
+                -6
             ]
         }
     }

@@ -1,0 +1,60 @@
+{
+    "Rubble.obj_11": {
+        "Collider": {
+            "ColliderData": {
+                "_ColliderShapeType": "OBB",
+                "_anchorPoint": [
+                    0.5,
+                    0.5,
+                    0.5
+                ],
+                "_boxSize": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "_radius": 1.0,
+                "_rotate": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            }
+        },
+        "IsActiveCollider": false,
+        "Material": {
+            "Color": [
+                0.11,
+                0.1,
+                0.13,
+                1.0
+            ],
+            "Metalic": 0.1,
+            "Roughness": 0.8,
+            "SpecularColor": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ]
+        },
+        "SceneName": "Game",
+        "WorldWorldTransform": {
+            "Rotate": [
+                0.0,
+                5.89719,
+                0.0
+            ],
+            "Scale": [
+                1.2,
+                1.2,
+                1.2
+            ],
+            "Translate": [
+                6.8485,
+                0.0,
+                -54.7838
+            ]
+        }
+    }
+}

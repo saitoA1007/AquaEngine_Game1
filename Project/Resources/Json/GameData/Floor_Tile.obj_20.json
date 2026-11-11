@@ -1,0 +1,60 @@
+{
+    "Floor_Tile.obj_20": {
+        "Collider": {
+            "ColliderData": {
+                "_ColliderShapeType": "OBB",
+                "_anchorPoint": [
+                    0.5,
+                    0.5,
+                    0.5
+                ],
+                "_boxSize": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "_radius": 1.0,
+                "_rotate": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            }
+        },
+        "IsActiveCollider": false,
+        "Material": {
+            "Color": [
+                0.16,
+                0.14,
+                0.2,
+                1.0
+            ],
+            "Metalic": 0.3,
+            "Roughness": 0.5,
+            "SpecularColor": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ]
+        },
+        "SceneName": "Game",
+        "WorldWorldTransform": {
+            "Rotate": [
+                0.0,
+                0,
+                0.0
+            ],
+            "Scale": [
+                3.0,
+                1.0,
+                3.0
+            ],
+            "Translate": [
+                -30,
+                -0.2,
+                -6
+            ]
+        }
+    }
+}
