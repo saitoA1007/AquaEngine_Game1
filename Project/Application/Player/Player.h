@@ -6,6 +6,12 @@
 
 #include "GameObjectManager.h"
 
+#include <memory>
+#include "Application/Player/IRushTarget.h"
+#include "Application/Boss/Attack/AttackRangeIndicator.h"
+
+class Boss;
+
 class Player : public GameEngine::IGameObject {
 public:
 	Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model, GameEngine::GameObjectManager* gameObjectManager, GameEngine::Model* bulletModel);
@@ -25,6 +31,21 @@ public:
 	const Vector3& GetPos()const { return modelComponent_.worldTransform_.transform_.translate; }
 	// 前方向を取得
 	Vector3 GetForward() const;
+
+	/// <summary>
+	/// 突進の相手を探すボスを設定
+	/// </summary>
+	void SetBoss(Boss* boss) { boss_ = boss; }
+
+	/// <summary>
+	/// 突進のマーカーに使うモデルを設定
+	/// </summary>
+	void SetRushMarkerModels(GameEngine::Model* circleModel, GameEngine::Model* rectModel);
+
+	// 突進中か
+	bool IsRushing() const { return rushState_ != RushState::kNone; }
+	// 無敵か（溜めと突進中は無敵）
+	bool IsInvincible() const { return rushState_ == RushState::kWindup || rushState_ == RushState::kRush; }
 
 private:
 	// 入力機能
@@ -61,6 +82,82 @@ private:
 	// 次に撃てるまでの残り時間
 	float shootTimer_ = 0.0f;
 
+
+	// -- 突進 --
+	// 突進の状態
+	enum class RushState {
+		kNone,      // 突進してない
+		kWindup,    // 溜め（少し後ろに下がる）
+		kRush,      // 突っ込み中
+		kKnockback, // 当たって跳ね返り中
+	};
+	// ヒットストップの状態
+	enum class HitStopState {
+		kNone,    // なし
+		kHold,    // スローのまま保つ
+		kRecover, // スローから戻っていく
+	};
+
+	// 突進の相手を探すボス
+	Boss* boss_ = nullptr;
+	// 今狙える相手（一番近い凍った相手）
+	IRushTarget* rushTarget_ = nullptr;
+	// 突進の状態
+	RushState rushState_ = RushState::kNone;
+	// 状態の経過時間
+	float rushTimer_ = 0.0f;
+	// 溜めの始点
+	Vector3 windupStartPos_ = { 0.0f,0.0f,0.0f };
+	// 突進の始点
+	Vector3 rushStartPos_ = { 0.0f,0.0f,0.0f };
+	// 突進の終点
+	Vector3 rushEndPos_ = { 0.0f,0.0f,0.0f };
+	// 突進の向き
+	Vector3 rushDir_ = { 0.0f,0.0f,1.0f };
+	// 跳ね返りの始点
+	Vector3 knockbackStartPos_ = { 0.0f,0.0f,0.0f };
+
+	// 溜めの時間
+	float windupTime_ = 0.15f;
+	// 溜めで後ろに下がる距離
+	float windupDistance_ = 1.2f;
+	// 突っ込むのにかかる時間
+	float rushTime_ = 0.12f;
+	// 相手の手前で止まる距離
+	float rushStopOffset_ = 0.5f;
+	// 突進できる最大の距離
+	float rushMaxDistance_ = 40.0f;
+	// 跳ね返る距離
+	float knockbackDistance_ = 2.5f;
+	// 跳ね返りの時間
+	float knockbackTime_ = 0.35f;
+
+	// -- ヒットストップ --
+	// ヒットストップの状態
+	HitStopState hitStopState_ = HitStopState::kNone;
+	// ヒットストップの経過時間（実時間）
+	float hitStopTimer_ = 0.0f;
+	// スローのまま保つ時間（実時間）
+	float slowHoldTime_ = 0.25f;
+	// スローから元の速さに戻る時間（実時間）
+	float slowTime_ = 0.5f;
+	// スローの強さ（時間の速さ）
+	float slowTimeScale_ = 0.2f;
+
+	// -- 突進のマーカー --
+	// 相手の足元のリング
+	std::unique_ptr<AttackRangeIndicator> rushRingMarker_;
+	// 相手までの線
+	std::unique_ptr<AttackRangeIndicator> rushLineMarker_;
+	// リングの大きさ（相手の大きさに対する倍率）
+	float rushRingScale_ = 1.6f;
+	// 線の太さ
+	float rushLineWidth_ = 0.25f;
+	// マーカーの色
+	Vector4 rushMarkerColor_ = { 0.3f,1.0f,0.9f,0.5f };
+	// マーカーの点滅用
+	float rushMarkerTimer_ = 0.0f;
+
 private:
 
 	// 移動
@@ -70,4 +167,15 @@ private:
 
 	// 弾を撃つ
 	void Shoot();
+
+	// 突進できる相手を探す
+	void FindRushTarget();
+	// 突進を始める
+	void StartRush();
+	// 突進の更新
+	void UpdateRush();
+	// ヒットストップの更新
+	void UpdateHitStop();
+	// 突進のマーカーの更新
+	void UpdateRushMarker();
 };

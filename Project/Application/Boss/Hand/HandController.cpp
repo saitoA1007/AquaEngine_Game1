@@ -1,0 +1,309 @@
+#include "pch.h"
+#include "HandController.h"
+#include "FPSCounter.h"
+#include "ImguiManager.h"
+
+#include <vector>
+#include <algorithm>
+
+using namespace GameEngine;
+
+HandController::HandController(const BossModels& models, GameEngine::GameObjectManager* gameObjectManager, const Player* player) :
+	randomEngine_(std::random_device{}()) {
+
+	// 調整用の値を登録
+	RegisterParam();
+
+	// 両手を生成
+	hands_[static_cast<int>(HandSide::kLeft)] = gameObjectManager->AddObject<BossHand>(HandSide::kLeft, models, gameObjectManager, player, &handParam_);
+	hands_[static_cast<int>(HandSide::kRight)] = gameObjectManager->AddObject<BossHand>(HandSide::kRight, models, gameObjectManager, player, &handParam_);
+}
+
+void HandController::Update(const Vector3& bossPos, bool canAttack) {
+	debugParame_.ApplyIfDirty();
+
+	// 待機位置をボスの位置から決める（左手はxを反転）
+	for (BossHand* hand : hands_) {
+		float sign = (hand->GetSide() == HandSide::kLeft) ? -1.0f : 1.0f;
+		Vector3 home = {
+			bossPos.x + handParam_.homeOffset.x * sign,
+			handParam_.homeHeight + handParam_.homeOffset.y,
+			bossPos.z + handParam_.homeOffset.z
+		};
+		hand->SetHomePosition(home);
+	}
+
+	// 攻撃してはいけない時は待つだけ
+	if (!canAttack) {
+		return;
+	}
+
+	// 攻撃を選ぶ
+	SelectAttack(FpsCounter::GetGameDeltaTime());
+}
+
+void HandController::DrawDebugGui() {
+#ifdef USE_IMGUI
+	const char* stateNames[] = { "Idle", "Attack", "Freeze", "Stun" };
+
+	ImGui::Separator();
+	ImGui::Text("Hands");
+	ImGui::Text("Mode : %s", IsPairMode() ? "Pair" : "Solo");
+	ImGui::Text("NextAttack : %.2f", attackTimer_);
+
+	for (BossHand* hand : hands_) {
+		const char* name = (hand->GetSide() == HandSide::kLeft) ? "Left" : "Right";
+		ImGui::PushID(name);
+		ImGui::Text("%s : %s  Freeze %.1f (Stage %d)", name, stateNames[static_cast<int>(hand->GetState())],
+			hand->GetFreezeGauge().GetValue(), hand->GetFreezeGauge().GetStage());
+
+		// 突進ができるまでの確認用
+		if (ImGui::Button("Freeze")) { hand->ForceFreeze(); }
+		ImGui::SameLine();
+		if (ImGui::Button("BreakFreeze")) { hand->BreakFreeze(); }
+		ImGui::PopID();
+	}
+
+	// 攻撃を指定して出す
+	static int soloType = 0;
+	static int pairType = 0;
+	const char* soloNames[] = { "Slam", "Sweep", "ShotHoming", "Shot" };
+	const char* pairNames[] = { "Pincer", "Shot" };
+	ImGui::Combo("SoloAttack", &soloType, soloNames, IM_ARRAYSIZE(soloNames));
+	if (ImGui::Button("Left Solo")) { hands_[0]->StartAction(static_cast<HandActionType>(soloType)); }
+	ImGui::SameLine();
+	if (ImGui::Button("Right Solo")) { hands_[1]->StartAction(static_cast<HandActionType>(soloType)); }
+	ImGui::Combo("PairAttack", &pairType, pairNames, IM_ARRAYSIZE(pairNames));
+	if (ImGui::Button("Pair")) {
+		if (pairType == 0) {
+			hands_[0]->StartAction(HandActionType::kPincer);
+			hands_[1]->StartAction(HandActionType::kPincer);
+		} else {
+			hands_[0]->StartAction(HandActionType::kPairShot);
+			hands_[1]->StartAction(HandActionType::kPairShot, handParam_.pairShotInterval * 0.5f);
+		}
+	}
+#endif
+}
+
+bool HandController::IsAllStun() const {
+	return hands_[0]->IsStun() && hands_[1]->IsStun();
+}
+
+bool HandController::IsPairMode() const {
+	return !hands_[0]->IsStun() && !hands_[1]->IsStun();
+}
+
+void HandController::SelectAttack(float deltaTime) {
+
+	// 動ける手（凍結中・気絶中じゃない手）を集める
+	std::vector<BossHand*> movableHands;
+	for (BossHand* hand : hands_) {
+		if (!hand->IsFreeze() && !hand->IsStun()) {
+			movableHands.push_back(hand);
+		}
+	}
+
+	// 動ける手がない
+	if (movableHands.empty()) {
+		return;
+	}
+
+	// 誰かが攻撃中なら終わるまで待つ
+	for (BossHand* hand : movableHands) {
+		if (!hand->IsIdle()) {
+			return;
+		}
+	}
+
+	// 最初の攻撃は少し待つ
+	if (!isStarted_) {
+		isStarted_ = true;
+		attackTimer_ = firstAttackDelay_;
+	}
+
+	// 攻撃の間隔を待つ
+	attackTimer_ -= deltaTime;
+	if (attackTimer_ > 0.0f) {
+		return;
+	}
+
+	// 両手とも動けるなら、同時攻撃か単独攻撃を選ぶ
+	if (IsPairMode() && movableHands.size() == 2) {
+		if (Random01() < pairAttackRate_) {
+			StartPairAttack();
+			attackTimer_ = pairAttackInterval_;
+		} else {
+			StartSoloAttack(movableHands[RandomIndex(2)]);
+			attackTimer_ = pairModeSoloInterval_;
+		}
+		return;
+	}
+
+	// 片手しか動けないなら単独攻撃だけ
+	StartSoloAttack(movableHands[0]);
+	attackTimer_ = IsPairMode() ? pairModeSoloInterval_ : soloModeInterval_;
+}
+
+void HandController::StartSoloAttack(BossHand* hand) {
+	// 単独攻撃の種類をそのまま手の動きにする
+	SoloHandAttackType type = static_cast<SoloHandAttackType>(RandomIndex(static_cast<int>(SoloHandAttackType::kCount)));
+
+	switch (type) {
+	case SoloHandAttackType::kSlam:
+		hand->StartAction(HandActionType::kSlam);
+		break;
+	case SoloHandAttackType::kSweep:
+		hand->StartAction(HandActionType::kSweep);
+		break;
+	case SoloHandAttackType::kShotHoming:
+		hand->StartAction(HandActionType::kShotHoming);
+		break;
+	case SoloHandAttackType::kShot:
+		hand->StartAction(HandActionType::kShot);
+		break;
+	default:
+		break;
+	}
+}
+
+void HandController::StartPairAttack() {
+	PairHandAttackType type = static_cast<PairHandAttackType>(RandomIndex(static_cast<int>(PairHandAttackType::kCount)));
+
+	BossHand* left = hands_[static_cast<int>(HandSide::kLeft)];
+	BossHand* right = hands_[static_cast<int>(HandSide::kRight)];
+
+	switch (type) {
+	case PairHandAttackType::kPincer:
+		// 両手で同時に左右から挟む
+		left->StartAction(HandActionType::kPincer);
+		right->StartAction(HandActionType::kPincer);
+		break;
+
+	case PairHandAttackType::kShot:
+		// 右手を半分ずらして交互に撃つ
+		left->StartAction(HandActionType::kPairShot);
+		right->StartAction(HandActionType::kPairShot, handParam_.pairShotInterval * 0.5f);
+		break;
+
+	default:
+		break;
+	}
+}
+
+float HandController::Random01() {
+	std::uniform_real_distribution<float> dist(0.0f, 1.0f);
+	return dist(randomEngine_);
+}
+
+int HandController::RandomIndex(int count) {
+	std::uniform_int_distribution<int> dist(0, (std::max)(count - 1, 0));
+	return dist(randomEngine_);
+}
+
+void HandController::RegisterParam() {
+	HandParam& p = handParam_;
+	int index = 0;
+
+	// -- 攻撃の間隔 --
+	std::string subGroup = "Controller";
+	debugParame_.Register("PairAttackInterval", pairAttackInterval_, index++, subGroup);
+	debugParame_.Register("PairModeSoloInterval", pairModeSoloInterval_, index++, subGroup);
+	debugParame_.Register("SoloModeInterval", soloModeInterval_, index++, subGroup);
+	debugParame_.Register("PairAttackRate", pairAttackRate_, index++, subGroup);
+	debugParame_.Register("FirstAttackDelay", firstAttackDelay_, index++, subGroup);
+
+	// -- 共通 --
+	subGroup = "Common";
+	index = 0;
+	debugParame_.Register("HomeOffset", p.homeOffset, index++, subGroup);
+	debugParame_.Register("HomeHeight", p.homeHeight, index++, subGroup);
+	debugParame_.Register("FollowSpeed", p.followSpeed, index++, subGroup);
+	debugParame_.Register("FloatAmplitude", p.floatAmplitude, index++, subGroup);
+	debugParame_.Register("FloatSpeed", p.floatSpeed, index++, subGroup);
+	debugParame_.Register("Scale", p.scale, index++, subGroup);
+	debugParame_.Register("BodyRadius", p.bodyRadius, index++, subGroup);
+	debugParame_.Register("AttackRadius", p.attackRadius, index++, subGroup);
+	debugParame_.Register("GroundHeight", p.groundHeight, index++, subGroup);
+	debugParame_.Register("ReturnTime", p.returnTime, index++, subGroup);
+	debugParame_.Register("BulletScale", p.bulletScale, index++, subGroup);
+	debugParame_.Register("BulletLifeTime", p.bulletLifeTime, index++, subGroup);
+
+	// -- たたきつけ --
+	subGroup = "Slam";
+	index = 0;
+	debugParame_.Register("Height", p.slamHeight, index++, subGroup);
+	debugParame_.Register("WindupTime", p.slamWindupTime, index++, subGroup);
+	debugParame_.Register("TrackRatio", p.slamTrackRatio, index++, subGroup);
+	debugParame_.Register("TrackSpeed", p.slamTrackSpeed, index++, subGroup);
+	debugParame_.Register("FallSpeed", p.slamFallSpeed, index++, subGroup);
+	debugParame_.Register("Radius", p.slamRadius, index++, subGroup);
+	debugParame_.Register("HitTime", p.slamHitTime, index++, subGroup);
+	debugParame_.Register("RecoveryTime", p.slamRecoveryTime, index++, subGroup);
+
+	// -- 薙ぎ払い --
+	subGroup = "Sweep";
+	index = 0;
+	debugParame_.Register("StartDistance", p.sweepStartDistance, index++, subGroup);
+	debugParame_.Register("Height", p.sweepHeight, index++, subGroup);
+	debugParame_.Register("WindupTime", p.sweepWindupTime, index++, subGroup);
+	debugParame_.Register("Length", p.sweepLength, index++, subGroup);
+	debugParame_.Register("Speed", p.sweepSpeed, index++, subGroup);
+	debugParame_.Register("RecoveryTime", p.sweepRecoveryTime, index++, subGroup);
+
+	// -- 3連時間差追尾射撃 --
+	subGroup = "ShotHoming";
+	index = 0;
+	debugParame_.Register("Count", p.homingShotCount, index++, subGroup);
+	debugParame_.Register("WindupTime", p.homingShotWindupTime, index++, subGroup);
+	debugParame_.Register("Interval", p.homingShotInterval, index++, subGroup);
+	debugParame_.Register("Speed", p.homingShotSpeed, index++, subGroup);
+	debugParame_.Register("TurnSpeed", p.homingShotTurnSpeed, index++, subGroup);
+	debugParame_.Register("HomingTime", p.homingShotTime, index++, subGroup);
+	debugParame_.Register("RecoveryTime", p.homingShotRecoveryTime, index++, subGroup);
+
+	// -- 5連時間差射撃 --
+	subGroup = "Shot";
+	index = 0;
+	debugParame_.Register("Count", p.shotCount, index++, subGroup);
+	debugParame_.Register("WindupTime", p.shotWindupTime, index++, subGroup);
+	debugParame_.Register("SpawnInterval", p.shotSpawnInterval, index++, subGroup);
+	debugParame_.Register("ReleaseDelay", p.shotReleaseDelay, index++, subGroup);
+	debugParame_.Register("SpreadAngle", p.shotSpreadAngle, index++, subGroup);
+	debugParame_.Register("SpawnDistance", p.shotSpawnDistance, index++, subGroup);
+	debugParame_.Register("Speed", p.shotSpeed, index++, subGroup);
+	debugParame_.Register("RecoveryTime", p.shotRecoveryTime, index++, subGroup);
+
+	// -- 挟み撃ち --
+	subGroup = "Pincer";
+	index = 0;
+	debugParame_.Register("Distance", p.pincerDistance, index++, subGroup);
+	debugParame_.Register("Height", p.pincerHeight, index++, subGroup);
+	debugParame_.Register("WindupTime", p.pincerWindupTime, index++, subGroup);
+	debugParame_.Register("Speed", p.pincerSpeed, index++, subGroup);
+	debugParame_.Register("RecoveryTime", p.pincerRecoveryTime, index++, subGroup);
+
+	// -- 交互射撃 --
+	subGroup = "PairShot";
+	index = 0;
+	debugParame_.Register("Count", p.pairShotCount, index++, subGroup);
+	debugParame_.Register("WindupTime", p.pairShotWindupTime, index++, subGroup);
+	debugParame_.Register("Interval", p.pairShotInterval, index++, subGroup);
+	debugParame_.Register("Speed", p.pairShotSpeed, index++, subGroup);
+	debugParame_.Register("RecoveryTime", p.pairShotRecoveryTime, index++, subGroup);
+
+	// -- 凍結 --
+	subGroup = "Freeze";
+	index = 0;
+	debugParame_.Register("FreezeDuration", p.freezeDuration, index++, subGroup);
+	FreezeGauge::RegisterParam(debugParame_, p.freeze, "Freeze/Gauge");
+
+	// -- 見た目 --
+	subGroup = "Color";
+	index = 0;
+	debugParame_.Register("Normal", p.normalColor, index++, subGroup);
+	debugParame_.Register("Freeze", p.freezeColor, index++, subGroup);
+	debugParame_.Register("Stun", p.stunColor, index++, subGroup);
+
+	debugParame_.Apply();
+}

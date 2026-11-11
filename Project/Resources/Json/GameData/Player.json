@@ -1,0 +1,51 @@
+{
+    "Player": {
+        "Bullet": {
+            "LifeTime": 2.0,
+            "Scale": 0.30000001192092896,
+            "ShootInterval": 0.20000000298023224,
+            "ShootOffset": 1.0,
+            "Speed": 20.0
+        },
+        "MoveSpeed": 10.0,
+        "Rush": {
+            "KnockbackDistance": 8.0,
+            "KnockbackTime": 0.05000000074505806,
+            "LineWidth": 0.25,
+            "MarkerColor": [
+                0.30000001192092896,
+                1.0,
+                0.8999999761581421,
+                0.5
+            ],
+            "MaxDistance": 50.0,
+            "RingScale": 1.600000023841858,
+            "RushTime": 0.11999999731779099,
+            "SlowHoldTime": 0.15000000596046448,
+            "SlowTime": 0.4000000059604645,
+            "SlowTimeScale": 0.20000000298023224,
+            "StopOffset": 0.5,
+            "WindupDistance": 7.0,
+            "WindupTime": 0.4000000059604645
+        },
+        "SceneName": "Game",
+        "TurnSpeed": 10.0,
+        "WorldTransform": {
+            "Rotate": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "Scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "Translate": [
+                0.0,
+                2.0,
+                0.0
+            ]
+        }
+    }
+}

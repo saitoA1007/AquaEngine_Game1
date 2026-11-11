@@ -4,7 +4,12 @@
 
 #include <cmath>
 
-#include "../Bullet/Bullet.h"
+#include "../Bullet/PlayerBullet.h"
+#include "Application/Boss/Boss.h"
+#include "Application/Boss/BossUtility.h"
+
+#include <vector>
+#include <algorithm>
 
 using namespace GameEngine;
 
@@ -28,6 +33,21 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	debugParame_.Register("Scale", bulletScale_, index++, "Bullet");
 	debugParame_.Register("ShootOffset", shootOffset_, index++, "Bullet");
 	debugParame_.Register("ShootInterval", shootInterval_, index++, "Bullet");
+
+	index = 0;
+	debugParame_.Register("WindupTime", windupTime_, index++, "Rush");
+	debugParame_.Register("WindupDistance", windupDistance_, index++, "Rush");
+	debugParame_.Register("RushTime", rushTime_, index++, "Rush");
+	debugParame_.Register("StopOffset", rushStopOffset_, index++, "Rush");
+	debugParame_.Register("MaxDistance", rushMaxDistance_, index++, "Rush");
+	debugParame_.Register("KnockbackDistance", knockbackDistance_, index++, "Rush");
+	debugParame_.Register("KnockbackTime", knockbackTime_, index++, "Rush");
+	debugParame_.Register("SlowHoldTime", slowHoldTime_, index++, "Rush");
+	debugParame_.Register("SlowTime", slowTime_, index++, "Rush");
+	debugParame_.Register("SlowTimeScale", slowTimeScale_, index++, "Rush");
+	debugParame_.Register("RingScale", rushRingScale_, index++, "Rush");
+	debugParame_.Register("LineWidth", rushLineWidth_, index++, "Rush");
+	debugParame_.Register("MarkerColor", rushMarkerColor_, index++, "Rush");
 	debugParame_.Apply();
 }
 void Player::Initialize() {
@@ -37,13 +57,30 @@ void Player::Initialize() {
 void Player::Update() {
 	debugParame_.ApplyIfDirty();
 
-	// 移動
-	Move();
-	// 向き更新
-	Rotate();
+	// ヒットストップ（実時間で進める）
+	UpdateHitStop();
 
-	// 弾を撃つ
-	Shoot();
+	if (IsRushing()) {
+		// 突進中は他の操作をしない
+		UpdateRush();
+	} else {
+		// 移動
+		Move();
+		// 向き更新
+		Rotate();
+
+		// 弾を撃つ
+		Shoot();
+
+		// 凍った相手がいれば突進できる
+		FindRushTarget();
+		if (rushTarget_ && inputCommand_->IsCommandActive("Rush")) {
+			StartRush();
+		}
+	}
+
+	// 突進のマーカー
+	UpdateRushMarker();
 
 	// 更新処理
 	modelComponent_.Update();
@@ -51,6 +88,10 @@ void Player::Update() {
 
 void Player::Draw() {
 	modelComponent_.DrawRaytracing(renderQueue_);
+
+	// 突進のマーカー
+	if (rushRingMarker_) { rushRingMarker_->Draw(renderQueue_); }
+	if (rushLineMarker_) { rushLineMarker_->Draw(renderQueue_); }
 }
 
 void Player::Move() {
@@ -114,8 +155,201 @@ void Player::Shoot() {
 	Vector3 shootPos = GetPos() + forward * shootOffset_;
 
 	// 弾を生成
-	gameObjectManager_->AddObject<Bullet>(bulletModel_, shootPos, forward, bulletSpeed_, bulletLifeTime_, bulletScale_);
+	gameObjectManager_->AddObject<PlayerBullet>(bulletModel_, shootPos, forward, bulletSpeed_, bulletLifeTime_, bulletScale_);
 
 	// 次に撃てるまでの時間をセット
 	shootTimer_ = shootInterval_;
+}
+
+void Player::SetRushMarkerModels(GameEngine::Model* circleModel, GameEngine::Model* rectModel) {
+	rushRingMarker_ = std::make_unique<AttackRangeIndicator>(circleModel, rectModel);
+	rushLineMarker_ = std::make_unique<AttackRangeIndicator>(circleModel, rectModel);
+}
+
+void Player::FindRushTarget() {
+	rushTarget_ = nullptr;
+	if (!boss_) { return; }
+
+	// 候補を集める
+	std::vector<IRushTarget*> targets;
+	boss_->GetRushTargets(targets);
+
+	// 凍っている相手の中で一番近いものを狙う
+	float nearest = rushMaxDistance_;
+	for (IRushTarget* target : targets) {
+		if (!target || !target->CanRush()) { continue; }
+
+		float distance = BossUtility::DistanceXZ(GetPos(), target->GetRushPosition());
+		if (distance <= nearest) {
+			nearest = distance;
+			rushTarget_ = target;
+		}
+	}
+}
+
+void Player::StartRush() {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+	Vector3 targetPos = rushTarget_->GetRushPosition();
+
+	// 相手の方へ一直線
+	rushDir_ = BossUtility::DirectionXZ(pos, targetPos, GetForward());
+
+	// まずは少し後ろに下がる
+	windupStartPos_ = pos;
+
+	// 相手の方を向く
+	targetRotateY_ = BossUtility::DirectionToRotateY(rushDir_);
+	modelComponent_.worldTransform_.transform_.rotate.y = targetRotateY_;
+
+	rushState_ = RushState::kWindup;
+	rushTimer_ = 0.0f;
+}
+
+void Player::UpdateRush() {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+	rushTimer_ += FpsCounter::GetGameDeltaTime();
+
+	switch (rushState_) {
+	case RushState::kWindup:
+	{
+		// 相手と反対へ少し下がる（だんだんゆっくりになって止まる）
+		float t = (windupTime_ > 0.0f) ? rushTimer_ / windupTime_ : 1.0f;
+		Vector3 backPos = windupStartPos_ + rushDir_ * (-windupDistance_);
+		pos = BossUtility::Lerp(windupStartPos_, backPos, BossUtility::EaseOutCubic(t));
+
+		// 相手が溜め中に動いても追えるように、下がりきってから行き先を決める
+		if (t >= 1.0f) {
+			Vector3 targetPos = rushTarget_ ? rushTarget_->GetRushPosition() : pos + rushDir_;
+			rushDir_ = BossUtility::DirectionXZ(pos, targetPos, rushDir_);
+			float distance = BossUtility::DistanceXZ(pos, targetPos);
+			float radius = rushTarget_ ? rushTarget_->GetRushRadius() : 0.0f;
+			float stopDistance = (std::max)(distance - radius - rushStopOffset_, 0.0f);
+
+			rushStartPos_ = pos;
+			rushEndPos_ = pos + rushDir_ * stopDistance;
+			rushEndPos_.y = pos.y;
+
+			targetRotateY_ = BossUtility::DirectionToRotateY(rushDir_);
+			modelComponent_.worldTransform_.transform_.rotate.y = targetRotateY_;
+
+			// ぴゅーん
+			rushState_ = RushState::kRush;
+			rushTimer_ = 0.0f;
+		}
+		break;
+	}
+
+	case RushState::kRush:
+	{
+		// 一瞬で突っ込む
+		float t = (rushTime_ > 0.0f) ? rushTimer_ / rushTime_ : 1.0f;
+		pos = BossUtility::Lerp(rushStartPos_, rushEndPos_, BossUtility::Clamp01(t));
+
+		if (t >= 1.0f) {
+			// 着いた時にまだ凍っていれば割る
+			if (rushTarget_ && rushTarget_->CanRush()) {
+				rushTarget_->OnRushHit();
+
+				// 当たった瞬間からスロー
+				hitStopState_ = HitStopState::kHold;
+				hitStopTimer_ = 0.0f;
+				FpsCounter::SetTimeScale(slowTimeScale_);
+			}
+			rushTarget_ = nullptr;
+
+			// 跳ね返る
+			knockbackStartPos_ = pos;
+			rushState_ = RushState::kKnockback;
+			rushTimer_ = 0.0f;
+		}
+		break;
+	}
+
+	case RushState::kKnockback:
+	{
+		// 後ろへ跳ね返る（スローの影響を受ける）
+		float t = (knockbackTime_ > 0.0f) ? rushTimer_ / knockbackTime_ : 1.0f;
+		Vector3 endPos = knockbackStartPos_ + rushDir_ * (-knockbackDistance_);
+		pos = BossUtility::Lerp(knockbackStartPos_, endPos, BossUtility::EaseOutCubic(t));
+
+		if (t >= 1.0f) {
+			rushState_ = RushState::kNone;
+		}
+		break;
+	}
+
+	default:
+		break;
+	}
+}
+
+void Player::UpdateHitStop() {
+	if (hitStopState_ == HitStopState::kNone) { return; }
+
+	// 時間が止まっていても進むように実時間を使う
+	hitStopTimer_ += FpsCounter::GetDeltaTime();
+
+	switch (hitStopState_) {
+	case HitStopState::kHold:
+		// スローのまま少し保つ
+		FpsCounter::SetTimeScale(slowTimeScale_);
+		if (hitStopTimer_ >= slowHoldTime_) {
+			hitStopState_ = HitStopState::kRecover;
+			hitStopTimer_ = 0.0f;
+		}
+		break;
+
+	case HitStopState::kRecover:
+	{
+		// スローからだんだん元の速さへ
+		float t = (slowTime_ > 0.0f) ? hitStopTimer_ / slowTime_ : 1.0f;
+		FpsCounter::SetTimeScale(BossUtility::Lerp(slowTimeScale_, 1.0f, BossUtility::EaseInCubic(t)));
+
+		if (t >= 1.0f) {
+			hitStopState_ = HitStopState::kNone;
+			FpsCounter::SetTimeScale(1.0f);
+		}
+		break;
+	}
+
+	default:
+		break;
+	}
+}
+
+void Player::UpdateRushMarker() {
+	if (!rushRingMarker_ || !rushLineMarker_) { return; }
+
+	// 狙える相手がいなければ隠す
+	if (!rushTarget_ || IsRushing()) {
+		rushRingMarker_->Hide();
+		rushLineMarker_->Hide();
+		rushRingMarker_->Update();
+		rushLineMarker_->Update();
+		return;
+	}
+
+	rushMarkerTimer_ += FpsCounter::GetDeltaTime();
+	Vector3 targetPos = rushTarget_->GetRushPosition();
+	float groundY = GetPos().y;
+
+	// 相手の足元のリング（ドクドクさせる）
+	float pulse = 1.0f + std::sin(rushMarkerTimer_ * 10.0f) * 0.08f;
+	rushRingMarker_->areaColor_ = rushMarkerColor_;
+	rushRingMarker_->groundHeight_ = groundY;
+	rushRingMarker_->SetCircle(targetPos, rushTarget_->GetRushRadius() * rushRingScale_ * pulse);
+	rushRingMarker_->SetProgress(0.0f);
+	rushRingMarker_->Show();
+
+	// 自分から相手までの線
+	Vector3 dir = BossUtility::DirectionXZ(GetPos(), targetPos, GetForward());
+	float distance = BossUtility::DistanceXZ(GetPos(), targetPos);
+	rushLineMarker_->areaColor_ = rushMarkerColor_;
+	rushLineMarker_->groundHeight_ = groundY;
+	rushLineMarker_->SetRect(GetPos(), dir, distance, rushLineWidth_);
+	rushLineMarker_->SetProgress(0.0f);
+	rushLineMarker_->Show();
+
+	rushRingMarker_->Update();
+	rushLineMarker_->Update();
 }

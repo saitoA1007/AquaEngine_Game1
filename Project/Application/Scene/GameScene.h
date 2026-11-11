@@ -7,6 +7,7 @@
 
 #include "Application/Scene/Transition/Fade.h"
 #include "Application/Player/Player.h"
+#include "Application/Boss/Boss.h"
 
 class GameScene : public GameEngine::IScene {
 public:
@@ -75,5 +76,8 @@ private: // シーン機能
 
 	// プレイヤー
 	Player* player_ = nullptr;
+
+	// ボス
+	Boss* boss_ = nullptr;
 
 };

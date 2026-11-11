@@ -237,6 +237,12 @@
     <Filter Include="Application\Boss">
       <UniqueIdentifier>{afb6e550-f599-41d9-aa39-20372a229725}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Application\Boss\Attack">
+      <UniqueIdentifier>{f416f061-ba01-4a03-8223-306c24b14308}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Application\Boss\Hand">
+      <UniqueIdentifier>{a7fd6bfd-db68-4723-9c26-90d3ec870efe}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -767,6 +773,36 @@
       <Filter>Application\Player</Filter>
     </ClCompile>
     <ClCompile Include="Application\Bullet\Bullet.cpp">
+      <Filter>Application\Bullet</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Boss\Boss.cpp">
+      <Filter>Application\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Boss\FreezeGauge.cpp">
+      <Filter>Application\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Boss\Attack\AttackRangeIndicator.cpp">
+      <Filter>Application\Boss\Attack</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Boss\Attack\Explosion.cpp">
+      <Filter>Application\Boss\Attack</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Boss\Attack\Mine.cpp">
+      <Filter>Application\Boss\Attack</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Boss\Attack\ShockWave.cpp">
+      <Filter>Application\Boss\Attack</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Boss\Hand\BossHand.cpp">
+      <Filter>Application\Boss\Hand</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Boss\Hand\HandController.cpp">
+      <Filter>Application\Boss\Hand</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Bullet\EnemyBullet.cpp">
+      <Filter>Application\Bullet</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Bullet\PlayerBullet.cpp">
       <Filter>Application\Bullet</Filter>
     </ClCompile>
   </ItemGroup>
@@ -1465,11 +1501,44 @@
     <ClInclude Include="Application\Bullet\Bullet.h">
       <Filter>Application\Bullet</Filter>
     </ClInclude>
-    <ClInclude Include="Application\Boss\Boss.h">
+    <ClInclude Include="Application\Boss\BossModels.h">
       <Filter>Application\Boss</Filter>
     </ClInclude>
-    <ClInclude Include="Application\Boss\BossAttackType.h">
+    <ClInclude Include="Application\Boss\BossUtility.h">
       <Filter>Application\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Boss\FreezeGauge.h">
+      <Filter>Application\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Boss\Attack\AttackRangeIndicator.h">
+      <Filter>Application\Boss\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Boss\Attack\Explosion.h">
+      <Filter>Application\Boss\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Boss\Attack\Mine.h">
+      <Filter>Application\Boss\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Boss\Attack\ShockWave.h">
+      <Filter>Application\Boss\Attack</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Boss\Hand\BossHand.h">
+      <Filter>Application\Boss\Hand</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Boss\Hand\HandController.h">
+      <Filter>Application\Boss\Hand</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Bullet\EnemyBullet.h">
+      <Filter>Application\Bullet</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Bullet\PlayerBullet.h">
+      <Filter>Application\Bullet</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Boss\Boss.h">
+      <Filter>Application\Boss\Hand</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Player\IRushTarget.h">
+      <Filter>Application\Player</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

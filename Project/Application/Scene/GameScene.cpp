@@ -34,6 +34,21 @@ GameScene::GameScene() {
 	auto* bulletModel = modelManager_->GetNameByModel("sphere.obj");
 	player_ = gameObjectManager_->AddObject<Player>(inputCommand_, playerModel, gameObjectManager_, bulletModel);
 
+	// ボスを生成（モデルは今は仮のもの）
+	BossModels bossModels;
+	bossModels.body = modelManager_->GetNameByModel("sphere.obj");
+	bossModels.hand = modelManager_->GetNameByModel("cube.obj");
+	bossModels.bullet = modelManager_->GetNameByModel("sphere.obj");
+	bossModels.sphere = modelManager_->GetNameByModel("sphere.obj");
+	bossModels.mine = modelManager_->GetNameByModel("cube.obj");
+	bossModels.rangeCircle = modelManager_->GetNameByModel("sphere.obj");
+	bossModels.rangeRect = modelManager_->GetNameByModel("cube.obj");
+	boss_ = gameObjectManager_->AddObject<Boss>(bossModels, gameObjectManager_, player_);
+
+	// プレイヤーに突進の相手を教える
+	player_->SetBoss(boss_);
+	player_->SetRushMarkerModels(bossModels.rangeCircle, bossModels.rangeRect);
+
 	// カメラの調整値を登録
 	int index = 0;
 	debugParame_.Register("Offset", cameraOffset_, index++);
@@ -97,6 +112,8 @@ void GameScene::InputRegisterCommand() {
 
 	// 弾を撃つ
 	inputCommand_->RegisterCommand("Shoot", { KeyBinding{ DIK_SPACE, PressType::kPush }, PadButtonBinding{ XINPUT_GAMEPAD_RIGHT_SHOULDER, PressType::kPush } });
+	// 凍った相手に突進（押した瞬間だけ。撃ちながら押し直すと突進）
+	inputCommand_->RegisterCommand("Rush", { KeyBinding{ DIK_SPACE, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_RIGHT_SHOULDER, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kTrigger } });
 }
 
 void GameScene::UpdateFollowCamera() {

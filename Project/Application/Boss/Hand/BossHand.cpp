@@ -1,0 +1,636 @@
+#include "pch.h"
+#include "BossHand.h"
+#include "FPSCounter.h"
+#include "Application/CollisionConfig.h"
+#include "Application/Player/Player.h"
+#include "Application/Bullet/EnemyBullet.h"
+#include "Application/Boss/BossUtility.h"
+
+#include <cmath>
+#include <algorithm>
+
+using namespace GameEngine;
+
+BossHand::BossHand(HandSide side, const BossModels& models, GameEngine::GameObjectManager* gameObjectManager, const Player* player, const HandParam* param) :
+	modelComponent_(models.hand), indicator_(models.rangeCircle, models.rangeRect) {
+
+	side_ = side;
+	sideSign_ = (side_ == HandSide::kLeft) ? -1.0f : 1.0f;
+	models_ = models;
+	gameObjectManager_ = gameObjectManager;
+	player_ = player;
+	param_ = param;
+
+	// 凍結ゲージ
+	freezeGauge_.SetParam(&param_->freeze);
+
+	// 大きさ・回転・位置
+	float scale = param_->scale;
+	modelComponent_.worldTransform_.Initialize({ {scale,scale,scale},{0.0f,0.0f,0.0f},{0.0f,param_->homeHeight,0.0f} });
+
+	// 弾を受ける当たり判定（プレイヤーの弾にだけ当たる）
+	bodyCollider_.SetRadius(param_->bodyRadius);
+	bodyCollider_.SetCollisionAttribute(kCollisionAttributeEnemy);
+	bodyCollider_.SetCollisionMask(kCollisionAttributePlayer);
+	UserData bodyData;
+	bodyData.typeID = static_cast<uint32_t>(CollisionTypeID::kBossHand);
+	bodyData.object = this;
+	bodyCollider_.SetUserData(bodyData);
+	bodyCollider_.SetOnCollisionEnterCallback([this](const CollisionResult& result) {
+		OnCollision(result);
+	});
+
+	// 攻撃の当たり判定（攻撃中だけ出す）
+	attackCollider_.SetCollisionAttribute(kCollisionAttributeEnemyAttack);
+	attackCollider_.SetCollisionMask(kCollisionAttributePlayer);
+	UserData attackData;
+	attackData.typeID = static_cast<uint32_t>(CollisionTypeID::kBossAttack);
+	attackData.object = this;
+	attackCollider_.SetUserData(attackData);
+	attackCollider_.SetActive(false);
+
+	indicator_.groundHeight_ = param_->groundHeight;
+}
+
+void BossHand::Initialize() {
+
+}
+
+void BossHand::Update() {
+	float deltaTime = FpsCounter::GetGameDeltaTime();
+	floatTimer_ += deltaTime;
+
+	switch (state_) {
+	case State::kIdle:
+		UpdateIdle(deltaTime);
+		break;
+	case State::kAttack:
+		UpdateAttack(deltaTime);
+		break;
+	case State::kFreeze:
+		UpdateFreeze(deltaTime);
+		break;
+	case State::kStun:
+		UpdateStun(deltaTime);
+		break;
+	default:
+		break;
+	}
+
+	// 凍結ゲージは待機中と攻撃中だけ減る
+	if (state_ == State::kIdle || state_ == State::kAttack) {
+		freezeGauge_.Update(deltaTime);
+	}
+
+	// 当たり判定を手に合わせる
+	const Vector3& pos = GetPos();
+	bodyCollider_.SetRadius(param_->bodyRadius);
+	bodyCollider_.SetWorldPosition(pos);
+	attackCollider_.SetWorldPosition(pos);
+
+	// 大きさはエディタで変わるかもしれないので毎回入れる
+	float scale = param_->scale;
+	modelComponent_.worldTransform_.transform_.scale = { scale,scale,scale };
+	indicator_.groundHeight_ = param_->groundHeight;
+
+	// 色を更新
+	UpdateColor();
+
+	// 更新処理
+	modelComponent_.Update();
+	indicator_.Update();
+}
+
+void BossHand::Draw() {
+	modelComponent_.DrawRaytracing(renderQueue_);
+	indicator_.Draw(renderQueue_);
+}
+
+void BossHand::StartAction(HandActionType type, float startDelay) {
+	// 待機中じゃないと攻撃できない
+	if (state_ != State::kIdle) { return; }
+
+	state_ = State::kAttack;
+	actionType_ = type;
+	startDelay_ = startDelay;
+	shotIndex_ = 0;
+	shotTimer_ = 0.0f;
+	actionMoved_ = 0.0f;
+	isSlamLanded_ = false;
+
+	ChangeStep(AttackStep::kWait);
+}
+
+bool BossHand::BreakFreeze() {
+	// 凍結中じゃなければ砕けない
+	if (state_ != State::kFreeze) { return false; }
+
+	// 砕けたらそのまま気絶（もう起きない）
+	state_ = State::kStun;
+	freezeGauge_.Reset();
+	bodyCollider_.SetActive(false);
+	SetAttackHit(false);
+	indicator_.Hide();
+	return true;
+}
+
+void BossHand::ForceFreeze() {
+	if (state_ == State::kStun || state_ == State::kFreeze) { return; }
+	freezeGauge_.Add(param_->freeze.max);
+	EnterFreeze();
+}
+
+void BossHand::UpdateIdle(float deltaTime) {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	// 待機位置でふわふわ
+	Vector3 target = homePos_;
+	target.y += std::sin(floatTimer_ * param_->floatSpeed) * param_->floatAmplitude;
+
+	// 待機位置へ寄っていく
+	float t = (std::min)(param_->followSpeed * deltaTime, 1.0f);
+	pos = BossUtility::Lerp(pos, target, t);
+
+	// プレイヤーの方を向く
+	if (player_) {
+		Vector3 dir = BossUtility::DirectionXZ(pos, player_->GetPos());
+		modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(dir);
+	}
+}
+
+void BossHand::UpdateAttack(float deltaTime) {
+	stepTimer_ += deltaTime;
+
+	// 始まるまで待つ
+	if (step_ == AttackStep::kWait) {
+		if (stepTimer_ >= startDelay_) {
+			ChangeStep(AttackStep::kWindup);
+		}
+		return;
+	}
+
+	// 待機位置へ戻るのはどの攻撃も同じ
+	if (step_ == AttackStep::kReturn) {
+		UpdateReturn(deltaTime);
+		return;
+	}
+
+	// 段階が変わったかを見るために覚えておく
+	AttackStep prevStep = step_;
+
+	switch (actionType_) {
+	case HandActionType::kSlam:
+		UpdateSlam(deltaTime);
+		break;
+	case HandActionType::kSweep:
+		UpdateSweep(deltaTime);
+		break;
+	case HandActionType::kShotHoming:
+		UpdateShotHoming(deltaTime);
+		break;
+	case HandActionType::kShot:
+		UpdateShot(deltaTime);
+		break;
+	case HandActionType::kPincer:
+		UpdatePincer(deltaTime);
+		break;
+	case HandActionType::kPairShot:
+		UpdatePairShot(deltaTime);
+		break;
+	default:
+		break;
+	}
+
+	// 段階が変わってなければ、もう最初のフレームではない
+	if (step_ == prevStep) {
+		isStepFirstFrame_ = false;
+	}
+}
+
+void BossHand::UpdateFreeze(float deltaTime) {
+	// その場で固まる。時間が経ったら自然に解ける
+	freezeTimer_ -= deltaTime;
+	if (freezeTimer_ <= 0.0f) {
+		Thaw();
+	}
+}
+
+void BossHand::UpdateStun(float deltaTime) {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	// 地面に落ちて倒れたまま
+	float groundY = param_->groundHeight + param_->bodyRadius * 0.5f;
+	pos.y = BossUtility::Lerp(pos.y, groundY, (std::min)(8.0f * deltaTime, 1.0f));
+}
+
+void BossHand::UpdateSlam(float deltaTime) {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	switch (step_) {
+	case AttackStep::kWindup:
+	{
+		float t = stepTimer_ / param_->slamWindupTime;
+
+		// 途中まではプレイヤーを追いかける
+		if (isStepFirstFrame_ || t < param_->slamTrackRatio) {
+			actionTargetPos_ = GetPlayerGroundPos();
+		}
+
+		// プレイヤーの上で構える
+		Vector3 holdPos = { actionTargetPos_.x, param_->slamHeight, actionTargetPos_.z };
+		pos = BossUtility::Lerp(pos, holdPos, (std::min)(param_->slamTrackSpeed * deltaTime, 1.0f));
+
+		// 落ちる場所を出す
+		indicator_.SetCircle(actionTargetPos_, param_->slamRadius);
+		indicator_.SetProgress(t);
+		indicator_.Show();
+
+		if (stepTimer_ >= param_->slamWindupTime) {
+			ChangeStep(AttackStep::kAction);
+		}
+		break;
+	}
+
+	case AttackStep::kAction:
+	{
+		float groundY = param_->groundHeight + param_->bodyRadius;
+
+		// 真下に落ちる
+		if (!isSlamLanded_) {
+			pos.x = actionTargetPos_.x;
+			pos.z = actionTargetPos_.z;
+			pos.y -= param_->slamFallSpeed * deltaTime;
+
+			// 地面に着いたら当たり判定を出す
+			if (pos.y <= groundY) {
+				pos.y = groundY;
+				isSlamLanded_ = true;
+				stepTimer_ = 0.0f;
+				indicator_.Hide();
+				SetAttackHit(true, param_->slamRadius);
+			}
+			break;
+		}
+
+		// 少しの間だけ当たる
+		if (stepTimer_ >= param_->slamHitTime) {
+			SetAttackHit(false);
+			ChangeStep(AttackStep::kRecovery);
+		}
+		break;
+	}
+
+	case AttackStep::kRecovery:
+		if (stepTimer_ >= param_->slamRecoveryTime) {
+			BeginReturn();
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void BossHand::UpdateSweep(float deltaTime) {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	switch (step_) {
+	case AttackStep::kWindup:
+	{
+		// 構える位置と向きを最初に決める（手の側から薙ぎ払う）
+		if (isStepFirstFrame_) {
+			Vector3 playerPos = GetPlayerGroundPos();
+			actionStartPos_ = { playerPos.x + sideSign_ * param_->sweepStartDistance, param_->groundHeight + param_->sweepHeight, playerPos.z };
+			actionDir_ = BossUtility::DirectionXZ(actionStartPos_, playerPos, { -sideSign_, 0.0f, 0.0f });
+		}
+
+		float t = stepTimer_ / param_->sweepWindupTime;
+
+		// 構える位置へ移動
+		pos = BossUtility::Lerp(pos, actionStartPos_, BossUtility::EaseOutCubic(t));
+		modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(actionDir_);
+
+		// 薙ぎ払う範囲を出す
+		Vector3 groundStart = { actionStartPos_.x, param_->groundHeight, actionStartPos_.z };
+		indicator_.SetRect(groundStart, actionDir_, param_->sweepLength, param_->attackRadius * 2.0f);
+		indicator_.SetProgress(t);
+		indicator_.Show();
+
+		if (stepTimer_ >= param_->sweepWindupTime) {
+			pos = actionStartPos_;
+			indicator_.Hide();
+			SetAttackHit(true, param_->attackRadius);
+			ChangeStep(AttackStep::kAction);
+		}
+		break;
+	}
+
+	case AttackStep::kAction:
+	{
+		// 一直線に突っ込む
+		float move = param_->sweepSpeed * deltaTime;
+		pos += actionDir_ * move;
+		actionMoved_ += move;
+
+		if (actionMoved_ >= param_->sweepLength) {
+			SetAttackHit(false);
+			ChangeStep(AttackStep::kRecovery);
+		}
+		break;
+	}
+
+	case AttackStep::kRecovery:
+		if (stepTimer_ >= param_->sweepRecoveryTime) {
+			BeginReturn();
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void BossHand::UpdateShotHoming(float deltaTime) {
+	switch (step_) {
+	case AttackStep::kWindup:
+		// 少し溜める
+		if (stepTimer_ >= param_->homingShotWindupTime) {
+			ChangeStep(AttackStep::kAction);
+		}
+		break;
+
+	case AttackStep::kAction:
+		// 時間差で撃つ
+		shotTimer_ -= deltaTime;
+		if (shotTimer_ <= 0.0f) {
+			Vector3 dir = BossUtility::DirectionXZ(GetPos(), GetPlayerGroundPos());
+			FireBullet(GetPos(), dir, param_->homingShotSpeed, 0.0f, false, param_->homingShotTurnSpeed, param_->homingShotTime);
+
+			shotIndex_++;
+			shotTimer_ = param_->homingShotInterval;
+		}
+
+		// 全部撃ったら硬直
+		if (shotIndex_ >= param_->homingShotCount) {
+			ChangeStep(AttackStep::kRecovery);
+		}
+		break;
+
+	case AttackStep::kRecovery:
+		if (stepTimer_ >= param_->homingShotRecoveryTime) {
+			BeginReturn();
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void BossHand::UpdateShot(float deltaTime) {
+	switch (step_) {
+	case AttackStep::kWindup:
+		if (stepTimer_ >= param_->shotWindupTime) {
+			ChangeStep(AttackStep::kAction);
+		}
+		break;
+
+	case AttackStep::kAction:
+	{
+		int32_t count = (std::max)(param_->shotCount, 1);
+
+		// ポポポポポンと時間差で並べる
+		shotTimer_ -= deltaTime;
+		if (shotIndex_ < count && shotTimer_ <= 0.0f) {
+			// プレイヤーの方を中心に扇状に並べる
+			Vector3 toPlayer = BossUtility::DirectionXZ(GetPos(), GetPlayerGroundPos());
+			float baseAngle = std::atan2(toPlayer.x, toPlayer.z);
+			float ratio = (count == 1) ? 0.5f : static_cast<float>(shotIndex_) / static_cast<float>(count - 1);
+			float angle = baseAngle + (ratio - 0.5f) * param_->shotSpreadAngle;
+			Vector3 offset = { std::sin(angle) * param_->shotSpawnDistance, 0.0f, std::cos(angle) * param_->shotSpawnDistance };
+
+			// 最後の弾が出てから同時に発射されるように待ち時間をずらす
+			float waitTime = static_cast<float>(count - 1 - shotIndex_) * param_->shotSpawnInterval + param_->shotReleaseDelay;
+			FireBullet(GetPos() + offset, toPlayer, param_->shotSpeed, waitTime, true, 0.0f, 0.0f);
+
+			shotIndex_++;
+			shotTimer_ = param_->shotSpawnInterval;
+		}
+
+		// 全部出して発射されたら硬直
+		if (shotIndex_ >= count && shotTimer_ <= -param_->shotReleaseDelay) {
+			ChangeStep(AttackStep::kRecovery);
+		}
+		break;
+	}
+
+	case AttackStep::kRecovery:
+		if (stepTimer_ >= param_->shotRecoveryTime) {
+			BeginReturn();
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void BossHand::UpdatePincer(float deltaTime) {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	switch (step_) {
+	case AttackStep::kWindup:
+	{
+		// プレイヤーの横で構える
+		if (isStepFirstFrame_) {
+			actionTargetPos_ = GetPlayerGroundPos();
+			actionStartPos_ = { actionTargetPos_.x + sideSign_ * param_->pincerDistance, param_->groundHeight + param_->pincerHeight, actionTargetPos_.z };
+			actionDir_ = { -sideSign_, 0.0f, 0.0f };
+		}
+
+		float t = stepTimer_ / param_->pincerWindupTime;
+
+		// 構える位置へ移動
+		pos = BossUtility::Lerp(pos, actionStartPos_, BossUtility::EaseOutCubic(t));
+		modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(actionDir_);
+
+		// 挟む範囲を出す（真ん中まで）
+		Vector3 groundStart = { actionStartPos_.x, param_->groundHeight, actionStartPos_.z };
+		indicator_.SetRect(groundStart, actionDir_, param_->pincerDistance, param_->attackRadius * 2.0f);
+		indicator_.SetProgress(t);
+		indicator_.Show();
+
+		if (stepTimer_ >= param_->pincerWindupTime) {
+			pos = actionStartPos_;
+			indicator_.Hide();
+			SetAttackHit(true, param_->attackRadius);
+			ChangeStep(AttackStep::kAction);
+		}
+		break;
+	}
+
+	case AttackStep::kAction:
+	{
+		// 真ん中へ突っ込む（両手がぶつからないように少し手前で止まる）
+		float move = param_->pincerSpeed * deltaTime;
+		pos += actionDir_ * move;
+		actionMoved_ += move;
+
+		if (actionMoved_ >= param_->pincerDistance - param_->bodyRadius) {
+			SetAttackHit(false);
+			ChangeStep(AttackStep::kRecovery);
+		}
+		break;
+	}
+
+	case AttackStep::kRecovery:
+		if (stepTimer_ >= param_->pincerRecoveryTime) {
+			BeginReturn();
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void BossHand::UpdatePairShot(float deltaTime) {
+	switch (step_) {
+	case AttackStep::kWindup:
+		if (stepTimer_ >= param_->pairShotWindupTime) {
+			ChangeStep(AttackStep::kAction);
+		}
+		break;
+
+	case AttackStep::kAction:
+		// 撃つ瞬間のプレイヤーを狙う（追尾しない）
+		shotTimer_ -= deltaTime;
+		if (shotTimer_ <= 0.0f) {
+			Vector3 dir = BossUtility::DirectionXZ(GetPos(), GetPlayerGroundPos());
+			FireBullet(GetPos(), dir, param_->pairShotSpeed, 0.0f, false, 0.0f, 0.0f);
+
+			shotIndex_++;
+			shotTimer_ = param_->pairShotInterval;
+		}
+
+		if (shotIndex_ >= param_->pairShotCount) {
+			ChangeStep(AttackStep::kRecovery);
+		}
+		break;
+
+	case AttackStep::kRecovery:
+		if (stepTimer_ >= param_->pairShotRecoveryTime) {
+			BeginReturn();
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void BossHand::UpdateReturn(float deltaTime) {
+	(void)deltaTime;
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	// 待機位置へ戻る
+	float t = (param_->returnTime > 0.0f) ? stepTimer_ / param_->returnTime : 1.0f;
+	pos = BossUtility::Lerp(returnStartPos_, homePos_, BossUtility::EaseOutCubic(t));
+
+	// 戻ったら待機
+	if (t >= 1.0f) {
+		state_ = State::kIdle;
+	}
+}
+
+void BossHand::ChangeStep(AttackStep step) {
+	step_ = step;
+	stepTimer_ = 0.0f;
+	isStepFirstFrame_ = true;
+}
+
+void BossHand::BeginReturn() {
+	returnStartPos_ = GetPos();
+	indicator_.Hide();
+	SetAttackHit(false);
+	ChangeStep(AttackStep::kReturn);
+}
+
+void BossHand::EnterFreeze() {
+	// 攻撃中でもその場で止める
+	state_ = State::kFreeze;
+	freezeTimer_ = param_->freezeDuration;
+	SetAttackHit(false);
+	indicator_.Hide();
+}
+
+void BossHand::Thaw() {
+	// 自然に解けたらゲージは空に戻る
+	freezeGauge_.Reset();
+	state_ = State::kAttack;
+	BeginReturn();
+}
+
+void BossHand::SetAttackHit(bool isActive, float radius) {
+	attackCollider_.SetActive(isActive);
+	if (isActive) {
+		attackCollider_.SetRadius(radius);
+	}
+}
+
+void BossHand::FireBullet(const Vector3& position, const Vector3& direction, float speed, float waitTime, bool isAimOnRelease, float homingTurnSpeed, float homingTime) {
+	EnemyBullet::Desc desc;
+	desc.position = position;
+	desc.direction = direction;
+	desc.speed = speed;
+	desc.lifeTime = param_->bulletLifeTime;
+	desc.scale = param_->bulletScale;
+	desc.waitTime = waitTime;
+	desc.isAimOnRelease = isAimOnRelease;
+	desc.homingTurnSpeed = homingTurnSpeed;
+	desc.homingTime = homingTime;
+
+	gameObjectManager_->AddObject<EnemyBullet>(models_.bullet, player_, desc);
+}
+
+Vector3 BossHand::GetPlayerGroundPos() const {
+	if (!player_) { return { 0.0f, param_->groundHeight, 0.0f }; }
+
+	Vector3 pos = player_->GetPos();
+	pos.y = param_->groundHeight;
+	return pos;
+}
+
+void BossHand::OnCollision(const GameEngine::CollisionResult& result) {
+	// プレイヤーの弾以外は無視
+	if (result.userData.typeID != static_cast<uint32_t>(CollisionTypeID::kPlayerBullet)) {
+		return;
+	}
+
+	// 凍結中と気絶中はゲージが溜まらない
+	if (state_ != State::kIdle && state_ != State::kAttack) {
+		return;
+	}
+
+	// ゲージを溜めて、満タンなら凍る
+	freezeGauge_.AddHit();
+	if (freezeGauge_.IsFull()) {
+		EnterFreeze();
+	}
+}
+
+void BossHand::UpdateColor() {
+	Vector4 color = param_->normalColor;
+
+	if (state_ == State::kStun) {
+		color = param_->stunColor;
+	} else if (state_ == State::kFreeze) {
+		color = param_->freezeColor;
+	} else {
+		// 凍結の段階でだんだん凍った色に近づける（3段階、後で氷モデルに置き換える）
+		float t = static_cast<float>(freezeGauge_.GetStage()) / 3.0f;
+		color = BossUtility::Lerp(param_->normalColor, param_->freezeColor, t);
+	}
+
+	modelComponent_.materialData_->color = color;
+}

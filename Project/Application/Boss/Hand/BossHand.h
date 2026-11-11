@@ -1,0 +1,364 @@
+#pragma once
+#include <Engine.h>
+#include "IGameObject.h"
+#include "ModelComponent.h"
+#include "Collider.h"
+#include "GameObjectManager.h"
+
+#include "Application/Boss/BossModels.h"
+#include "Application/Boss/FreezeGauge.h"
+#include "Application/Boss/Attack/AttackRangeIndicator.h"
+#include "Application/Player/IRushTarget.h"
+
+class Player;
+
+// 左右どっちの手か
+enum class HandSide {
+	kLeft,
+	kRight,
+};
+
+// 手が実際に行う動き（同時攻撃はHandControllerが分解してこれを渡す）
+enum class HandActionType {
+	kSlam,       // たたきつけ
+	kSweep,      // 薙ぎ払い
+	kShotHoming, // 3連時間差追尾射撃
+	kShot,       // 5連時間差射撃
+	kPincer,     // 挟み撃ち（片手分）
+	kPairShot,   // 交互射撃（片手分）
+
+	kCount,
+};
+
+// 手の調整用の値（両手で共有。HandControllerが持ってエディタに登録する）
+struct HandParam {
+	// -- 共通 --
+	// 待機位置（ボスからのずれ。xは右手基準で、左手は反転）
+	Vector3 homeOffset = { 5.0f, 0.0f, -2.0f };
+	// 待機中の高さ
+	float homeHeight = 2.5f;
+	// 待機位置へ追いつく速さ
+	float followSpeed = 5.0f;
+	// ふわふわの揺れ幅
+	float floatAmplitude = 0.3f;
+	// ふわふわの速さ
+	float floatSpeed = 2.0f;
+	// 手の大きさ
+	float scale = 1.0f;
+	// 手の当たり判定の半径（弾を受ける）
+	float bodyRadius = 1.0f;
+	// 攻撃の当たり判定の半径（薙ぎ払い・挟み撃ち）
+	float attackRadius = 1.2f;
+	// 地面の高さ
+	float groundHeight = 0.0f;
+	// 攻撃後に待機位置へ戻る時間
+	float returnTime = 0.6f;
+
+	// -- たたきつけ --
+	// 構える高さ
+	float slamHeight = 6.0f;
+	// 予兆の時間
+	float slamWindupTime = 1.2f;
+	// 予兆のうちプレイヤーを追いかける割合
+	float slamTrackRatio = 0.7f;
+	// 構える位置へ寄る速さ
+	float slamTrackSpeed = 8.0f;
+	// 落ちる速さ
+	float slamFallSpeed = 40.0f;
+	// 攻撃範囲の半径
+	float slamRadius = 3.0f;
+	// 当たり判定が出ている時間
+	float slamHitTime = 0.15f;
+	// 硬直
+	float slamRecoveryTime = 0.8f;
+
+	// -- 薙ぎ払い --
+	// プレイヤーからどれだけ横で構えるか
+	float sweepStartDistance = 10.0f;
+	// 薙ぎ払う高さ
+	float sweepHeight = 1.0f;
+	// 予兆の時間
+	float sweepWindupTime = 1.0f;
+	// 薙ぎ払う長さ
+	float sweepLength = 20.0f;
+	// 薙ぎ払う速さ
+	float sweepSpeed = 25.0f;
+	// 硬直
+	float sweepRecoveryTime = 0.6f;
+
+	// -- 3連時間差追尾射撃 --
+	// 撃つ数
+	int32_t homingShotCount = 3;
+	// 予兆の時間
+	float homingShotWindupTime = 0.5f;
+	// 撃つ間隔
+	float homingShotInterval = 0.3f;
+	// 弾の速さ
+	float homingShotSpeed = 8.0f;
+	// 曲がる速さ（ラジアン/秒）
+	float homingShotTurnSpeed = 1.5f;
+	// 追尾する時間
+	float homingShotTime = 2.0f;
+	// 硬直
+	float homingShotRecoveryTime = 0.6f;
+
+	// -- 5連時間差射撃 --
+	// 撃つ数
+	int32_t shotCount = 5;
+	// 予兆の時間
+	float shotWindupTime = 0.3f;
+	// 弾を出す間隔
+	float shotSpawnInterval = 0.15f;
+	// 全部出してから発射するまでの時間
+	float shotReleaseDelay = 0.4f;
+	// 弾を並べる扇の角度（ラジアン）
+	float shotSpreadAngle = 1.2f;
+	// 弾を並べる手からの距離
+	float shotSpawnDistance = 1.5f;
+	// 弾の速さ
+	float shotSpeed = 14.0f;
+	// 硬直
+	float shotRecoveryTime = 0.6f;
+
+	// -- 挟み撃ち --
+	// プレイヤーからどれだけ横で構えるか
+	float pincerDistance = 8.0f;
+	// 挟む高さ
+	float pincerHeight = 1.0f;
+	// 予兆の時間
+	float pincerWindupTime = 1.0f;
+	// 挟む速さ
+	float pincerSpeed = 30.0f;
+	// 硬直
+	float pincerRecoveryTime = 0.8f;
+
+	// -- 交互射撃 --
+	// 片手で撃つ数
+	int32_t pairShotCount = 5;
+	// 予兆の時間
+	float pairShotWindupTime = 0.3f;
+	// 片手の撃つ間隔
+	float pairShotInterval = 0.3f;
+	// 弾の速さ
+	float pairShotSpeed = 12.0f;
+	// 硬直
+	float pairShotRecoveryTime = 0.5f;
+
+	// -- 弾共通 --
+	// 弾の大きさ
+	float bulletScale = 0.4f;
+	// 弾の寿命
+	float bulletLifeTime = 5.0f;
+
+	// -- 凍結 --
+	// 凍結が自然に解けるまでの時間
+	float freezeDuration = 5.0f;
+	// 凍結ゲージ
+	FreezeGauge::Param freeze;
+
+	// -- 見た目 --
+	// 普段の色
+	Vector4 normalColor = { 0.9f,0.9f,0.9f,1.0f };
+	// 凍った色
+	Vector4 freezeColor = { 0.4f,0.8f,1.0f,1.0f };
+	// 気絶中の色
+	Vector4 stunColor = { 0.3f,0.3f,0.35f,1.0f };
+};
+
+/// <summary>
+/// ボスの手（左右で同じクラスを使う）
+/// </summary>
+class BossHand : public GameEngine::IGameObject, public IRushTarget {
+public:
+	BossHand(HandSide side, const BossModels& models, GameEngine::GameObjectManager* gameObjectManager, const Player* player, const HandParam* param);
+	~BossHand() = default;
+
+	// 初期化処理
+	void Initialize() override;
+
+	// 更新処理
+	void Update() override;
+
+	// 描画処理
+	void Draw() override;
+
+	// 状態
+	enum class State {
+		kIdle,   // 待機（待機位置でふわふわ）
+		kAttack, // 攻撃中
+		kFreeze, // 凍結中（突進待ち）
+		kStun,   // 気絶（倒れたまま）
+
+		kCount,
+	};
+
+	// 攻撃の段階
+	enum class AttackStep {
+		kWait,     // 始まるまで待つ（交互射撃のずらし用）
+		kWindup,   // 予兆
+		kAction,   // 実行
+		kRecovery, // 硬直
+		kReturn,   // 待機位置へ戻る
+	};
+
+	/// <summary>
+	/// 攻撃を始める
+	/// </summary>
+	/// <param name="type">動きの種類</param>
+	/// <param name="startDelay">始まるまで待つ時間</param>
+	void StartAction(HandActionType type, float startDelay = 0.0f);
+
+	/// <summary>
+	/// 凍結破壊（突進が当たった時に呼ぶ。凍結中じゃなければ何もしない）
+	/// </summary>
+	/// <returns>砕けたか</returns>
+	bool BreakFreeze();
+
+	/// <summary>
+	/// 無理やり凍らせる（デバッグ用）
+	/// </summary>
+	void ForceFreeze();
+
+	/// <summary>
+	/// 待機位置を設定（ボスの位置から毎フレーム決める）
+	/// </summary>
+	void SetHomePosition(const Vector3& pos) { homePos_ = pos; }
+
+	// 状態を取得
+	State GetState() const { return state_; }
+	// 待機中か
+	bool IsIdle() const { return state_ == State::kIdle; }
+	// 凍結中か
+	bool IsFreeze() const { return state_ == State::kFreeze; }
+	// 気絶中か
+	bool IsStun() const { return state_ == State::kStun; }
+	// 位置を取得
+	const Vector3& GetPos() const { return modelComponent_.worldTransform_.transform_.translate; }
+	// どっちの手か
+	HandSide GetSide() const { return side_; }
+	// 凍結ゲージを取得
+	const FreezeGauge& GetFreezeGauge() const { return freezeGauge_; }
+
+	// -- 突進で割られる側 --
+	// 凍っていれば突進できる
+	bool CanRush() const override { return state_ == State::kFreeze; }
+	// 突進先の位置
+	Vector3 GetRushPosition() const override { return GetPos(); }
+	// 手の大きさ
+	float GetRushRadius() const override { return param_->bodyRadius; }
+	// 突進が当たったら砕ける
+	void OnRushHit() override { BreakFreeze(); }
+
+private:
+	// どっちの手か
+	HandSide side_ = HandSide::kRight;
+	// 左なら-1、右なら1
+	float sideSign_ = 1.0f;
+
+	// 調整用の値
+	const HandParam* param_ = nullptr;
+	// 使うモデル
+	BossModels models_;
+	// 弾などを生成する機能
+	GameEngine::GameObjectManager* gameObjectManager_ = nullptr;
+	// プレイヤー
+	const Player* player_ = nullptr;
+
+	// モデル
+	GameEngine::ModelComponent modelComponent_;
+	// 弾を受ける当たり判定
+	GameEngine::SphereCollider bodyCollider_;
+	// 攻撃の当たり判定
+	GameEngine::SphereCollider attackCollider_;
+	// 攻撃範囲表示
+	AttackRangeIndicator indicator_;
+	// 凍結ゲージ
+	FreezeGauge freezeGauge_;
+
+	// 状態
+	State state_ = State::kIdle;
+
+	// -- 攻撃に関する変数 --
+	// 今の動き
+	HandActionType actionType_ = HandActionType::kSlam;
+	// 攻撃の段階
+	AttackStep step_ = AttackStep::kWait;
+	// 段階の経過時間
+	float stepTimer_ = 0.0f;
+	// 段階が変わった最初のフレームか
+	bool isStepFirstFrame_ = false;
+	// 始まるまで待つ時間
+	float startDelay_ = 0.0f;
+	// 攻撃の始点
+	Vector3 actionStartPos_ = { 0.0f,0.0f,0.0f };
+	// 攻撃の目標
+	Vector3 actionTargetPos_ = { 0.0f,0.0f,0.0f };
+	// 攻撃の向き
+	Vector3 actionDir_ = { 0.0f,0.0f,1.0f };
+	// 攻撃中に進んだ距離
+	float actionMoved_ = 0.0f;
+	// 撃った弾の数
+	int32_t shotIndex_ = 0;
+	// 次の弾までの時間
+	float shotTimer_ = 0.0f;
+	// たたきつけが地面に着いたか
+	bool isSlamLanded_ = false;
+
+	// -- 移動に関する変数 --
+	// 待機位置
+	Vector3 homePos_ = { 0.0f,0.0f,0.0f };
+	// 戻り始めた位置
+	Vector3 returnStartPos_ = { 0.0f,0.0f,0.0f };
+	// ふわふわ用の時間
+	float floatTimer_ = 0.0f;
+
+	// -- 凍結に関する変数 --
+	// 凍結が解けるまでの時間
+	float freezeTimer_ = 0.0f;
+
+private:
+
+	// 待機
+	void UpdateIdle(float deltaTime);
+	// 攻撃
+	void UpdateAttack(float deltaTime);
+	// 凍結
+	void UpdateFreeze(float deltaTime);
+	// 気絶
+	void UpdateStun(float deltaTime);
+
+	// -- 攻撃ごとの処理 --
+	void UpdateSlam(float deltaTime);
+	void UpdateSweep(float deltaTime);
+	void UpdateShotHoming(float deltaTime);
+	void UpdateShot(float deltaTime);
+	void UpdatePincer(float deltaTime);
+	void UpdatePairShot(float deltaTime);
+	// 待機位置へ戻る
+	void UpdateReturn(float deltaTime);
+
+	// 攻撃の段階を変える
+	void ChangeStep(AttackStep step);
+	// 攻撃を終えて戻り始める
+	void BeginReturn();
+
+	// 凍結する
+	void EnterFreeze();
+	// 凍結が解ける
+	void Thaw();
+
+	// 攻撃の当たり判定を出す・消す
+	void SetAttackHit(bool isActive, float radius = 0.0f);
+
+	// 弾を撃つ
+	void FireBullet(const Vector3& position, const Vector3& direction, float speed, float waitTime, bool isAimOnRelease, float homingTurnSpeed, float homingTime);
+
+	// プレイヤーの位置（地面の高さ）
+	Vector3 GetPlayerGroundPos() const;
+
+	// 弾が当たった
+	void OnCollision(const GameEngine::CollisionResult& result);
+
+	// 色を更新
+	void UpdateColor();
+};

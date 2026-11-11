@@ -1,9 +1,27 @@
 #pragma once
 #include <Engine.h>
+#include <memory>
+#include <random>
+#include <vector>
+#include "IGameObject.h"
+#include "ModelComponent.h"
+#include "Collider.h"
+#include "DebugParameter.h"
+#include "GameObjectManager.h"
 
-class Boss : public GameEngine::IGameObject {
+#include "Application/Boss/BossModels.h"
+#include "Application/Boss/BossAttackType.h"
+#include "Application/Boss/FreezeGauge.h"
+#include "Application/Boss/Attack/AttackRangeIndicator.h"
+#include "Application/Boss/Hand/HandController.h"
+#include "Application/Boss/Attack/Mine.h"
+#include "Application/Player/IRushTarget.h"
+
+class Player;
+
+class Boss : public GameEngine::IGameObject, public IRushTarget {
 public:
-	Boss(GameEngine::Model* model, GameEngine::GameObjectManager* gameObjectManager);
+	Boss(const BossModels& models, GameEngine::GameObjectManager* gameObjectManager, const Player* player);
 	~Boss() = default;
 
 	// 初期化処理
@@ -19,7 +37,7 @@ public:
 	// 状態
 	enum class State {
 		kAppearance,       // 登場
-		kIdol,             // 待機（登場や死亡など）
+		kIdle,             // 待機（登場や死亡など）
 		kAttack,           // 攻撃中
 		kMove,             // 移動するだけ
 		kFreeze,           // 凍結中
@@ -37,14 +55,47 @@ public:
 		kCount,
 	};
 
+	// 攻撃の段階
+	enum class AttackStep {
+		kWindup,   // 予兆
+		kAction,   // 実行
+		kRecovery, // 硬直
+	};
+
 	/// <summary>
 	/// 凍結破壊
 	/// </summary>
 	void BreakFreeze();
 
+	// 位置を取得
+	const Vector3& GetPos() const { return modelComponent_.worldTransform_.transform_.translate; }
+	// 状態を取得
+	State GetState() const { return state_; }
+	// フェーズを取得
+	Phase GetPhase() const { return phase_; }
+	// 死んだか
+	bool IsBossDead() const { return isDead_; }
+	// 手の指揮役を取得（突進の対象を探す時に使う）
+	HandController* GetHandController() { return handController_.get(); }
+
+	/// <summary>
+	/// 突進できる相手の候補を集める（両手と本体）
+	/// </summary>
+	void GetRushTargets(std::vector<IRushTarget*>& targets);
+
+	// -- 突進で割られる側 --
+	// 凍っていて、まだ砕かれてなければ突進できる
+	bool CanRush() const override { return state_ == State::kFreeze && !isBreakFreeze_; }
+	// 突進先の位置
+	Vector3 GetRushPosition() const override { return GetPos(); }
+	// 体の大きさ
+	float GetRushRadius() const override { return bodyRadius_; }
+	// 突進が当たったら砕ける
+	void OnRushHit() override { BreakFreeze(); }
+
 private:
 	// メンバ関数
-	
+
 	/// <summary>
 	/// 攻撃
 	/// </summary>
@@ -60,9 +111,106 @@ private:
 	/// </summary>
 	void Freeze();
 
+	/// <summary>
+	/// 登場
+	/// </summary>
+	void Appearance();
+
+	/// <summary>
+	/// 待機
+	/// </summary>
+	void Idle();
+
+	/// <summary>
+	/// 第2フェーズ演出
+	/// </summary>
+	void SecondPhaseMovie();
+
+	/// <summary>
+	/// 死亡
+	/// </summary>
+	void DestroyUpdate();
+
+	/// <summary>
+	/// 状態を変える
+	/// </summary>
+	void ChangeState(State state);
+
+	/// <summary>
+	/// 攻撃を始める
+	/// </summary>
+	void StartAttack(BossAttackType type);
+
+	/// <summary>
+	/// 攻撃の段階を変える
+	/// </summary>
+	void ChangeAttackStep(AttackStep step);
+
+	// -- 攻撃ごとの処理 --
+	void UpdateSlash();
+	void UpdateMultipleStrikes();
+	void UpdateShot();
+	void UpdateShockWave();
+	void UpdateThreeExplosion();
+	void UpdateMine();
+
+	/// <summary>
+	/// 攻撃を終える（次の攻撃までの間隔を入れて待機へ）
+	/// </summary>
+	void EndAttack(float cooldown);
+
+	/// <summary>
+	/// 第2フェーズへ移る
+	/// </summary>
+	void StartSecondPhase();
+
+	/// <summary>
+	/// 凍結する
+	/// </summary>
+	void EnterFreeze();
+
+	/// <summary>
+	/// 何かに当たった
+	/// </summary>
+	void OnCollision(const GameEngine::CollisionResult& result);
+
+	/// <summary>
+	/// 攻撃の当たり判定を出す・消す
+	/// </summary>
+	void SetAttackHit(bool isActive, float radius = 0.0f);
+
+	/// <summary>
+	/// プレイヤーの方を向く
+	/// </summary>
+	void LookAtPlayer();
+
+	/// <summary>
+	/// 色を更新
+	/// </summary>
+	void UpdateColor();
+
+	/// <summary>
+	/// 調整用の値をエディタに登録
+	/// </summary>
+	void RegisterParam();
+
+	/// <summary>
+	/// デバッグ表示
+	/// </summary>
+	void DrawDebugGui();
+
+	// プレイヤーの位置（地面の高さ）
+	Vector3 GetPlayerGroundPos() const;
+	// ステージ内のランダムな位置
+	Vector3 RandomStagePos();
+	// 範囲の乱数
+	float RandomRange(float min, float max);
+	// 弾を撃つ
+	void FireBullet(const Vector3& position, const Vector3& direction);
+
 private:
 	// 状態
-	State state_ = State::kIdol;
+	State state_ = State::kIdle;
 	// フェーズ
 	Phase phase_ = Phase::kFirst;
 
@@ -83,7 +231,7 @@ private:
 	// -- 攻撃に関する変数 --
 	// 攻撃クールタイム（攻撃の種類に応じて代入される値は変更）
 	float attackInterval_ = 0.0f;
-	
+
 
 
 	// -- 移動に関する変数 --
@@ -98,7 +246,181 @@ private:
 	// 凍結が突進で破壊されたときの演出時間
 	float breakFreezeTime_ = 0.0f;
 	// 凍結が突進で破壊されたかどうか
-	bool isBreakFrezze_ = false;
+	bool isBreakFreeze_ = false;
 	// 凍結破壊のダメージ
 	float breakFreezeDamage_ = 100.0f;
+
+
+	// ===== ここから追加 =====
+
+	// -- 機能 --
+	// 生成する機能
+	GameEngine::GameObjectManager* gameObjectManager_ = nullptr;
+	// プレイヤー
+	const Player* player_ = nullptr;
+	// 使うモデル
+	BossModels models_;
+	// パラメータ機能
+	GameEngine::DebugParameter debugParame_{ "Boss" };
+	// モデル
+	GameEngine::ModelComponent modelComponent_;
+	// 体の当たり判定（弾を受ける・体当たり）
+	GameEngine::SphereCollider bodyCollider_;
+	// 攻撃の当たり判定（連撃など）
+	GameEngine::SphereCollider attackCollider_;
+	// 攻撃範囲表示
+	AttackRangeIndicator indicator_;
+	// 手の指揮役
+	std::unique_ptr<HandController> handController_;
+	// 乱数
+	std::mt19937 randomEngine_;
+
+	// -- 状態共通 --
+	// 状態の経過時間
+	float stateTimer_ = 0.0f;
+
+	// -- 体 --
+	// 大きさ
+	float scale_ = 2.0f;
+	// 当たり判定の半径
+	float bodyRadius_ = 2.0f;
+	// 地面の高さ
+	float groundHeight_ = 0.0f;
+	// 基本の位置
+	Vector3 basePos_ = { 0.0f,0.0f,10.0f };
+	// ステージの範囲（xとzだけ使う）
+	Vector3 stageMin_ = { -15.0f,0.0f,-15.0f };
+	Vector3 stageMax_ = { 15.0f,0.0f,15.0f };
+	// 振り向く速さ
+	float turnSpeed_ = 6.0f;
+
+	// -- 第1フェーズ --
+	// 浮いている高さ
+	float floatHeight_ = 8.0f;
+	// ふわふわの揺れ幅
+	float floatAmplitude_ = 0.5f;
+	// ふわふわの速さ
+	float floatSpeed_ = 1.0f;
+
+	// -- 登場 --
+	// 登場の経過時間はstateTimer_を使う
+
+	// -- 第2フェーズ演出 --
+	// 降りてくる時間
+	float secondPhaseMovieTime_ = 2.0f;
+	// 降り始めた位置
+	Vector3 movieStartPos_ = { 0.0f,0.0f,0.0f };
+
+	// -- 待機・移動 --
+	// 第2フェーズ最初の攻撃までの時間
+	float firstAttackDelay_ = 1.5f;
+	// 攻撃の代わりに移動する確率(0~1)
+	float moveRate_ = 0.3f;
+	// 移動するときのプレイヤーとの距離
+	float moveKeepDistance_ = 8.0f;
+	// 移動後の間隔
+	float afterMoveInterval_ = 0.3f;
+	// 移動の始点
+	Vector3 moveStartPos_ = { 0.0f,0.0f,0.0f };
+	// 移動の目標
+	Vector3 moveTargetPos_ = { 0.0f,0.0f,0.0f };
+
+	// -- 攻撃共通 --
+	// 今の攻撃
+	BossAttackType attackType_ = BossAttackType::kSlash;
+	// 攻撃の段階
+	AttackStep attackStep_ = AttackStep::kWindup;
+	// 段階の経過時間
+	float attackStepTimer_ = 0.0f;
+	// 段階が変わった最初のフレームか
+	bool isAttackStepFirstFrame_ = false;
+	// 攻撃の向き
+	Vector3 attackDir_ = { 0.0f,0.0f,1.0f };
+	// 攻撃中に進んだ距離
+	float attackMoved_ = 0.0f;
+	// 回数を数える
+	int32_t attackCount_ = 0;
+	// 次までの時間
+	float attackSubTimer_ = 0.0f;
+	// 前の攻撃（同じ攻撃が続かないように）
+	int32_t prevAttackIndex_ = -1;
+
+	// -- 突進斬り(kSlash) --
+	float slashWindupTime_ = 0.8f;      // 予兆
+	float slashTrackRatio_ = 0.7f;      // 予兆のうちプレイヤーを狙い続ける割合
+	float slashSpeed_ = 30.0f;          // 突進の速さ
+	float slashDistance_ = 16.0f;       // 突進する距離
+	float slashWidth_ = 3.0f;           // 範囲の幅
+	float slashRecoveryTime_ = 0.8f;    // 硬直
+	float slashCooldown_ = 1.5f;        // 次の攻撃まで
+
+	// -- 連撃(kMultipleStrikes) --
+	float strikeApproachSpeed_ = 12.0f;   // 近づく速さ
+	float strikeApproachMaxTime_ = 1.5f;  // 近づくのを諦める時間
+	float strikeRange_ = 3.0f;            // この距離まで近づく
+	int32_t strikeCount_ = 4;             // 回数
+	float strikeWindupTime_ = 0.35f;      // 1発ごとの予兆
+	float strikeHitTime_ = 0.12f;         // 1発ごとの当たり判定の時間
+	float strikeRadius_ = 2.0f;           // 1発の範囲
+	float strikeOffset_ = 2.5f;           // 体の前のどこを殴るか
+	float strikeStepDistance_ = 1.0f;     // 1発ごとに踏み込む距離
+	float strikeRecoveryTime_ = 1.0f;     // 硬直
+	float strikeCooldown_ = 1.5f;         // 次の攻撃まで
+
+	// -- 射撃(kShot) --
+	int32_t shotCount_ = 10;          // 撃つ数
+	float shotWindupTime_ = 0.5f;     // 予兆
+	float shotInterval_ = 0.08f;      // 撃つ間隔
+	float shotSpeed_ = 14.0f;         // 弾の速さ
+	float shotScale_ = 0.4f;          // 弾の大きさ
+	float shotLifeTime_ = 5.0f;       // 弾の寿命
+	float shotRecoveryTime_ = 0.6f;   // 硬直
+	float shotCooldown_ = 1.2f;       // 次の攻撃まで
+
+	// -- 衝撃波(kShockWave) --
+	Vector3 shockWavePos_ = { 0.0f,0.0f,12.0f }; // 衝撃波を出す位置（中央の奥）
+	float shockWaveMoveTime_ = 1.0f;     // その位置へ移動する時間
+	float shockWaveWindupTime_ = 1.0f;   // 溜め
+	float shockWaveMaxRadius_ = 25.0f;   // 広がる最大の半径
+	float shockWaveSpeed_ = 12.0f;       // 広がる速さ
+	float shockWaveHeight_ = 0.3f;       // 見た目の高さ
+	float shockWaveRecoveryTime_ = 1.0f; // 硬直
+	float shockWaveCooldown_ = 2.0f;     // 次の攻撃まで
+
+	// -- 3か所爆発(kThreeExplosion) --
+	int32_t explosionCount_ = 3;          // 数
+	float explosionWindupTime_ = 0.5f;    // ボスの予兆
+	float explosionRadius_ = 3.0f;        // 爆発の半径
+	float explosionDelay_ = 1.2f;         // 予兆が出てから爆発するまで
+	float explosionActiveTime_ = 0.3f;    // 爆発している時間
+	float explosionRecoveryTime_ = 0.5f;  // 硬直
+	float explosionCooldown_ = 1.5f;      // 次の攻撃まで
+
+	// -- 地雷(kMine) --
+	int32_t mineCount_ = 2;             // 数
+	float mineWindupTime_ = 0.5f;       // 予兆
+	float mineRecoveryTime_ = 0.5f;     // 硬直
+	float mineCooldown_ = 1.5f;         // 次の攻撃まで
+	Mine::Param mineParam_;             // 地雷の調整用の値
+
+	// -- 凍結 --
+	// 凍結ゲージ
+	FreezeGauge freezeGauge_;
+	// 凍結ゲージの調整用の値
+	FreezeGauge::Param freezeParam_;
+	// 凍結の残り時間
+	float freezeTimer_ = 0.0f;
+	// 凍結が解けた後の間隔
+	float afterFreezeInterval_ = 1.0f;
+	// 弾1発のダメージ
+	float bulletDamage_ = 2.0f;
+
+	// -- 死亡 --
+	// 死亡演出の時間
+	float destroyTime_ = 2.0f;
+
+	// -- 見た目 --
+	Vector4 normalColor_ = { 0.8f,0.8f,0.9f,1.0f };
+	Vector4 freezeColor_ = { 0.4f,0.8f,1.0f,1.0f };
+	Vector4 breakColor_ = { 1.0f,1.0f,1.0f,1.0f };
 };

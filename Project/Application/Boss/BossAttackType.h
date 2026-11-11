@@ -30,4 +30,4 @@ enum class PairHandAttackType {
 	kShot, // 交互に5発ずつプレイヤーに向けて射撃（追尾はしない）
 
 	kCount,
-};
+};

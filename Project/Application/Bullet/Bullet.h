@@ -1,6 +1,7 @@
 #pragma once
 #include "IGameObject.h"
 #include "ModelComponent.h"
+#include "Collider.h"
 
 class Bullet : public GameEngine::IGameObject {
 public:
@@ -19,6 +20,9 @@ public:
 private:
 	// モデル
 	GameEngine::ModelComponent modelComponent_;
+
+	// 当たり判定
+	GameEngine::SphereCollider collider_;
 
 	// 進む方向
 	Vector3 direction_ = { 0.0f,0.0f,1.0f };

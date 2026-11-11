@@ -1,0 +1,917 @@
+#include "pch.h"
+#include "Boss.h"
+#include "FPSCounter.h"
+#include "ImguiManager.h"
+#include "Application/CollisionConfig.h"
+#include "Application/Player/Player.h"
+
+#include "Application/Bullet/EnemyBullet.h"
+#include "Application/Boss/Attack/Explosion.h"
+#include "Application/Boss/Attack/ShockWave.h"
+#include "Application/Boss/BossUtility.h"
+
+#include <cmath>
+#include <algorithm>
+
+using namespace GameEngine;
+
+Boss::Boss(const BossModels& models, GameEngine::GameObjectManager* gameObjectManager, const Player* player) :
+	modelComponent_(models.body), indicator_(models.rangeCircle, models.rangeRect), randomEngine_(std::random_device{}()) {
+
+	gameObjectManager_ = gameObjectManager;
+	player_ = player;
+	models_ = models;
+
+	// 初期値（エディタに保存された値があればそっちが使われる）
+	appearanceTime_ = 2.0f;
+	moveTime_ = 0.8f;
+	freezeDuration_ = 4.0f;
+	breakFreezeTime_ = 1.5f;
+	// 登場はかなり上から降りてくる
+	transform_ = { {scale_,scale_,scale_},{0.0f,0.0f,0.0f},{basePos_.x, 30.0f, basePos_.z} };
+
+	// 調整用の値を登録
+	RegisterParam();
+
+	// 凍結ゲージ
+	freezeGauge_.SetParam(&freezeParam_);
+
+	// 大きさ・回転・位置
+	modelComponent_.worldTransform_.Initialize(transform_);
+
+	// 体の当たり判定（第1フェーズは攻撃が当たらないので切っておく）
+	bodyCollider_.SetRadius(bodyRadius_);
+	bodyCollider_.SetCollisionAttribute(kCollisionAttributeEnemy);
+	bodyCollider_.SetCollisionMask(kCollisionAttributePlayer);
+	UserData bodyData;
+	bodyData.typeID = static_cast<uint32_t>(CollisionTypeID::kBoss);
+	bodyData.object = this;
+	bodyCollider_.SetUserData(bodyData);
+	bodyCollider_.SetOnCollisionEnterCallback([this](const CollisionResult& result) {
+		OnCollision(result);
+	});
+	bodyCollider_.SetActive(false);
+
+	// 攻撃の当たり判定
+	attackCollider_.SetCollisionAttribute(kCollisionAttributeEnemyAttack);
+	attackCollider_.SetCollisionMask(kCollisionAttributePlayer);
+	UserData attackData;
+	attackData.typeID = static_cast<uint32_t>(CollisionTypeID::kBossAttack);
+	attackData.object = this;
+	attackCollider_.SetUserData(attackData);
+	attackCollider_.SetActive(false);
+
+	// 手を生成
+	handController_ = std::make_unique<HandController>(models, gameObjectManager, player);
+
+	// 登場から始める
+	ChangeState(State::kAppearance);
+}
+
+void Boss::Initialize() {
+
+}
+
+void Boss::Update() {
+	debugParame_.ApplyIfDirty();
+
+	switch (state_) {
+	case State::kAppearance:
+		Appearance();
+		break;
+	case State::kIdle:
+		Idle();
+		break;
+	case State::kAttack:
+		Attack();
+		break;
+	case State::kMove:
+		Move();
+		break;
+	case State::kFreeze:
+		Freeze();
+		break;
+	case State::kSecondPhaseMovie:
+		SecondPhaseMovie();
+		break;
+	case State::kDestroy:
+		DestroyUpdate();
+		break;
+	default:
+		break;
+	}
+
+	// 第1フェーズは手に任せる
+	if (phase_ == Phase::kFirst) {
+		bool canAttack = (state_ == State::kIdle);
+		handController_->Update(GetPos(), canAttack);
+
+		// 両手とも気絶したら第2フェーズへ
+		if (state_ == State::kIdle && handController_->IsAllStun()) {
+			ChangeState(State::kSecondPhaseMovie);
+		}
+	} else {
+		// 第2フェーズは手は倒れたまま
+		handController_->Update(GetPos(), false);
+
+		// 凍結ゲージは凍結中以外で減る
+		if (state_ != State::kFreeze && state_ != State::kDestroy) {
+			freezeGauge_.Update(FpsCounter::GetGameDeltaTime());
+		}
+	}
+
+	// 当たり判定を体に合わせる
+	bodyCollider_.SetRadius(bodyRadius_);
+	bodyCollider_.SetWorldPosition(GetPos());
+
+	// 大きさ（死亡演出中は縮むので触らない）
+	if (state_ != State::kDestroy) {
+		modelComponent_.worldTransform_.transform_.scale = { scale_,scale_,scale_ };
+	}
+	indicator_.groundHeight_ = groundHeight_;
+
+	// 色を更新
+	UpdateColor();
+
+	// デバッグ表示
+	DrawDebugGui();
+
+	// 更新処理
+	modelComponent_.Update();
+	indicator_.Update();
+}
+
+void Boss::Draw() {
+	// 死んだら描画しない
+	if (isDead_) { return; }
+
+	modelComponent_.DrawRaytracing(renderQueue_);
+	indicator_.Draw(renderQueue_);
+}
+
+void Boss::BreakFreeze() {
+	// 凍結中じゃないと砕けない。2回は砕けない
+	if (state_ != State::kFreeze || isBreakFreeze_) { return; }
+
+	isBreakFreeze_ = true;
+
+	// 大ダメージ
+	hp_ -= breakFreezeDamage_;
+
+	// 演出時間の間はスタン
+	freezeTimer_ = breakFreezeTime_;
+
+	// 倒しきったら死亡
+	if (hp_ <= 0.0f) {
+		hp_ = 0.0f;
+		ChangeState(State::kDestroy);
+	}
+}
+
+void Boss::GetRushTargets(std::vector<IRushTarget*>& targets) {
+	// 両手
+	targets.push_back(handController_->GetHand(HandSide::kLeft));
+	targets.push_back(handController_->GetHand(HandSide::kRight));
+	// 本体
+	targets.push_back(this);
+}
+
+void Boss::Attack() {
+	float deltaTime = FpsCounter::GetGameDeltaTime();
+	attackStepTimer_ += deltaTime;
+
+	// 段階が変わったかを見るために覚えておく
+	AttackStep prevStep = attackStep_;
+
+	switch (attackType_) {
+	case BossAttackType::kSlash:
+		UpdateSlash();
+		break;
+	case BossAttackType::kMultipleStrikes:
+		UpdateMultipleStrikes();
+		break;
+	case BossAttackType::kShot:
+		UpdateShot();
+		break;
+	case BossAttackType::kShockWave:
+		UpdateShockWave();
+		break;
+	case BossAttackType::kThreeExplosion:
+		UpdateThreeExplosion();
+		break;
+	case BossAttackType::kMine:
+		UpdateMine();
+		break;
+	default:
+		EndAttack(1.0f);
+		break;
+	}
+
+	// 段階が変わってなければ、もう最初のフレームではない
+	if (attackStep_ == prevStep) {
+		isAttackStepFirstFrame_ = false;
+	}
+}
+
+void Boss::Move() {
+	stateTimer_ += FpsCounter::GetGameDeltaTime();
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	// 目標へ移動
+	float t = (moveTime_ > 0.0f) ? stateTimer_ / moveTime_ : 1.0f;
+	pos = BossUtility::Lerp(moveStartPos_, moveTargetPos_, BossUtility::EaseOutCubic(t));
+	LookAtPlayer();
+
+	// 着いたら待機
+	if (t >= 1.0f) {
+		attackInterval_ = afterMoveInterval_;
+		ChangeState(State::kIdle);
+	}
+}
+
+void Boss::Freeze() {
+	freezeTimer_ -= FpsCounter::GetGameDeltaTime();
+	if (freezeTimer_ > 0.0f) { return; }
+
+	// 自然に解けた or 砕かれた後の演出が終わった
+	isBreakFreeze_ = false;
+	freezeGauge_.Reset();
+	attackInterval_ = afterFreezeInterval_;
+	ChangeState(State::kIdle);
+}
+
+void Boss::Appearance() {
+	stateTimer_ += FpsCounter::GetGameDeltaTime();
+
+	// 上から浮いている高さまで降りてくる
+	float t = (appearanceTime_ > 0.0f) ? stateTimer_ / appearanceTime_ : 1.0f;
+	Vector3 floatPos = { basePos_.x, groundHeight_ + floatHeight_, basePos_.z };
+	modelComponent_.worldTransform_.transform_.translate = BossUtility::Lerp(transform_.translate, floatPos, BossUtility::EaseOutCubic(t));
+	modelComponent_.worldTransform_.transform_.rotate = BossUtility::Lerp(transform_.rotate, Vector3{ 0.0f,0.0f,0.0f }, BossUtility::EaseOutCubic(t));
+
+	// 降りきったら待機
+	if (t >= 1.0f) {
+		ChangeState(State::kIdle);
+	}
+}
+
+void Boss::Idle() {
+	float deltaTime = FpsCounter::GetGameDeltaTime();
+	stateTimer_ += deltaTime;
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	LookAtPlayer();
+
+	// 第1フェーズは宙に浮いてふわふわするだけ（攻撃は手がする）
+	if (phase_ == Phase::kFirst) {
+		pos.y = groundHeight_ + floatHeight_ + std::sin(stateTimer_ * floatSpeed_) * floatAmplitude_;
+		return;
+	}
+
+	// 攻撃の間隔を待つ
+	attackInterval_ -= deltaTime;
+	if (attackInterval_ > 0.0f) { return; }
+
+	// たまに攻撃せずに移動だけする
+	if (RandomRange(0.0f, 1.0f) < moveRate_) {
+		// プレイヤーの周りのどこかへ
+		float angle = RandomRange(0.0f, BossUtility::Pi() * 2.0f);
+		Vector3 playerPos = GetPlayerGroundPos();
+		moveStartPos_ = pos;
+		moveTargetPos_ = {
+			(std::clamp)(playerPos.x + std::sin(angle) * moveKeepDistance_, stageMin_.x, stageMax_.x),
+			pos.y,
+			(std::clamp)(playerPos.z + std::cos(angle) * moveKeepDistance_, stageMin_.z, stageMax_.z)
+		};
+		ChangeState(State::kMove);
+		return;
+	}
+
+	// 同じ攻撃が続かないように選ぶ
+	int count = static_cast<int>(BossAttackType::kCount);
+	std::uniform_int_distribution<int> dist(0, count - 1);
+	int index = dist(randomEngine_);
+	if (index == prevAttackIndex_ && count > 1) {
+		index = (index + 1) % count;
+	}
+	prevAttackIndex_ = index;
+
+	StartAttack(static_cast<BossAttackType>(index));
+}
+
+void Boss::SecondPhaseMovie() {
+	stateTimer_ += FpsCounter::GetGameDeltaTime();
+
+	// 地面に降りてくる
+	float t = (secondPhaseMovieTime_ > 0.0f) ? stateTimer_ / secondPhaseMovieTime_ : 1.0f;
+	Vector3 groundPos = { movieStartPos_.x, groundHeight_ + bodyRadius_, movieStartPos_.z };
+	modelComponent_.worldTransform_.transform_.translate = BossUtility::Lerp(movieStartPos_, groundPos, BossUtility::EaseInCubic(t));
+
+	// 降りきったら第2フェーズ開始
+	if (t >= 1.0f) {
+		StartSecondPhase();
+	}
+}
+
+void Boss::DestroyUpdate() {
+	stateTimer_ += FpsCounter::GetGameDeltaTime();
+
+	// だんだん縮んで消える
+	float t = (destroyTime_ > 0.0f) ? stateTimer_ / destroyTime_ : 1.0f;
+	float scale = scale_ * (1.0f - BossUtility::EaseInCubic(t));
+	modelComponent_.worldTransform_.transform_.scale = { scale,scale,scale };
+
+	if (t >= 1.0f) {
+		isDead_ = true;
+	}
+}
+
+void Boss::ChangeState(State state) {
+	state_ = state;
+	stateTimer_ = 0.0f;
+
+	// 攻撃が途中で止まった時のために片付ける
+	if (state_ != State::kAttack) {
+		SetAttackHit(false);
+		indicator_.Hide();
+	}
+
+	switch (state_) {
+	case State::kSecondPhaseMovie:
+		movieStartPos_ = GetPos();
+		break;
+
+	case State::kDestroy:
+		bodyCollider_.SetActive(false);
+		break;
+
+	default:
+		break;
+	}
+}
+
+void Boss::StartAttack(BossAttackType type) {
+	attackType_ = type;
+	attackMoved_ = 0.0f;
+	attackCount_ = 0;
+	attackSubTimer_ = 0.0f;
+	attackDir_ = BossUtility::DirectionXZ(GetPos(), GetPlayerGroundPos());
+
+	ChangeState(State::kAttack);
+	ChangeAttackStep(AttackStep::kWindup);
+}
+
+void Boss::ChangeAttackStep(AttackStep step) {
+	attackStep_ = step;
+	attackStepTimer_ = 0.0f;
+	isAttackStepFirstFrame_ = true;
+}
+
+void Boss::UpdateSlash() {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	switch (attackStep_) {
+	case AttackStep::kWindup:
+	{
+		float t = attackStepTimer_ / slashWindupTime_;
+
+		// 途中まではプレイヤーを狙い続ける
+		if (t < slashTrackRatio_) {
+			attackDir_ = BossUtility::DirectionXZ(pos, GetPlayerGroundPos(), attackDir_);
+		}
+		modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(attackDir_);
+
+		// 突進する範囲を出す
+		Vector3 groundStart = { pos.x, groundHeight_, pos.z };
+		indicator_.SetRect(groundStart, attackDir_, slashDistance_, slashWidth_);
+		indicator_.SetProgress(t);
+		indicator_.Show();
+
+		if (attackStepTimer_ >= slashWindupTime_) {
+			indicator_.Hide();
+			SetAttackHit(true, slashWidth_ * 0.5f);
+			ChangeAttackStep(AttackStep::kAction);
+		}
+		break;
+	}
+
+	case AttackStep::kAction:
+	{
+		// まっすぐ突進
+		float move = slashSpeed_ * FpsCounter::GetGameDeltaTime();
+		pos += attackDir_ * move;
+		attackMoved_ += move;
+
+		// ステージから出ないように
+		pos.x = (std::clamp)(pos.x, stageMin_.x, stageMax_.x);
+		pos.z = (std::clamp)(pos.z, stageMin_.z, stageMax_.z);
+		attackCollider_.SetWorldPosition(pos);
+
+		if (attackMoved_ >= slashDistance_) {
+			SetAttackHit(false);
+			ChangeAttackStep(AttackStep::kRecovery);
+		}
+		break;
+	}
+
+	case AttackStep::kRecovery:
+		if (attackStepTimer_ >= slashRecoveryTime_) {
+			EndAttack(slashCooldown_);
+		}
+		break;
+	}
+}
+
+void Boss::UpdateMultipleStrikes() {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+	float deltaTime = FpsCounter::GetGameDeltaTime();
+
+	switch (attackStep_) {
+	case AttackStep::kWindup:
+	{
+		// プレイヤーに近づく
+		Vector3 playerPos = GetPlayerGroundPos();
+		attackDir_ = BossUtility::DirectionXZ(pos, playerPos, attackDir_);
+		modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(attackDir_);
+
+		float distance = BossUtility::DistanceXZ(pos, playerPos);
+		if (distance > strikeRange_) {
+			pos += attackDir_ * (strikeApproachSpeed_ * deltaTime);
+		}
+
+		// 近づけたか、諦めたら連撃開始
+		if (distance <= strikeRange_ || attackStepTimer_ >= strikeApproachMaxTime_) {
+			attackCount_ = 0;
+			attackSubTimer_ = 0.0f;
+			ChangeAttackStep(AttackStep::kAction);
+		}
+		break;
+	}
+
+	case AttackStep::kAction:
+	{
+		attackSubTimer_ += deltaTime;
+		Vector3 strikePos = pos + attackDir_ * strikeOffset_;
+		strikePos.y = groundHeight_;
+
+		if (attackSubTimer_ < strikeWindupTime_) {
+			// 1発ごとにプレイヤーを狙い直す
+			if (attackSubTimer_ <= deltaTime) {
+				attackDir_ = BossUtility::DirectionXZ(pos, GetPlayerGroundPos(), attackDir_);
+				modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(attackDir_);
+			}
+
+			// 殴る場所を出す
+			indicator_.SetCircle(strikePos, strikeRadius_);
+			indicator_.SetProgress(attackSubTimer_ / strikeWindupTime_);
+			indicator_.Show();
+		} else if (attackSubTimer_ < strikeWindupTime_ + strikeHitTime_) {
+			// 殴った瞬間に少し踏み込む
+			if (!attackCollider_.IsActive()) {
+				pos += attackDir_ * strikeStepDistance_;
+				indicator_.Hide();
+				SetAttackHit(true, strikeRadius_);
+			}
+			attackCollider_.SetWorldPosition(pos + attackDir_ * strikeOffset_);
+		} else {
+			// 次の1発へ
+			SetAttackHit(false);
+			attackCount_++;
+			attackSubTimer_ = 0.0f;
+
+			if (attackCount_ >= strikeCount_) {
+				ChangeAttackStep(AttackStep::kRecovery);
+			}
+		}
+		break;
+	}
+
+	case AttackStep::kRecovery:
+		if (attackStepTimer_ >= strikeRecoveryTime_) {
+			EndAttack(strikeCooldown_);
+		}
+		break;
+	}
+}
+
+void Boss::UpdateShot() {
+	float deltaTime = FpsCounter::GetGameDeltaTime();
+
+	switch (attackStep_) {
+	case AttackStep::kWindup:
+		LookAtPlayer();
+		if (attackStepTimer_ >= shotWindupTime_) {
+			attackSubTimer_ = 0.0f;
+			ChangeAttackStep(AttackStep::kAction);
+		}
+		break;
+
+	case AttackStep::kAction:
+		LookAtPlayer();
+
+		// 短い時間差でプレイヤーに向けて撃つ（追尾しない）
+		attackSubTimer_ -= deltaTime;
+		if (attackSubTimer_ <= 0.0f) {
+			Vector3 dir = BossUtility::DirectionXZ(GetPos(), GetPlayerGroundPos());
+			FireBullet(GetPos() + dir * bodyRadius_, dir);
+
+			attackCount_++;
+			attackSubTimer_ = shotInterval_;
+		}
+
+		if (attackCount_ >= shotCount_) {
+			ChangeAttackStep(AttackStep::kRecovery);
+		}
+		break;
+
+	case AttackStep::kRecovery:
+		if (attackStepTimer_ >= shotRecoveryTime_) {
+			EndAttack(shotCooldown_);
+		}
+		break;
+	}
+}
+
+void Boss::UpdateShockWave() {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	switch (attackStep_) {
+	case AttackStep::kWindup:
+	{
+		// 最初に移動の始点を覚える
+		if (isAttackStepFirstFrame_) {
+			moveStartPos_ = pos;
+		}
+
+		Vector3 target = { shockWavePos_.x, pos.y, shockWavePos_.z };
+
+		if (attackStepTimer_ < shockWaveMoveTime_) {
+			// 中央の奥へ移動
+			float t = attackStepTimer_ / shockWaveMoveTime_;
+			pos = BossUtility::Lerp(moveStartPos_, target, BossUtility::EaseOutCubic(t));
+		} else {
+			// 溜める（広がる範囲を出す）
+			pos = target;
+			float t = (attackStepTimer_ - shockWaveMoveTime_) / shockWaveWindupTime_;
+			indicator_.SetCircle({ pos.x, groundHeight_, pos.z }, shockWaveMaxRadius_);
+			indicator_.SetProgress(t);
+			indicator_.Show();
+
+			if (t >= 1.0f) {
+				indicator_.Hide();
+				gameObjectManager_->AddObject<ShockWave>(models_, Vector3{ pos.x, groundHeight_, pos.z }, shockWaveMaxRadius_, shockWaveSpeed_, shockWaveHeight_);
+				ChangeAttackStep(AttackStep::kRecovery);
+			}
+		}
+		LookAtPlayer();
+		break;
+	}
+
+	case AttackStep::kRecovery:
+		if (attackStepTimer_ >= shockWaveRecoveryTime_) {
+			EndAttack(shockWaveCooldown_);
+		}
+		break;
+
+	default:
+		ChangeAttackStep(AttackStep::kRecovery);
+		break;
+	}
+}
+
+void Boss::UpdateThreeExplosion() {
+	switch (attackStep_) {
+	case AttackStep::kWindup:
+		LookAtPlayer();
+		if (attackStepTimer_ >= explosionWindupTime_) {
+			ChangeAttackStep(AttackStep::kAction);
+		}
+		break;
+
+	case AttackStep::kAction:
+		// ステージのランダムな場所に同時に爆発を置く
+		for (int32_t i = 0; i < explosionCount_; ++i) {
+			gameObjectManager_->AddObject<Explosion>(models_, RandomStagePos(), explosionRadius_, explosionDelay_, explosionActiveTime_);
+		}
+		ChangeAttackStep(AttackStep::kRecovery);
+		break;
+
+	case AttackStep::kRecovery:
+		if (attackStepTimer_ >= explosionRecoveryTime_) {
+			EndAttack(explosionCooldown_);
+		}
+		break;
+	}
+}
+
+void Boss::UpdateMine() {
+	switch (attackStep_) {
+	case AttackStep::kWindup:
+		LookAtPlayer();
+		if (attackStepTimer_ >= mineWindupTime_) {
+			ChangeAttackStep(AttackStep::kAction);
+		}
+		break;
+
+	case AttackStep::kAction:
+		// ランダムな場所に地雷を置く
+		for (int32_t i = 0; i < mineCount_; ++i) {
+			gameObjectManager_->AddObject<Mine>(models_, RandomStagePos(), mineParam_);
+		}
+		ChangeAttackStep(AttackStep::kRecovery);
+		break;
+
+	case AttackStep::kRecovery:
+		if (attackStepTimer_ >= mineRecoveryTime_) {
+			EndAttack(mineCooldown_);
+		}
+		break;
+	}
+}
+
+void Boss::EndAttack(float cooldown) {
+	SetAttackHit(false);
+	indicator_.Hide();
+	attackInterval_ = cooldown;
+	ChangeState(State::kIdle);
+}
+
+void Boss::StartSecondPhase() {
+	phase_ = Phase::kSecond;
+
+	// ここから攻撃が当たるようになる
+	bodyCollider_.SetActive(true);
+	freezeGauge_.Reset();
+
+	attackInterval_ = firstAttackDelay_;
+	ChangeState(State::kIdle);
+}
+
+void Boss::EnterFreeze() {
+	// 攻撃中でもその場で止まる
+	isBreakFreeze_ = false;
+	freezeTimer_ = freezeDuration_;
+	ChangeState(State::kFreeze);
+}
+
+void Boss::OnCollision(const GameEngine::CollisionResult& result) {
+	// プレイヤーの弾以外は無視
+	if (result.userData.typeID != static_cast<uint32_t>(CollisionTypeID::kPlayerBullet)) {
+		return;
+	}
+
+	// 第2フェーズ以外、演出中、死亡中は無視
+	if (phase_ != Phase::kSecond || state_ == State::kSecondPhaseMovie || state_ == State::kDestroy) {
+		return;
+	}
+
+	// 弾のダメージ
+	hp_ -= bulletDamage_;
+	if (hp_ <= 0.0f) {
+		hp_ = 0.0f;
+		ChangeState(State::kDestroy);
+		return;
+	}
+
+	// 凍結中はゲージが溜まらない
+	if (state_ == State::kFreeze) {
+		return;
+	}
+
+	// ゲージを溜めて、満タンなら凍る
+	freezeGauge_.AddHit();
+	if (freezeGauge_.IsFull()) {
+		EnterFreeze();
+	}
+}
+
+void Boss::SetAttackHit(bool isActive, float radius) {
+	attackCollider_.SetActive(isActive);
+	if (isActive) {
+		attackCollider_.SetRadius(radius);
+		attackCollider_.SetWorldPosition(GetPos());
+	}
+}
+
+void Boss::LookAtPlayer() {
+	if (!player_) { return; }
+
+	// 遠回りしないように少しずつ振り向く
+	float& rotateY = modelComponent_.worldTransform_.transform_.rotate.y;
+	Vector3 dir = BossUtility::DirectionXZ(GetPos(), player_->GetPos());
+	float diff = BossUtility::WrapAngle(BossUtility::DirectionToRotateY(dir) - rotateY);
+	float t = (std::min)(turnSpeed_ * FpsCounter::GetGameDeltaTime(), 1.0f);
+	rotateY += diff * t;
+}
+
+void Boss::UpdateColor() {
+	Vector4 color = normalColor_;
+
+	if (state_ == State::kFreeze) {
+		// 砕かれた後は白っぽく
+		color = isBreakFreeze_ ? breakColor_ : freezeColor_;
+	} else if (phase_ == Phase::kSecond) {
+		// 凍結の段階でだんだん凍った色に近づける（3段階、後で氷モデルに置き換える）
+		float t = static_cast<float>(freezeGauge_.GetStage()) / 3.0f;
+		color = BossUtility::Lerp(normalColor_, freezeColor_, t);
+	}
+
+	modelComponent_.materialData_->color = color;
+}
+
+Vector3 Boss::GetPlayerGroundPos() const {
+	if (!player_) { return { 0.0f, groundHeight_, 0.0f }; }
+
+	Vector3 pos = player_->GetPos();
+	pos.y = groundHeight_;
+	return pos;
+}
+
+Vector3 Boss::RandomStagePos() {
+	return { RandomRange(stageMin_.x, stageMax_.x), groundHeight_, RandomRange(stageMin_.z, stageMax_.z) };
+}
+
+float Boss::RandomRange(float min, float max) {
+	if (min > max) { std::swap(min, max); }
+	std::uniform_real_distribution<float> dist(min, max);
+	return dist(randomEngine_);
+}
+
+void Boss::FireBullet(const Vector3& position, const Vector3& direction) {
+	EnemyBullet::Desc desc;
+	desc.position = position;
+	desc.direction = direction;
+	desc.speed = shotSpeed_;
+	desc.lifeTime = shotLifeTime_;
+	desc.scale = shotScale_;
+
+	gameObjectManager_->AddObject<EnemyBullet>(models_.bullet, player_, desc);
+}
+
+void Boss::RegisterParam() {
+	int index = 0;
+
+	// -- 体 --
+	std::string subGroup = "Body";
+	debugParame_.Register("HP", hp_, index++, subGroup);
+	debugParame_.Register("Scale", scale_, index++, subGroup);
+	debugParame_.Register("BodyRadius", bodyRadius_, index++, subGroup);
+	debugParame_.Register("GroundHeight", groundHeight_, index++, subGroup);
+	debugParame_.Register("BasePos", basePos_, index++, subGroup);
+	debugParame_.Register("StageMin", stageMin_, index++, subGroup);
+	debugParame_.Register("StageMax", stageMax_, index++, subGroup);
+	debugParame_.Register("TurnSpeed", turnSpeed_, index++, subGroup);
+
+	// -- 第1フェーズ・演出 --
+	subGroup = "Phase";
+	index = 0;
+	debugParame_.Register("AppearanceTime", appearanceTime_, index++, subGroup);
+	debugParame_.Register("AppearanceStartPos", transform_.translate, index++, subGroup);
+	debugParame_.Register("AppearanceStartRotate", transform_.rotate, index++, subGroup);
+	debugParame_.Register("FloatHeight", floatHeight_, index++, subGroup);
+	debugParame_.Register("FloatAmplitude", floatAmplitude_, index++, subGroup);
+	debugParame_.Register("FloatSpeed", floatSpeed_, index++, subGroup);
+	debugParame_.Register("SecondPhaseMovieTime", secondPhaseMovieTime_, index++, subGroup);
+	debugParame_.Register("DestroyTime", destroyTime_, index++, subGroup);
+
+	// -- 待機・移動 --
+	subGroup = "Move";
+	index = 0;
+	debugParame_.Register("FirstAttackDelay", firstAttackDelay_, index++, subGroup);
+	debugParame_.Register("MoveRate", moveRate_, index++, subGroup);
+	debugParame_.Register("MoveTime", moveTime_, index++, subGroup);
+	debugParame_.Register("MoveKeepDistance", moveKeepDistance_, index++, subGroup);
+	debugParame_.Register("AfterMoveInterval", afterMoveInterval_, index++, subGroup);
+
+	// -- 突進斬り --
+	subGroup = "Slash";
+	index = 0;
+	debugParame_.Register("WindupTime", slashWindupTime_, index++, subGroup);
+	debugParame_.Register("TrackRatio", slashTrackRatio_, index++, subGroup);
+	debugParame_.Register("Speed", slashSpeed_, index++, subGroup);
+	debugParame_.Register("Distance", slashDistance_, index++, subGroup);
+	debugParame_.Register("Width", slashWidth_, index++, subGroup);
+	debugParame_.Register("RecoveryTime", slashRecoveryTime_, index++, subGroup);
+	debugParame_.Register("Cooldown", slashCooldown_, index++, subGroup);
+
+	// -- 連撃 --
+	subGroup = "MultipleStrikes";
+	index = 0;
+	debugParame_.Register("ApproachSpeed", strikeApproachSpeed_, index++, subGroup);
+	debugParame_.Register("ApproachMaxTime", strikeApproachMaxTime_, index++, subGroup);
+	debugParame_.Register("Range", strikeRange_, index++, subGroup);
+	debugParame_.Register("Count", strikeCount_, index++, subGroup);
+	debugParame_.Register("WindupTime", strikeWindupTime_, index++, subGroup);
+	debugParame_.Register("HitTime", strikeHitTime_, index++, subGroup);
+	debugParame_.Register("Radius", strikeRadius_, index++, subGroup);
+	debugParame_.Register("Offset", strikeOffset_, index++, subGroup);
+	debugParame_.Register("StepDistance", strikeStepDistance_, index++, subGroup);
+	debugParame_.Register("RecoveryTime", strikeRecoveryTime_, index++, subGroup);
+	debugParame_.Register("Cooldown", strikeCooldown_, index++, subGroup);
+
+	// -- 射撃 --
+	subGroup = "Shot";
+	index = 0;
+	debugParame_.Register("Count", shotCount_, index++, subGroup);
+	debugParame_.Register("WindupTime", shotWindupTime_, index++, subGroup);
+	debugParame_.Register("Interval", shotInterval_, index++, subGroup);
+	debugParame_.Register("Speed", shotSpeed_, index++, subGroup);
+	debugParame_.Register("Scale", shotScale_, index++, subGroup);
+	debugParame_.Register("LifeTime", shotLifeTime_, index++, subGroup);
+	debugParame_.Register("RecoveryTime", shotRecoveryTime_, index++, subGroup);
+	debugParame_.Register("Cooldown", shotCooldown_, index++, subGroup);
+
+	// -- 衝撃波 --
+	subGroup = "ShockWave";
+	index = 0;
+	debugParame_.Register("Pos", shockWavePos_, index++, subGroup);
+	debugParame_.Register("MoveTime", shockWaveMoveTime_, index++, subGroup);
+	debugParame_.Register("WindupTime", shockWaveWindupTime_, index++, subGroup);
+	debugParame_.Register("MaxRadius", shockWaveMaxRadius_, index++, subGroup);
+	debugParame_.Register("Speed", shockWaveSpeed_, index++, subGroup);
+	debugParame_.Register("Height", shockWaveHeight_, index++, subGroup);
+	debugParame_.Register("RecoveryTime", shockWaveRecoveryTime_, index++, subGroup);
+	debugParame_.Register("Cooldown", shockWaveCooldown_, index++, subGroup);
+
+	// -- 3か所爆発 --
+	subGroup = "ThreeExplosion";
+	index = 0;
+	debugParame_.Register("Count", explosionCount_, index++, subGroup);
+	debugParame_.Register("WindupTime", explosionWindupTime_, index++, subGroup);
+	debugParame_.Register("Radius", explosionRadius_, index++, subGroup);
+	debugParame_.Register("Delay", explosionDelay_, index++, subGroup);
+	debugParame_.Register("ActiveTime", explosionActiveTime_, index++, subGroup);
+	debugParame_.Register("RecoveryTime", explosionRecoveryTime_, index++, subGroup);
+	debugParame_.Register("Cooldown", explosionCooldown_, index++, subGroup);
+
+	// -- 地雷 --
+	subGroup = "Mine";
+	index = 0;
+	debugParame_.Register("Count", mineCount_, index++, subGroup);
+	debugParame_.Register("WindupTime", mineWindupTime_, index++, subGroup);
+	debugParame_.Register("RecoveryTime", mineRecoveryTime_, index++, subGroup);
+	debugParame_.Register("Cooldown", mineCooldown_, index++, subGroup);
+	debugParame_.Register("ArmTime", mineParam_.armTime, index++, subGroup);
+	debugParame_.Register("TriggerRadius", mineParam_.triggerRadius, index++, subGroup);
+	debugParame_.Register("FuseTime", mineParam_.fuseTime, index++, subGroup);
+	debugParame_.Register("ExplosionRadius", mineParam_.explosionRadius, index++, subGroup);
+	debugParame_.Register("ExplosionActiveTime", mineParam_.explosionActiveTime, index++, subGroup);
+	debugParame_.Register("LifeTime", mineParam_.lifeTime, index++, subGroup);
+	debugParame_.Register("Scale", mineParam_.scale, index++, subGroup);
+
+	// -- 凍結 --
+	subGroup = "Freeze";
+	index = 0;
+	debugParame_.Register("FreezeDuration", freezeDuration_, index++, subGroup);
+	debugParame_.Register("BreakFreezeTime", breakFreezeTime_, index++, subGroup);
+	debugParame_.Register("BreakFreezeDamage", breakFreezeDamage_, index++, subGroup);
+	debugParame_.Register("AfterFreezeInterval", afterFreezeInterval_, index++, subGroup);
+	debugParame_.Register("BulletDamage", bulletDamage_, index++, subGroup);
+	FreezeGauge::RegisterParam(debugParame_, freezeParam_, "Freeze/Gauge");
+
+	// -- 見た目 --
+	subGroup = "Color";
+	index = 0;
+	debugParame_.Register("Normal", normalColor_, index++, subGroup);
+	debugParame_.Register("Freeze", freezeColor_, index++, subGroup);
+	debugParame_.Register("Break", breakColor_, index++, subGroup);
+
+	debugParame_.Apply();
+}
+
+void Boss::DrawDebugGui() {
+#ifdef USE_IMGUI
+	const char* stateNames[] = { "Appearance", "Idle", "Attack", "Move", "Freeze", "SecondPhaseMovie", "Destroy" };
+	const char* attackNames[] = { "Slash", "MultipleStrikes", "Shot", "ShockWave", "ThreeExplosion", "Mine" };
+
+	ImGui::Begin("Boss");
+	ImGui::Text("Phase : %s", (phase_ == Phase::kFirst) ? "First" : "Second");
+	ImGui::Text("State : %s", stateNames[static_cast<int>(state_)]);
+	ImGui::Text("HP : %.1f", hp_);
+	ImGui::Text("Freeze : %.1f (Stage %d)", freezeGauge_.GetValue(), freezeGauge_.GetStage());
+
+	// 第1フェーズを飛ばす
+	if (phase_ == Phase::kFirst && ImGui::Button("SkipFirstPhase")) {
+		ChangeState(State::kSecondPhaseMovie);
+	}
+
+	// 突進ができるまでの確認用
+	if (phase_ == Phase::kSecond) {
+		if (ImGui::Button("Freeze")) { EnterFreeze(); }
+		ImGui::SameLine();
+		if (ImGui::Button("BreakFreeze")) { BreakFreeze(); }
+
+		// 攻撃を指定して出す
+		static int attackType = 0;
+		ImGui::Combo("Attack", &attackType, attackNames, IM_ARRAYSIZE(attackNames));
+		if (state_ == State::kIdle && ImGui::Button("StartAttack")) {
+			StartAttack(static_cast<BossAttackType>(attackType));
+		}
+	}
+
+	// 手
+	handController_->DrawDebugGui();
+
+	ImGui::End();
+#endif
+}
