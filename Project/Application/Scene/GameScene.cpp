@@ -30,8 +30,9 @@ GameScene::GameScene() {
 
 
 	// プレイヤーを生成
-	auto* playerModel = modelManager_->GetNameByModel("sphere.obj");
-	player_ = gameObjectManager_->AddObject<Player>(inputCommand_, playerModel);
+	auto* playerModel = modelManager_->GetNameByModel("cube.obj");
+	auto* bulletModel = modelManager_->GetNameByModel("sphere.obj");
+	player_ = gameObjectManager_->AddObject<Player>(inputCommand_, playerModel, gameObjectManager_, bulletModel);
 
 	// カメラの調整値を登録
 	int index = 0;
@@ -76,7 +77,7 @@ void GameScene::InputRegisterCommand() {
 	inputCommand_->RegisterCommand("MoveLeft", { KeyBinding{ DIK_A },PadStickBinding{ PadSide::kLeft, {-1.0f,0.0f} }, PadButtonBinding{ XINPUT_GAMEPAD_DPAD_LEFT } });
 	inputCommand_->RegisterCommand("MoveRight", { KeyBinding{ DIK_D },PadStickBinding{ PadSide::kLeft, {1.0f,0.0f} }, PadButtonBinding{ XINPUT_GAMEPAD_DPAD_RIGHT } });
 	// ジャンプコマンドを登録する
-	inputCommand_->RegisterCommand("Jump", { KeyBinding{ DIK_SPACE, PressType::kTrigger },PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kTrigger } });
+	//inputCommand_->RegisterCommand("Jump", { KeyBinding{ DIK_SPACE, PressType::kTrigger },PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kTrigger } });
 
 	// カメラ操作のコマンドを登録する
 	inputCommand_->RegisterCommand("CameraMoveLeft", { KeyBinding{ DIK_LEFT },PadStickBinding{ PadSide::kRight, {-1.0f,0.0f} } });
@@ -92,6 +93,10 @@ void GameScene::InputRegisterCommand() {
 	inputCommand_->RegisterCommand("RushCharge", { MouseBinding{ 1, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_X, PressType::kTrigger } });
 	// RushStartコマンド
 	inputCommand_->RegisterCommand("RushStart", { MouseBinding{ 1, PressType::kRelease }, PadButtonBinding{ XINPUT_GAMEPAD_X, PressType::kRelease } });
+
+
+	// 弾を撃つ
+	inputCommand_->RegisterCommand("Shoot", { KeyBinding{ DIK_SPACE, PressType::kPush }, PadButtonBinding{ XINPUT_GAMEPAD_RIGHT_SHOULDER, PressType::kPush } });
 }
 
 void GameScene::UpdateFollowCamera() {
