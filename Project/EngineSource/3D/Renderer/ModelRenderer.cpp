@@ -17,9 +17,11 @@ void ModelRenderer::SetCamera(ID3D12Resource* cameraResource) {
 	cameraResource_ = cameraResource;
 }
 
-void ModelRenderer::Draw(const Model* model, WorldTransform& worldTransform, const GpuResource* material) {
+void ModelRenderer::Draw(const Model* model, WorldTransform& worldTransform, const GpuResource* material, const Matrix4x4* localMatrix) {
 	// カメラ座標に変換
-	if (model->IsLoad()) {
+	if (localMatrix != nullptr) {
+		worldTransform.SetWVPMatrix(*localMatrix);
+	} else if (model->IsLoad()) {
 		worldTransform.SetWVPMatrix(model->GetLocalMatrix());
 	}
 
@@ -200,9 +202,10 @@ void ModelRenderer::DrawFracture(const Model* model, FractureInstance& fractureI
 	for (auto& [groupName, chunks] : model->GetFractureChunks()) {
 		PackedGeometryBuffer* buffer = model->GetFractureBuffers().at(groupName).get();
 
-		auto vbView = buffer->GetVertexBufferView();
+		// スロット0: 破片の頂点 / スロット1: インスタンス番号
+		D3D12_VERTEX_BUFFER_VIEW vbViews[2] = { buffer->GetVertexBufferView(), fractureInstance.GetInstanceIndexBufferView() };
 		auto ibView = buffer->GetIndexBufferView();
-		commandList_->IASetVertexBuffers(0, 1, &vbView);
+		commandList_->IASetVertexBuffers(0, 2, vbViews);
 		commandList_->IASetIndexBuffer(&ibView);
 		commandList_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
@@ -232,7 +235,9 @@ void ModelRenderer::DrawRuntimeCutFragments(FractureInstance& fractureInstance, 
 
 	assert(fractureInstance.HasRuntimeGeometry() && "ランタイムカットで構築されたFractureInstanceではありません");
 
-	commandList_->IASetVertexBuffers(0, 1, &fractureInstance.GetRuntimeVertexBufferView());
+	// スロット0: 破片の頂点 / スロット1: インスタンス番号
+	D3D12_VERTEX_BUFFER_VIEW vbViews[2] = { fractureInstance.GetRuntimeVertexBufferView(), fractureInstance.GetInstanceIndexBufferView() };
+	commandList_->IASetVertexBuffers(0, 2, vbViews);
 	commandList_->IASetIndexBuffer(&fractureInstance.GetRuntimeIndexBufferView());
 	commandList_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
@@ -247,11 +252,16 @@ void ModelRenderer::DrawRuntimeCutFragments(FractureInstance& fractureInstance, 
 		fractureInstance.GetArgumentBuffer().GetResource(), 0, nullptr, 0);
 }
 
-void ModelRenderer::DrawAnimation(const Model* model, WorldTransform& worldTransform, GpuResource* lightGroupResource, const GpuResource* material) {
-	
+void ModelRenderer::DrawAnimation(const Model* model, WorldTransform& worldTransform, GpuResource* lightGroupResource, const GpuResource* material, const SkinCluster* skinCluster) {
+
 	// メッシュを取得
 	const std::vector<std::unique_ptr<Mesh>>& meshes = model->GetMeshes();
 	const auto* skeleton = model->GetSkeleton();
+
+	// 個体ごとのパレットが無ければモデルが持つパレットを使う
+	if (skinCluster == nullptr) {
+		skinCluster = skeleton->GetSkinClusterData();
+	}
 
 	for (uint32_t i = 0; i < meshes.size(); ++i) {
 
@@ -275,7 +285,7 @@ void ModelRenderer::DrawAnimation(const Model* model, WorldTransform& worldTrans
 		commandList_->SetGraphicsRootConstantBufferView(1, worldTransform.GetGpuVirtualAddress());
 		commandList_->SetGraphicsRootDescriptorTable(2, srvManager_->GetSRVHeap()->GetGPUDescriptorHandleForHeapStart());
 
-		commandList_->SetGraphicsRootDescriptorTable(3, skeleton->GetSkinClusterData()->wellBuffer.GetSrvGpuHandle());
+		commandList_->SetGraphicsRootDescriptorTable(3, skinCluster->wellBuffer.GetSrvGpuHandle());
 		commandList_->SetGraphicsRootConstantBufferView(4, cameraResource_->GetGPUVirtualAddress());
 
 		commandList_->SetGraphicsRootConstantBufferView(5, lightGroupResource->GetGpuVirtualAddress());
