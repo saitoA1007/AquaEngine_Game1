@@ -120,6 +120,11 @@ void Boss::Update() {
 		}
 	}
 
+	// どの状態でもステージの外には出ない
+	if (state_ != State::kAppearance) {
+		ClampToArena(modelComponent_.worldTransform_.transform_.translate);
+	}
+
 	// 当たり判定を体に合わせる
 	bodyCollider_.SetRadius(bodyRadius_);
 	bodyCollider_.SetWorldPosition(GetPos());
@@ -279,10 +284,12 @@ void Boss::Idle() {
 		Vector3 playerPos = GetPlayerGroundPos();
 		moveStartPos_ = pos;
 		moveTargetPos_ = {
-			(std::clamp)(playerPos.x + std::sin(angle) * moveKeepDistance_, stageMin_.x, stageMax_.x),
+			playerPos.x + std::sin(angle) * moveKeepDistance_,
 			pos.y,
-			(std::clamp)(playerPos.z + std::cos(angle) * moveKeepDistance_, stageMin_.z, stageMax_.z)
+			playerPos.z + std::cos(angle) * moveKeepDistance_
 		};
+		// ステージの外には行かない
+		ClampToArena(moveTargetPos_);
 		ChangeState(State::kMove);
 		return;
 	}
@@ -403,8 +410,7 @@ void Boss::UpdateSlash() {
 		attackMoved_ += move;
 
 		// ステージから出ないように
-		pos.x = (std::clamp)(pos.x, stageMin_.x, stageMax_.x);
-		pos.z = (std::clamp)(pos.z, stageMin_.z, stageMax_.z);
+		ClampToArena(pos);
 		attackCollider_.SetWorldPosition(pos);
 
 		if (attackMoved_ >= slashDistance_) {
@@ -728,7 +734,24 @@ Vector3 Boss::GetPlayerGroundPos() const {
 }
 
 Vector3 Boss::RandomStagePos() {
-	return { RandomRange(stageMin_.x, stageMax_.x), groundHeight_, RandomRange(stageMin_.z, stageMax_.z) };
+	// 円の中で偏らないように、半径は平方根を取る
+	float radius = (std::max)(arenaRadius_ - arenaMargin_, 0.0f);
+	float r = radius * std::sqrt(RandomRange(0.0f, 1.0f));
+	float angle = RandomRange(0.0f, BossUtility::Pi() * 2.0f);
+	return { arenaCenter_.x + std::sin(angle) * r, groundHeight_, arenaCenter_.z + std::cos(angle) * r };
+}
+
+void Boss::ClampToArena(Vector3& pos) const {
+	float limit = (std::max)(arenaRadius_ - arenaMargin_, 0.0f);
+
+	// 中心からの距離が半径を超えていたら、円の上まで戻す
+	Vector3 diff = { pos.x - arenaCenter_.x, 0.0f, pos.z - arenaCenter_.z };
+	float distance = BossUtility::LengthXZ(diff);
+	if (distance > limit && distance > 0.0f) {
+		float scale = limit / distance;
+		pos.x = arenaCenter_.x + diff.x * scale;
+		pos.z = arenaCenter_.z + diff.z * scale;
+	}
 }
 
 float Boss::RandomRange(float min, float max) {
@@ -758,8 +781,9 @@ void Boss::RegisterParam() {
 	debugParame_.Register("BodyRadius", bodyRadius_, index++, subGroup);
 	debugParame_.Register("GroundHeight", groundHeight_, index++, subGroup);
 	debugParame_.Register("BasePos", basePos_, index++, subGroup);
-	debugParame_.Register("StageMin", stageMin_, index++, subGroup);
-	debugParame_.Register("StageMax", stageMax_, index++, subGroup);
+	debugParame_.Register("ArenaCenter", arenaCenter_, index++, subGroup);
+	debugParame_.Register("ArenaRadius", arenaRadius_, index++, subGroup);
+	debugParame_.Register("ArenaMargin", arenaMargin_, index++, subGroup);
 	debugParame_.Register("TurnSpeed", turnSpeed_, index++, subGroup);
 
 	// -- 第1フェーズ・演出 --

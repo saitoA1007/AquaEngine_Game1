@@ -48,6 +48,11 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	debugParame_.Register("RingScale", rushRingScale_, index++, "Rush");
 	debugParame_.Register("LineWidth", rushLineWidth_, index++, "Rush");
 	debugParame_.Register("MarkerColor", rushMarkerColor_, index++, "Rush");
+
+	index = 0;
+	debugParame_.Register("Center", arenaCenter_, index++, "Arena");
+	debugParame_.Register("Radius", arenaRadius_, index++, "Arena");
+	debugParame_.Register("Margin", arenaMargin_, index++, "Arena");
 	debugParame_.Apply();
 }
 void Player::Initialize() {
@@ -78,6 +83,9 @@ void Player::Update() {
 			StartRush();
 		}
 	}
+
+	// ステージの外に出ない（突進中・跳ね返り中も）
+	ClampToArena();
 
 	// 突進のマーカー
 	UpdateRushMarker();
@@ -352,4 +360,18 @@ void Player::UpdateRushMarker() {
 
 	rushRingMarker_->Update();
 	rushLineMarker_->Update();
+}
+
+void Player::ClampToArena() {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+	float limit = (std::max)(arenaRadius_ - arenaMargin_, 0.0f);
+
+	// 中心からの距離が半径を超えていたら、円の上まで戻す
+	Vector3 diff = { pos.x - arenaCenter_.x, 0.0f, pos.z - arenaCenter_.z };
+	float distance = BossUtility::LengthXZ(diff);
+	if (distance > limit && distance > 0.0f) {
+		float scale = limit / distance;
+		pos.x = arenaCenter_.x + diff.x * scale;
+		pos.z = arenaCenter_.z + diff.z * scale;
+	}
 }

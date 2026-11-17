@@ -203,6 +203,8 @@ private:
 	Vector3 GetPlayerGroundPos() const;
 	// ステージ内のランダムな位置
 	Vector3 RandomStagePos();
+	// ステージ（円）の外に出ないように押し戻す
+	void ClampToArena(Vector3& pos) const;
 	// 範囲の乱数
 	float RandomRange(float min, float max);
 	// 弾を撃つ
@@ -288,9 +290,12 @@ private:
 	float groundHeight_ = 0.0f;
 	// 基本の位置
 	Vector3 basePos_ = { 0.0f,0.0f,10.0f };
-	// ステージの範囲（xとzだけ使う）
-	Vector3 stageMin_ = { -15.0f,0.0f,-15.0f };
-	Vector3 stageMax_ = { 15.0f,0.0f,15.0f };
+	// ステージ（円）の中心
+	Vector3 arenaCenter_ = { 0.0f,0.0f,0.0f };
+	// ステージ（円）の半径（壁の内側）
+	float arenaRadius_ = 52.5f;
+	// 壁からどれだけ内側までしか行けないか（体の大きさ分＋少し）
+	float arenaMargin_ = 3.0f;
 	// 振り向く速さ
 	float turnSpeed_ = 6.0f;
 

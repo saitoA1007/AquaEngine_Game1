@@ -158,6 +158,15 @@ private:
 	// マーカーの点滅用
 	float rushMarkerTimer_ = 0.0f;
 
+
+	// -- ステージ --
+	// ステージ（円）の中心
+	Vector3 arenaCenter_ = { 0.0f,0.0f,0.0f };
+	// ステージ（円）の半径（壁の内側）
+	float arenaRadius_ = 52.5f;
+	// 壁からどれだけ内側までしか行けないか
+	float arenaMargin_ = 1.0f;
+
 private:
 
 	// 移動
@@ -178,4 +187,7 @@ private:
 	void UpdateHitStop();
 	// 突進のマーカーの更新
 	void UpdateRushMarker();
+
+	// ステージ（円）の外に出ないように押し戻す
+	void ClampToArena();
 };
