@@ -54,8 +54,8 @@ void HandController::DrawDebugGui() {
 	for (BossHand* hand : hands_) {
 		const char* name = (hand->GetSide() == HandSide::kLeft) ? "Left" : "Right";
 		ImGui::PushID(name);
-		ImGui::Text("%s : %s  Freeze %.1f (Stage %d)", name, stateNames[static_cast<int>(hand->GetState())],
-			hand->GetFreezeGauge().GetValue(), hand->GetFreezeGauge().GetStage());
+		ImGui::Text("%s : %s  HP %.1f  Freeze %.1f (Stage %d)", name, stateNames[static_cast<int>(hand->GetState())],
+			hand->GetHp(), hand->GetFreezeGauge().GetValue(), hand->GetFreezeGauge().GetStage());
 
 		// 突進ができるまでの確認用
 		if (ImGui::Button("Freeze")) { hand->ForceFreeze(); }
@@ -291,6 +291,13 @@ void HandController::RegisterParam() {
 	debugParame_.Register("Interval", p.pairShotInterval, index++, subGroup);
 	debugParame_.Register("Speed", p.pairShotSpeed, index++, subGroup);
 	debugParame_.Register("RecoveryTime", p.pairShotRecoveryTime, index++, subGroup);
+
+	// -- 体力 --
+	subGroup = "Health";
+	index = 0;
+	debugParame_.Register("MaxHp", p.maxHp, index++, subGroup);
+	debugParame_.Register("BulletDamage", p.bulletDamage, index++, subGroup);
+	debugParame_.Register("BreakDamage", p.breakDamage, index++, subGroup);
 
 	// -- 凍結 --
 	subGroup = "Freeze";

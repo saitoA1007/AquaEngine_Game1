@@ -203,6 +203,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\Scene\Transition\Fade.cpp" />
     <ClCompile Include="Application\UI\Effects\DimmerUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\ArrowUI.cpp" />
+    <ClCompile Include="Application\UI\Widgets\BossHudUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\HpBarUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\HpContainer.cpp" />
     <ClCompile Include="Application\UI\Effects\LetterboxUI.cpp" />
@@ -627,6 +628,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\Scene\Transition\Fade.h" />
     <ClInclude Include="Application\UI\Effects\DimmerUI.h" />
     <ClInclude Include="Application\UI\Widgets\ArrowUI.h" />
+    <ClInclude Include="Application\UI\Widgets\BossHudUI.h" />
     <ClInclude Include="Application\UI\Widgets\HpBarUI.h" />
     <ClInclude Include="Application\UI\Widgets\HpContainer.h" />
     <ClInclude Include="Application\UI\Effects\LetterboxUI.h" />

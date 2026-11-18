@@ -1,0 +1,161 @@
+{
+    "Boss": {
+        "Body": {
+            "ArenaCenter": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "ArenaMargin": 3.0,
+            "ArenaRadius": 52.5,
+            "BasePos": [
+                0.0,
+                0.0,
+                10.0
+            ],
+            "BodyRadius": 2.0,
+            "GroundHeight": 0.0,
+            "MaxHP": 1000.0,
+            "Scale": 2.0,
+            "TurnSpeed": 6.0
+        },
+        "Color": {
+            "Break": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "Freeze": [
+                0.4000000059604645,
+                0.800000011920929,
+                1.0,
+                1.0
+            ],
+            "Normal": [
+                0.800000011920929,
+                0.800000011920929,
+                0.8999999761581421,
+                1.0
+            ]
+        },
+        "Freeze": {
+            "AfterFreezeInterval": 1.0,
+            "BreakFreezeDamage": 100.0,
+            "BreakFreezeTime": 1.5,
+            "BulletDamage": 2.0,
+            "FreezeDuration": 4.0,
+            "Gauge": {
+                "DecayDelay": 2.5,
+                "DecaySpeed": 20.0,
+                "HitAmount": 5.0,
+                "Max": 100.0,
+                "Stage1Ratio": 0.33000001311302185,
+                "Stage2Ratio": 0.6600000262260437
+            }
+        },
+        "Mine": {
+            "ArcHeight": 6.0,
+            "ArmTime": 1.0,
+            "Cooldown": 1.5,
+            "Count": 2,
+            "ExplosionActiveTime": 0.30000001192092896,
+            "ExplosionRadius": 5.0,
+            "FlightTime": 1.5,
+            "FuseTime": 0.6000000238418579,
+            "LandingMarkerRatio": 0.4000000059604645,
+            "LifeTime": 10.0,
+            "RecoveryTime": 0.5,
+            "Scale": 0.6000000238418579,
+            "SpinSpeed": 12.0,
+            "ThrowHeight": 2.0,
+            "ThrowInterval": 0.5,
+            "TriggerRadius": 1.5,
+            "WindupTime": 0.5
+        },
+        "Move": {
+            "AfterMoveInterval": 0.30000001192092896,
+            "FirstAttackDelay": 1.5,
+            "MoveKeepDistance": 8.0,
+            "MoveRate": 0.30000001192092896,
+            "MoveTime": 0.800000011920929
+        },
+        "MultipleStrikes": {
+            "ApproachMaxTime": 1.5,
+            "ApproachSpeed": 14.0,
+            "Cooldown": 1.5,
+            "Count": 4,
+            "HitTime": 0.11999999731779099,
+            "Offset": 2.5,
+            "Radius": 3.0,
+            "Range": 3.0,
+            "RecoveryTime": 1.0,
+            "StepDistance": 1.0,
+            "StrikeCount": 5,
+            "StrikeMoveTime": 0.25,
+            "StrikeWindupTime": 0.5,
+            "WindupTime": 0.3499999940395355
+        },
+        "Phase": {
+            "AppearanceStartPos": [
+                0.0,
+                30.0,
+                10.0
+            ],
+            "AppearanceStartRotate": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "AppearanceTime": 2.0,
+            "DestroyTime": 2.0,
+            "FloatAmplitude": 0.5,
+            "FloatHeight": 8.0,
+            "FloatSpeed": 1.0,
+            "SecondPhaseMovieTime": 2.0
+        },
+        "SceneName": "Game",
+        "ShockWave": {
+            "Cooldown": 2.0,
+            "Height": 0.30000001192092896,
+            "MaxRadius": 25.0,
+            "MoveTime": 1.0,
+            "Pos": [
+                0.0,
+                0.0,
+                12.0
+            ],
+            "RecoveryTime": 1.0,
+            "Speed": 12.0,
+            "WindupTime": 1.0
+        },
+        "Shot": {
+            "Cooldown": 1.2000000476837158,
+            "Count": 10,
+            "Interval": 0.07999999821186066,
+            "LifeTime": 5.0,
+            "RecoveryTime": 0.6000000238418579,
+            "Scale": 0.4000000059604645,
+            "Speed": 15.0,
+            "WindupTime": 0.5
+        },
+        "Slash": {
+            "Cooldown": 1.5,
+            "Distance": 16.0,
+            "RecoveryTime": 0.800000011920929,
+            "Speed": 30.0,
+            "TrackRatio": 0.699999988079071,
+            "Width": 3.0,
+            "WindupTime": 0.75
+        },
+        "ThreeExplosion": {
+            "ActiveTime": 0.30000001192092896,
+            "Cooldown": 1.5,
+            "Count": 3,
+            "Delay": 1.2000000476837158,
+            "Radius": 3.0,
+            "RecoveryTime": 0.5,
+            "WindupTime": 0.5
+        }
+    }
+}

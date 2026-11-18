@@ -1,0 +1,117 @@
+{
+    "BossHand": {
+        "Color": {
+            "Freeze": [
+                0.4000000059604645,
+                0.800000011920929,
+                1.0,
+                1.0
+            ],
+            "Normal": [
+                0.8999999761581421,
+                0.8999999761581421,
+                0.8999999761581421,
+                1.0
+            ],
+            "Stun": [
+                0.30000001192092896,
+                0.30000001192092896,
+                0.3499999940395355,
+                1.0
+            ]
+        },
+        "Common": {
+            "AttackRadius": 1.2000000476837158,
+            "BodyRadius": 1.0,
+            "BulletLifeTime": 5.0,
+            "BulletScale": 0.4000000059604645,
+            "FloatAmplitude": 0.30000001192092896,
+            "FloatSpeed": 2.0,
+            "FollowSpeed": 5.0,
+            "GroundHeight": 0.0,
+            "HomeHeight": 2.5,
+            "HomeOffset": [
+                5.0,
+                0.0,
+                -2.0
+            ],
+            "ReturnTime": 0.6000000238418579,
+            "Scale": 1.0
+        },
+        "Controller": {
+            "FirstAttackDelay": 1.5,
+            "PairAttackInterval": 2.0,
+            "PairAttackRate": 0.4000000059604645,
+            "PairModeSoloInterval": 1.5,
+            "SoloModeInterval": 1.0
+        },
+        "Freeze": {
+            "FreezeDuration": 10.0,
+            "Gauge": {
+                "DecayDelay": 2.5,
+                "DecaySpeed": 20.0,
+                "HitAmount": 5.0,
+                "Max": 100.0,
+                "Stage1Ratio": 0.33000001311302185,
+                "Stage2Ratio": 0.6600000262260437
+            }
+        },
+        "Health": {
+            "BreakDamage": 160.0,
+            "BulletDamage": 2.0,
+            "MaxHp": 300.0
+        },
+        "PairShot": {
+            "Count": 5,
+            "Interval": 0.30000001192092896,
+            "RecoveryTime": 0.5,
+            "Speed": 25.0,
+            "WindupTime": 0.30000001192092896
+        },
+        "Pincer": {
+            "Distance": 10.0,
+            "Height": 1.0,
+            "RecoveryTime": 0.800000011920929,
+            "Speed": 50.0,
+            "WindupTime": 1.0
+        },
+        "SceneName": "Game",
+        "Shot": {
+            "Count": 5,
+            "RecoveryTime": 0.6000000238418579,
+            "ReleaseDelay": 0.4000000059604645,
+            "SpawnDistance": 1.5,
+            "SpawnInterval": 0.15000000596046448,
+            "Speed": 30.0,
+            "SpreadAngle": 1.2000000476837158,
+            "WindupTime": 0.30000001192092896
+        },
+        "ShotHoming": {
+            "Count": 3,
+            "HomingTime": 2.0,
+            "Interval": 0.30000001192092896,
+            "RecoveryTime": 0.6000000238418579,
+            "Speed": 15.0,
+            "TurnSpeed": 1.5,
+            "WindupTime": 0.5
+        },
+        "Slam": {
+            "FallSpeed": 40.0,
+            "Height": 6.0,
+            "HitTime": 0.15000000596046448,
+            "Radius": 3.0,
+            "RecoveryTime": 0.800000011920929,
+            "TrackRatio": 0.699999988079071,
+            "TrackSpeed": 8.0,
+            "WindupTime": 1.2000000476837158
+        },
+        "Sweep": {
+            "Height": 1.0,
+            "Length": 20.0,
+            "RecoveryTime": 0.6000000238418579,
+            "Speed": 25.0,
+            "StartDistance": 10.0,
+            "WindupTime": 1.0
+        }
+    }
+}

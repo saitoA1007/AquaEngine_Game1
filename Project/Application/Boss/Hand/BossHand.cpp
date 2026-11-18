@@ -5,7 +5,7 @@
 #include "Application/Player/Player.h"
 #include "Application/Bullet/EnemyBullet.h"
 #include "Application/Boss/BossUtility.h"
-
+#include "LogManager.h"
 #include <cmath>
 #include <algorithm>
 
@@ -23,6 +23,9 @@ BossHand::BossHand(HandSide side, const BossModels& models, GameEngine::GameObje
 
 	// 凍結ゲージ
 	freezeGauge_.SetParam(&param_->freeze);
+
+	// HPを満タンにする
+	hp_ = param_->maxHp;
 
 	// 大きさ・回転・位置
 	float scale = param_->scale;
@@ -110,6 +113,11 @@ void BossHand::StartAction(HandActionType type, float startDelay) {
 	// 待機中じゃないと攻撃できない
 	if (state_ != State::kIdle) { return; }
 
+	// 選択された攻撃に応じて手ごとにグループを分けてログ
+	const char* actionNames[] = { "Slam", "Sweep", "ShotHoming", "Shot", "Pincer", "PairShot" };
+	std::string handName = (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand";
+	LogManager::GetInstance().Log(std::string("Action : ") + actionNames[static_cast<int>(type)], handName);
+
 	state_ = State::kAttack;
 	actionType_ = type;
 	startDelay_ = startDelay;
@@ -125,12 +133,14 @@ bool BossHand::BreakFreeze() {
 	// 凍結中じゃなければ砕けない
 	if (state_ != State::kFreeze) { return false; }
 
-	// 砕けたらそのまま気絶（もう起きない）
-	state_ = State::kStun;
-	freezeGauge_.Reset();
-	bodyCollider_.SetActive(false);
-	SetAttackHit(false);
-	indicator_.Hide();
+	// 大ダメージ（気絶のログより先に出す）
+	LogManager::GetInstance().Log("BreakFreeze : HP " + std::to_string(static_cast<int>((std::max)(hp_ - param_->breakDamage, 0.0f))) + " / " + std::to_string(static_cast<int>(param_->maxHp)), (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");
+	TakeDamage(param_->breakDamage);
+
+	// HPが残っていれば氷が解けてまた動き出す
+	if (state_ != State::kStun) {
+		Thaw();
+	}
 	return true;
 }
 
@@ -211,6 +221,7 @@ void BossHand::UpdateFreeze(float deltaTime) {
 	// その場で固まる。時間が経ったら自然に解ける
 	freezeTimer_ -= deltaTime;
 	if (freezeTimer_ <= 0.0f) {
+		LogManager::GetInstance().Log("Thaw (timeout)", (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");
 		Thaw();
 	}
 }
@@ -560,6 +571,7 @@ void BossHand::EnterFreeze() {
 	// 攻撃中でもその場で止める
 	state_ = State::kFreeze;
 	freezeTimer_ = param_->freezeDuration;
+	LogManager::GetInstance().Log("Freeze", (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");
 	SetAttackHit(false);
 	indicator_.Hide();
 }
@@ -569,6 +581,28 @@ void BossHand::Thaw() {
 	freezeGauge_.Reset();
 	state_ = State::kAttack;
 	BeginReturn();
+}
+
+void BossHand::TakeDamage(float damage) {
+	// 気絶したらもう減らない
+	if (state_ == State::kStun) { return; }
+
+	hp_ = (std::max)(hp_ - damage, 0.0f);
+
+	// 0になったら気絶
+	if (hp_ <= 0.0f) {
+		EnterStun();
+	}
+}
+
+void BossHand::EnterStun() {
+	// その場で気絶（もう起きない）
+	state_ = State::kStun;
+	LogManager::GetInstance().Log("Stun", (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");
+	freezeGauge_.Reset();
+	bodyCollider_.SetActive(false);
+	SetAttackHit(false);
+	indicator_.Hide();
 }
 
 void BossHand::SetAttackHit(bool isActive, float radius) {
@@ -606,6 +640,9 @@ void BossHand::OnCollision(const GameEngine::CollisionResult& result) {
 	if (result.userData.typeID != static_cast<uint32_t>(CollisionTypeID::kPlayerBullet)) {
 		return;
 	}
+
+	// 弾のダメージ（凍結中も入る）
+	TakeDamage(param_->bulletDamage);
 
 	// 凍結中と気絶中はゲージが溜まらない
 	if (state_ != State::kIdle && state_ != State::kAttack) {

@@ -150,6 +150,14 @@ struct HandParam {
 	// 弾の寿命
 	float bulletLifeTime = 5.0f;
 
+	// -- 体力 --
+	// 最大HP
+	float maxHp = 300.0f;
+	// 弾1発のダメージ
+	float bulletDamage = 2.0f;
+	// 凍結破壊のダメージ（2回砕くと倒れるくらい）
+	float breakDamage = 160.0f;
+
 	// -- 凍結 --
 	// 凍結が自然に解けるまでの時間
 	float freezeDuration = 5.0f;
@@ -210,6 +218,7 @@ public:
 
 	/// <summary>
 	/// 凍結破壊（突進が当たった時に呼ぶ。凍結中じゃなければ何もしない）
+	/// 大ダメージを受けて、HPが残っていれば氷が解けてまた動き出す
 	/// </summary>
 	/// <returns>砕けたか</returns>
 	bool BreakFreeze();
@@ -238,6 +247,10 @@ public:
 	HandSide GetSide() const { return side_; }
 	// 凍結ゲージを取得
 	const FreezeGauge& GetFreezeGauge() const { return freezeGauge_; }
+	// HPを取得
+	float GetHp() const { return hp_; }
+	// 最大HPを取得
+	float GetMaxHp() const { return param_->maxHp; }
 
 	// -- 突進で割られる側 --
 	// 凍っていれば突進できる
@@ -277,6 +290,9 @@ private:
 
 	// 状態
 	State state_ = State::kIdle;
+
+	// HP
+	float hp_ = 0.0f;
 
 	// -- 攻撃に関する変数 --
 	// 今の動き
@@ -346,6 +362,11 @@ private:
 	void EnterFreeze();
 	// 凍結が解ける
 	void Thaw();
+
+	// ダメージを受ける（0になったら気絶）
+	void TakeDamage(float damage);
+	// 気絶する（もう起きない）
+	void EnterStun();
 
 	// 攻撃の当たり判定を出す・消す
 	void SetAttackHit(bool isActive, float radius = 0.0f);

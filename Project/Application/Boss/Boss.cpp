@@ -4,7 +4,7 @@
 #include "ImguiManager.h"
 #include "Application/CollisionConfig.h"
 #include "Application/Player/Player.h"
-
+#include "LogManager.h"
 #include "Application/Bullet/EnemyBullet.h"
 #include "Application/Boss/Attack/Explosion.h"
 #include "Application/Boss/Attack/ShockWave.h"
@@ -32,6 +32,9 @@ Boss::Boss(const BossModels& models, GameEngine::GameObjectManager* gameObjectMa
 
 	// 調整用の値を登録
 	RegisterParam();
+
+	// HPを満タンにする
+	hp_ = maxHp_;
 
 	// 凍結ゲージ
 	freezeGauge_.SetParam(&freezeParam_);
@@ -162,6 +165,7 @@ void Boss::BreakFreeze() {
 
 	// 大ダメージ
 	hp_ -= breakFreezeDamage_;
+	LogManager::GetInstance().Log("BreakFreeze : HP " + std::to_string(static_cast<int>((std::max)(hp_, 0.0f))) + " / " + std::to_string(static_cast<int>(maxHp_)), "Boss");
 
 	// 演出時間の間はスタン
 	freezeTimer_ = breakFreezeTime_;
@@ -239,6 +243,7 @@ void Boss::Freeze() {
 	if (freezeTimer_ > 0.0f) { return; }
 
 	// 自然に解けた or 砕かれた後の演出が終わった
+	LogManager::GetInstance().Log(isBreakFreeze_ ? "Stun end" : "Thaw (timeout)", "Boss");
 	isBreakFreeze_ = false;
 	freezeGauge_.Reset();
 	attackInterval_ = afterFreezeInterval_;
@@ -350,6 +355,7 @@ void Boss::ChangeState(State state) {
 
 	case State::kDestroy:
 		bodyCollider_.SetActive(false);
+		LogManager::GetInstance().Log("Dead", "Boss");
 		break;
 
 	default:
@@ -358,6 +364,10 @@ void Boss::ChangeState(State state) {
 }
 
 void Boss::StartAttack(BossAttackType type) {
+	// 選択された攻撃の種類に応じた文字列をログとして吐き出す
+	const char* attackNames[] = { "Slash", "MultipleStrikes", "Shot", "ShockWave", "ThreeExplosion", "Mine" };
+	LogManager::GetInstance().Log(std::string("Attack : ") + attackNames[static_cast<int>(type)], "Boss");
+
 	attackType_ = type;
 	attackMoved_ = 0.0f;
 	attackCount_ = 0;
@@ -434,56 +444,64 @@ void Boss::UpdateMultipleStrikes() {
 
 	switch (attackStep_) {
 	case AttackStep::kWindup:
-	{
-		// プレイヤーに近づく
-		Vector3 playerPos = GetPlayerGroundPos();
-		attackDir_ = BossUtility::DirectionXZ(pos, playerPos, attackDir_);
-		modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(attackDir_);
-
-		float distance = BossUtility::DistanceXZ(pos, playerPos);
-		if (distance > strikeRange_) {
-			pos += attackDir_ * (strikeApproachSpeed_ * deltaTime);
-		}
-
-		// 近づけたか、諦めたら連撃開始
-		if (distance <= strikeRange_ || attackStepTimer_ >= strikeApproachMaxTime_) {
-			attackCount_ = 0;
-			attackSubTimer_ = 0.0f;
-			ChangeAttackStep(AttackStep::kAction);
-		}
+		// すぐに1発目へ
+		attackCount_ = 0;
+		attackSubTimer_ = 0.0f;
+		moveStartPos_ = pos;
+		ChangeAttackStep(AttackStep::kAction);
 		break;
-	}
 
 	case AttackStep::kAction:
 	{
 		attackSubTimer_ += deltaTime;
-		Vector3 strikePos = pos + attackDir_ * strikeOffset_;
-		strikePos.y = groundHeight_;
+		float telegraphStart = strikeMoveTime_;
+		float hitStart = telegraphStart + strikeWindupTime_;
+		float hitEnd = hitStart + strikeHitTime_;
 
-		if (attackSubTimer_ < strikeWindupTime_) {
-			// 1発ごとにプレイヤーを狙い直す
-			if (attackSubTimer_ <= deltaTime) {
-				attackDir_ = BossUtility::DirectionXZ(pos, GetPlayerGroundPos(), attackDir_);
+		if (attackSubTimer_ < telegraphStart) {
+			// -- 寄る --
+			// 殴る範囲の中心がプレイヤーに重なる位置（プレイヤーの手前）を目指す
+			Vector3 playerPos = GetPlayerGroundPos();
+			attackDir_ = BossUtility::DirectionXZ(pos, playerPos, attackDir_);
+			Vector3 target = playerPos + attackDir_ * (-strikeOffset_);
+			target.y = pos.y;
+			ClampToArena(target);
+
+			float t = (strikeMoveTime_ > 0.0f) ? attackSubTimer_ / strikeMoveTime_ : 1.0f;
+			pos = BossUtility::Lerp(moveStartPos_, target, BossUtility::EaseOutCubic(t));
+			modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(attackDir_);
+
+		} else if (attackSubTimer_ < hitStart) {
+			// -- 予兆 --
+			// 寄りきった瞬間のプレイヤーの位置を殴る場所に決める（ここからはもう追わない）
+			if (!indicator_.IsVisible()) {
+				Vector3 playerPos = GetPlayerGroundPos();
+				attackDir_ = BossUtility::DirectionXZ(pos, playerPos, attackDir_);
 				modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(attackDir_);
+				strikePos_ = playerPos;
+				indicator_.SetCircle(strikePos_, strikeRadius_);
+				indicator_.Show();
 			}
+			indicator_.SetProgress((attackSubTimer_ - telegraphStart) / strikeWindupTime_);
 
-			// 殴る場所を出す
-			indicator_.SetCircle(strikePos, strikeRadius_);
-			indicator_.SetProgress(attackSubTimer_ / strikeWindupTime_);
-			indicator_.Show();
-		} else if (attackSubTimer_ < strikeWindupTime_ + strikeHitTime_) {
+		} else if (attackSubTimer_ < hitEnd) {
+			// -- 攻撃 --
 			// 殴った瞬間に少し踏み込む
 			if (!attackCollider_.IsActive()) {
 				pos += attackDir_ * strikeStepDistance_;
+				ClampToArena(pos);
 				indicator_.Hide();
 				SetAttackHit(true, strikeRadius_);
 			}
-			attackCollider_.SetWorldPosition(pos + attackDir_ * strikeOffset_);
+			// 当たり判定は決めた場所から動かさない
+			attackCollider_.SetWorldPosition(strikePos_);
+
 		} else {
-			// 次の1発へ
+			// -- 次の1発へ --
 			SetAttackHit(false);
 			attackCount_++;
 			attackSubTimer_ = 0.0f;
+			moveStartPos_ = pos;
 
 			if (attackCount_ >= strikeCount_) {
 				ChangeAttackStep(AttackStep::kRecovery);
@@ -502,7 +520,7 @@ void Boss::UpdateMultipleStrikes() {
 
 void Boss::UpdateShot() {
 	float deltaTime = FpsCounter::GetGameDeltaTime();
-
+	
 	switch (attackStep_) {
 	case AttackStep::kWindup:
 		LookAtPlayer();
@@ -620,11 +638,23 @@ void Boss::UpdateMine() {
 		break;
 
 	case AttackStep::kAction:
-		// ランダムな場所に地雷を置く
-		for (int32_t i = 0; i < mineCount_; ++i) {
-			gameObjectManager_->AddObject<Mine>(models_, RandomStagePos(), mineParam_);
+		LookAtPlayer();
+
+		// 少しずつ間をあけて、ボスの位置からランダムな場所へ投げる
+		attackSubTimer_ -= FpsCounter::GetGameDeltaTime();
+		if (attackSubTimer_ <= 0.0f) {
+			Vector3 throwPos = GetPos();
+			throwPos.y += mineThrowHeight_;
+			gameObjectManager_->AddObject<Mine>(models_, throwPos, RandomStagePos(), mineParam_);
+
+			attackCount_++;
+			attackSubTimer_ = mineThrowInterval_;
 		}
-		ChangeAttackStep(AttackStep::kRecovery);
+
+		// 全部投げたら硬直
+		if (attackCount_ >= mineCount_) {
+			ChangeAttackStep(AttackStep::kRecovery);
+		}
 		break;
 
 	case AttackStep::kRecovery:
@@ -644,6 +674,7 @@ void Boss::EndAttack(float cooldown) {
 
 void Boss::StartSecondPhase() {
 	phase_ = Phase::kSecond;
+	LogManager::GetInstance().Log("Phase : Second", "Boss");
 
 	// ここから攻撃が当たるようになる
 	bodyCollider_.SetActive(true);
@@ -658,6 +689,7 @@ void Boss::EnterFreeze() {
 	isBreakFreeze_ = false;
 	freezeTimer_ = freezeDuration_;
 	ChangeState(State::kFreeze);
+	LogManager::GetInstance().Log("Freeze", "Boss");
 }
 
 void Boss::OnCollision(const GameEngine::CollisionResult& result) {
@@ -776,7 +808,7 @@ void Boss::RegisterParam() {
 
 	// -- 体 --
 	std::string subGroup = "Body";
-	debugParame_.Register("HP", hp_, index++, subGroup);
+	debugParame_.Register("MaxHP", maxHp_, index++, subGroup);
 	debugParame_.Register("Scale", scale_, index++, subGroup);
 	debugParame_.Register("BodyRadius", bodyRadius_, index++, subGroup);
 	debugParame_.Register("GroundHeight", groundHeight_, index++, subGroup);
@@ -821,11 +853,9 @@ void Boss::RegisterParam() {
 	// -- 連撃 --
 	subGroup = "MultipleStrikes";
 	index = 0;
-	debugParame_.Register("ApproachSpeed", strikeApproachSpeed_, index++, subGroup);
-	debugParame_.Register("ApproachMaxTime", strikeApproachMaxTime_, index++, subGroup);
-	debugParame_.Register("Range", strikeRange_, index++, subGroup);
-	debugParame_.Register("Count", strikeCount_, index++, subGroup);
-	debugParame_.Register("WindupTime", strikeWindupTime_, index++, subGroup);
+	debugParame_.Register("StrikeCount", strikeCount_, index++, subGroup);
+	debugParame_.Register("StrikeMoveTime", strikeMoveTime_, index++, subGroup);
+	debugParame_.Register("StrikeWindupTime", strikeWindupTime_, index++, subGroup);
 	debugParame_.Register("HitTime", strikeHitTime_, index++, subGroup);
 	debugParame_.Register("Radius", strikeRadius_, index++, subGroup);
 	debugParame_.Register("Offset", strikeOffset_, index++, subGroup);
@@ -875,6 +905,12 @@ void Boss::RegisterParam() {
 	debugParame_.Register("WindupTime", mineWindupTime_, index++, subGroup);
 	debugParame_.Register("RecoveryTime", mineRecoveryTime_, index++, subGroup);
 	debugParame_.Register("Cooldown", mineCooldown_, index++, subGroup);
+	debugParame_.Register("ThrowInterval", mineThrowInterval_, index++, subGroup);
+	debugParame_.Register("ThrowHeight", mineThrowHeight_, index++, subGroup);
+	debugParame_.Register("FlightTime", mineParam_.flightTime, index++, subGroup);
+	debugParame_.Register("ArcHeight", mineParam_.arcHeight, index++, subGroup);
+	debugParame_.Register("SpinSpeed", mineParam_.spinSpeed, index++, subGroup);
+	debugParame_.Register("LandingMarkerRatio", mineParam_.landingMarkerRatio, index++, subGroup);
 	debugParame_.Register("ArmTime", mineParam_.armTime, index++, subGroup);
 	debugParame_.Register("TriggerRadius", mineParam_.triggerRadius, index++, subGroup);
 	debugParame_.Register("FuseTime", mineParam_.fuseTime, index++, subGroup);

@@ -1,5 +1,14 @@
 {
     "Player": {
+        "Arena": {
+            "Center": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "Margin": 1.0,
+            "Radius": 52.5
+        },
         "Bullet": {
             "LifeTime": 2.0,
             "Scale": 0.30000001192092896,
@@ -7,7 +16,13 @@
             "ShootOffset": 1.0,
             "Speed": 20.0
         },
-        "MoveSpeed": 10.0,
+        "Health": {
+            "BlinkSpeed": 15.0,
+            "BodyRadius": 0.800000011920929,
+            "InvincibleTime": 1.5,
+            "MaxHp": 5
+        },
+        "MoveSpeed": 11.0,
         "Rush": {
             "KnockbackDistance": 8.0,
             "KnockbackTime": 0.05000000074505806,

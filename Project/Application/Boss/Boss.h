@@ -75,6 +75,12 @@ public:
 	Phase GetPhase() const { return phase_; }
 	// 死んだか
 	bool IsBossDead() const { return isDead_; }
+	// HPを取得
+	float GetHp() const { return hp_; }
+	// 最大HPを取得
+	float GetMaxHp() const { return maxHp_; }
+	// 凍結ゲージを取得
+	const FreezeGauge& GetFreezeGauge() const { return freezeGauge_; }
 	// 手の指揮役を取得（突進の対象を探す時に使う）
 	HandController* GetHandController() { return handController_.get(); }
 
@@ -277,6 +283,10 @@ private:
 	// 乱数
 	std::mt19937 randomEngine_;
 
+	// -- 体力 --
+	// 最大HP
+	float maxHp_ = 1000.0f;
+
 	// -- 状態共通 --
 	// 状態の経過時間
 	float stateTimer_ = 0.0f;
@@ -360,17 +370,16 @@ private:
 	float slashCooldown_ = 1.5f;        // 次の攻撃まで
 
 	// -- 連撃(kMultipleStrikes) --
-	float strikeApproachSpeed_ = 12.0f;   // 近づく速さ
-	float strikeApproachMaxTime_ = 1.5f;  // 近づくのを諦める時間
-	float strikeRange_ = 3.0f;            // この距離まで近づく
-	int32_t strikeCount_ = 4;             // 回数
-	float strikeWindupTime_ = 0.35f;      // 1発ごとの予兆
+	int32_t strikeCount_ = 5;             // 回数
+	float strikeMoveTime_ = 0.25f;        // 1発ごとにプレイヤーへ寄る時間
+	float strikeWindupTime_ = 0.65f;      // 1発ごとの予兆（動き続ければ範囲から抜けられる長さ）
 	float strikeHitTime_ = 0.12f;         // 1発ごとの当たり判定の時間
 	float strikeRadius_ = 2.0f;           // 1発の範囲
 	float strikeOffset_ = 2.5f;           // 体の前のどこを殴るか
 	float strikeStepDistance_ = 1.0f;     // 1発ごとに踏み込む距離
 	float strikeRecoveryTime_ = 1.0f;     // 硬直
 	float strikeCooldown_ = 1.5f;         // 次の攻撃まで
+	Vector3 strikePos_ = { 0.0f,0.0f,0.0f }; // 今の1発で殴る場所（予兆が始まった時に決める）
 
 	// -- 射撃(kShot) --
 	int32_t shotCount_ = 10;          // 撃つ数
@@ -406,6 +415,8 @@ private:
 	float mineWindupTime_ = 0.5f;       // 予兆
 	float mineRecoveryTime_ = 0.5f;     // 硬直
 	float mineCooldown_ = 1.5f;         // 次の攻撃まで
+	float mineThrowInterval_ = 0.2f;    // 1個ずつ投げる間隔
+	float mineThrowHeight_ = 2.0f;      // ボスの位置からどれだけ上から投げるか
 	Mine::Param mineParam_;             // 地雷の調整用の値
 
 	// -- 凍結 --

@@ -8,6 +8,8 @@
 #include "Application/Scene/Transition/Fade.h"
 #include "Application/Player/Player.h"
 #include "Application/Boss/Boss.h"
+#include "Application/UI/Widgets/BossHudUI.h"
+#include "Application/UI/Widgets/HpContainer.h"
 
 class GameScene : public GameEngine::IScene {
 public:
@@ -79,5 +81,11 @@ private: // シーン機能
 
 	// ボス
 	Boss* boss_ = nullptr;
+
+	// ボスのHP・凍結ゲージ
+	BossHudUI* bossHud_ = nullptr;
+
+	// プレイヤーのHP
+	HpContainer* playerHp_ = nullptr;
 
 };

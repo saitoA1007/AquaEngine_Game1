@@ -9,12 +9,20 @@
 #include "Application/Boss/Attack/AttackRangeIndicator.h"
 
 /// <summary>
-/// 地雷（踏むか時間切れで爆発する）
+/// 地雷（ボスから山なりに投げられて着地し、踏むか時間切れで爆発する）
 /// </summary>
 class Mine : public GameEngine::IGameObject {
 public:
 	// 調整用の値（ボスが持ってエディタに登録する）
 	struct Param {
+		// 投げられてから着地するまでの時間
+		float flightTime = 0.8f;
+		// 山なりの高さ（始点と着地点の高い方からどれだけ上がるか）
+		float arcHeight = 6.0f;
+		// 飛んでいる間に回る速さ（ラジアン/秒）
+		float spinSpeed = 12.0f;
+		// 着地点の予告の大きさ（爆発の半径に対する割合）
+		float landingMarkerRatio = 0.4f;
 		// 置かれてから作動するまでの時間
 		float armTime = 1.0f;
 		// プレイヤーを感知する半径
@@ -31,7 +39,7 @@ public:
 		float scale = 0.6f;
 	};
 
-	Mine(const BossModels& models, const Vector3& position, const Param& param);
+	Mine(const BossModels& models, const Vector3& startPosition, const Vector3& landingPosition, const Param& param);
 	~Mine() = default;
 
 	// 初期化処理
@@ -46,6 +54,7 @@ public:
 private:
 	// 状態
 	enum class State {
+		kFlying,  // 投げられて飛んでいる
 		kArming,  // 作動待ち
 		kArmed,   // 作動中（踏まれるのを待つ）
 		kFuse,    // 爆発までの猶予
@@ -64,13 +73,15 @@ private:
 	// 調整用の値
 	Param param_;
 	// 状態
-	State state_ = State::kArming;
+	State state_ = State::kFlying;
 	// 経過時間
 	float timer_ = 0.0f;
 	// 置かれてからの時間
 	float lifeTimer_ = 0.0f;
-	// 置かれた位置
+	// 置かれた位置（着地点）
 	Vector3 position_ = { 0.0f,0.0f,0.0f };
+	// 投げられた位置
+	Vector3 startPosition_ = { 0.0f,0.0f,0.0f };
 
 	// 作動中の色
 	Vector4 armedColor_ = { 1.0f,0.2f,0.2f,1.0f };
@@ -83,6 +94,9 @@ private:
 
 	// 状態を変える
 	void ChangeState(State state);
+
+	// 飛んでいる間の更新
+	void UpdateFlying();
 
 	// 何かに当たった
 	void OnCollision(const GameEngine::CollisionResult& result);

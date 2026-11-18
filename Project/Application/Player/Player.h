@@ -3,6 +3,7 @@
 #include "ModelComponent.h"
 #include "DebugParameter.h"
 #include "InputCommand.h"
+#include "Collider.h"
 
 #include "GameObjectManager.h"
 
@@ -44,8 +45,15 @@ public:
 
 	// 突進中か
 	bool IsRushing() const { return rushState_ != RushState::kNone; }
-	// 無敵か（溜めと突進中は無敵）
-	bool IsInvincible() const { return rushState_ == RushState::kWindup || rushState_ == RushState::kRush; }
+	// 無敵か（溜めと突進中、被弾後しばらくは無敵）
+	bool IsInvincible() const { return rushState_ == RushState::kWindup || rushState_ == RushState::kRush || damageInvincibleTimer_ > 0.0f; }
+
+	// HPを取得
+	int32_t GetHp() const { return hp_; }
+	// 最大HPを取得
+	int32_t GetMaxHp() const { return maxHp_; }
+	// やられたか
+	bool IsDead() const { return isDead_; }
 
 private:
 	// 入力機能
@@ -167,6 +175,25 @@ private:
 	// 壁からどれだけ内側までしか行けないか
 	float arenaMargin_ = 1.0f;
 
+
+	// -- 体力 --
+	// 最大HP
+	int32_t maxHp_ = 5;
+	// 今のHP
+	int32_t hp_ = 5;
+	// 当たり判定
+	GameEngine::SphereCollider bodyCollider_;
+	// 当たり判定の半径
+	float bodyRadius_ = 0.8f;
+	// 被弾後の無敵時間（実時間）
+	float damageInvincibleTime_ = 1.5f;
+	// 無敵の残り時間
+	float damageInvincibleTimer_ = 0.0f;
+	// 無敵中の点滅の速さ（1秒に何回）
+	float blinkSpeed_ = 15.0f;
+	// やられたか
+	bool isDead_ = false;
+
 private:
 
 	// 移動
@@ -190,4 +217,9 @@ private:
 
 	// ステージ（円）の外に出ないように押し戻す
 	void ClampToArena();
+
+	// 何かに当たった
+	void OnCollision(const GameEngine::CollisionResult& result);
+	// ダメージを受ける（causeは何に当たったか、ログ用）
+	void TakeDamage(int32_t damage, const std::string& cause);
 };

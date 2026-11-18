@@ -3,16 +3,19 @@
 #include "FPSCounter.h"
 #include "Application/Boss/BossUtility.h"
 
+#include <algorithm>
+
 using namespace GameEngine;
 
-Mine::Mine(const BossModels& models, const Vector3& position, const Param& param) :
+Mine::Mine(const BossModels& models, const Vector3& startPosition, const Vector3& landingPosition, const Param& param) :
 	mineModel_(models.mine), explosionModel_(models.sphere), indicator_(models.rangeCircle, models.rangeRect) {
 
 	param_ = param;
-	position_ = position;
+	position_ = landingPosition;
+	startPosition_ = startPosition;
 
-	// 地雷は平べったくして地面に置く
-	mineModel_.worldTransform_.Initialize({ {param_.scale, param_.scale * 0.3f, param_.scale},{0.0f,0.0f,0.0f},position_ });
+	// 地雷は平べったくして、最初は投げた位置に置く
+	mineModel_.worldTransform_.Initialize({ {param_.scale, param_.scale * 0.3f, param_.scale},{0.0f,0.0f,0.0f},startPosition_ });
 	mineModel_.materialData_->color = armingColor_;
 
 	// 爆発は最初は小さくしておく
@@ -31,6 +34,11 @@ Mine::Mine(const BossModels& models, const Vector3& position, const Param& param
 	collider_.SetActive(false);
 
 	indicator_.groundHeight_ = position_.y;
+
+	// 着地点を予告する
+	indicator_.SetCircle(position_, param_.explosionRadius * param_.landingMarkerRatio);
+	indicator_.SetProgress(0.0f);
+	indicator_.Show();
 }
 
 void Mine::Initialize() {
@@ -43,6 +51,10 @@ void Mine::Update() {
 	lifeTimer_ += deltaTime;
 
 	switch (state_) {
+	case State::kFlying:
+		UpdateFlying();
+		break;
+
 	case State::kArming:
 		// 時間が経ったら作動
 		if (timer_ >= param_.armTime) {
@@ -100,11 +112,46 @@ void Mine::Draw() {
 	indicator_.Draw(renderQueue_);
 }
 
+void Mine::UpdateFlying() {
+	Vector3& pos = mineModel_.worldTransform_.transform_.translate;
+
+	// 着地までの進み具合
+	float t = (param_.flightTime > 0.0f) ? timer_ / param_.flightTime : 1.0f;
+	t = BossUtility::Clamp01(t);
+
+	// 横はまっすぐ、高さは山なり（真ん中で一番高い）
+	Vector3 flat = BossUtility::Lerp(startPosition_, position_, t);
+	float top = (std::max)(startPosition_.y, position_.y) + param_.arcHeight;
+	float baseY = BossUtility::Lerp(startPosition_.y, position_.y, t);
+	float arc = 4.0f * t * (1.0f - t);
+	pos = { flat.x, baseY + (top - baseY) * arc, flat.z };
+
+	// くるくる回る
+	mineModel_.worldTransform_.transform_.rotate.x += param_.spinSpeed * FpsCounter::GetGameDeltaTime();
+	mineModel_.worldTransform_.transform_.rotate.z += param_.spinSpeed * 0.7f * FpsCounter::GetGameDeltaTime();
+
+	// 予告が着地に向けて溜まっていく
+	indicator_.SetProgress(t);
+
+	// 着地したら地面に置いて作動待ちへ
+	if (t >= 1.0f) {
+		pos = position_;
+		mineModel_.worldTransform_.transform_.rotate = { 0.0f,0.0f,0.0f };
+		indicator_.Hide();
+		ChangeState(State::kArming);
+	}
+}
+
 void Mine::ChangeState(State state) {
 	state_ = state;
 	timer_ = 0.0f;
 
 	switch (state_) {
+	case State::kArming:
+		// 寿命は着地してから数える
+		lifeTimer_ = 0.0f;
+		break;
+
 	case State::kArmed:
 		// 踏まれるのを待つ
 		mineModel_.materialData_->color = armedColor_;

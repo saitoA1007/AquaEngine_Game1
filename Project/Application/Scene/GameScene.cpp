@@ -49,6 +49,13 @@ GameScene::GameScene() {
 	player_->SetBoss(boss_);
 	player_->SetRushMarkerModels(bossModels.rangeCircle, bossModels.rangeRect);
 
+	// UIを生成（白い画像に色を付けて使う）
+	uint32_t whiteGH = textureManager_->GetHandleByName("white2x2.png");
+	bossHud_ = gameObjectManager_->AddObject<BossHudUI>(boss_, whiteGH);
+	playerHp_ = gameObjectManager_->AddObject<HpContainer>("PlayerHp", whiteGH);
+	playerHp_->SetMaxHp(player_->GetMaxHp());
+	playerHp_->SetCurrentHp(player_->GetHp());
+
 	// カメラの調整値を登録
 	int index = 0;
 	debugParame_.Register("Offset", cameraOffset_, index++);
@@ -68,6 +75,11 @@ void GameScene::Update() {
 	debugParame_.ApplyIfDirty();
 	// 追従カメラ更新
 	UpdateFollowCamera();
+
+	// プレイヤーのHPをUIに渡す
+	if (player_ && playerHp_) {
+		playerHp_->SetCurrentHp(player_->GetHp());
+	}
 
 	mainCamera_->Update();
 }

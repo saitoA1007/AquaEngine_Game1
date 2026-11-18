@@ -805,6 +805,9 @@
     <ClCompile Include="Application\Bullet\PlayerBullet.cpp">
       <Filter>Application\Bullet</Filter>
     </ClCompile>
+    <ClCompile Include="Application\UI\Widgets\BossHudUI.cpp">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\CollisionConfig.h">
@@ -1539,6 +1542,9 @@
     </ClInclude>
     <ClInclude Include="Application\Player\IRushTarget.h">
       <Filter>Application\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\UI\Widgets\BossHudUI.h">
+      <Filter>Application\UI\Widgets</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

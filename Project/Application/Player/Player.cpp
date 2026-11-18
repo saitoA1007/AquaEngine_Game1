@@ -8,6 +8,9 @@
 #include "Application/Boss/Boss.h"
 #include "Application/Boss/BossUtility.h"
 
+#include "Application/CollisionConfig.h"
+#include "LogManager.h"
+
 #include <vector>
 #include <algorithm>
 
@@ -53,7 +56,29 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	debugParame_.Register("Center", arenaCenter_, index++, "Arena");
 	debugParame_.Register("Radius", arenaRadius_, index++, "Arena");
 	debugParame_.Register("Margin", arenaMargin_, index++, "Arena");
+
+	index = 0;
+	debugParame_.Register("MaxHp", maxHp_, index++, "Health");
+	debugParame_.Register("BodyRadius", bodyRadius_, index++, "Health");
+	debugParame_.Register("InvincibleTime", damageInvincibleTime_, index++, "Health");
+	debugParame_.Register("BlinkSpeed", blinkSpeed_, index++, "Health");
 	debugParame_.Apply();
+
+	// HPを満タンにする
+	hp_ = maxHp_;
+
+	// 当たり判定（敵と敵の攻撃に当たる）
+	bodyCollider_.SetRadius(bodyRadius_);
+	bodyCollider_.SetWorldPosition(GetPos());
+	bodyCollider_.SetCollisionAttribute(kCollisionAttributePlayer);
+	bodyCollider_.SetCollisionMask(kCollisionAttributeEnemy | kCollisionAttributeEnemyAttack);
+	UserData userData;
+	userData.typeID = static_cast<uint32_t>(CollisionTypeID::kPlayer);
+	userData.object = this;
+	bodyCollider_.SetUserData(userData);
+	bodyCollider_.SetOnCollisionEnterCallback([this](const CollisionResult& result) {
+		OnCollision(result);
+	});
 }
 void Player::Initialize() {
 
@@ -64,6 +89,11 @@ void Player::Update() {
 
 	// ヒットストップ（実時間で進める）
 	UpdateHitStop();
+
+	// 被弾後の無敵時間（スローの影響を受けないように実時間）
+	if (damageInvincibleTimer_ > 0.0f) {
+		damageInvincibleTimer_ -= FpsCounter::GetDeltaTime();
+	}
 
 	if (IsRushing()) {
 		// 突進中は他の操作をしない
@@ -87,6 +117,10 @@ void Player::Update() {
 	// ステージの外に出ない（突進中・跳ね返り中も）
 	ClampToArena();
 
+	// 当たり判定を合わせる
+	bodyCollider_.SetRadius(bodyRadius_);
+	bodyCollider_.SetWorldPosition(GetPos());
+
 	// 突進のマーカー
 	UpdateRushMarker();
 
@@ -95,7 +129,11 @@ void Player::Update() {
 }
 
 void Player::Draw() {
-	modelComponent_.DrawRaytracing(renderQueue_);
+	// 被弾後の無敵中は点滅
+	bool isBlinkOff = damageInvincibleTimer_ > 0.0f && std::fmod(damageInvincibleTimer_ * blinkSpeed_, 1.0f) < 0.5f;
+	if (!isBlinkOff) {
+		modelComponent_.DrawRaytracing(renderQueue_);
+	}
 
 	// 突進のマーカー
 	if (rushRingMarker_) { rushRingMarker_->Draw(renderQueue_); }
@@ -211,6 +249,15 @@ void Player::StartRush() {
 
 	rushState_ = RushState::kWindup;
 	rushTimer_ = 0.0f;
+
+	// 誰に突進したか
+	std::string targetName = "Boss";
+	if (boss_) {
+		HandController* hands = boss_->GetHandController();
+		if (rushTarget_ == hands->GetHand(HandSide::kLeft)) { targetName = "LeftHand"; }
+		if (rushTarget_ == hands->GetHand(HandSide::kRight)) { targetName = "RightHand"; }
+	}
+	LogManager::GetInstance().Log("Rush : " + targetName, "Player");
 }
 
 void Player::UpdateRush() {
@@ -373,5 +420,30 @@ void Player::ClampToArena() {
 		float scale = limit / distance;
 		pos.x = arenaCenter_.x + diff.x * scale;
 		pos.z = arenaCenter_.z + diff.z * scale;
+	}
+}
+
+void Player::OnCollision(const GameEngine::CollisionResult& result) {
+	// 敵の弾と敵の攻撃だけダメージを受ける（体に触れただけでは受けない）
+	uint32_t typeID = result.userData.typeID;
+	if (typeID == static_cast<uint32_t>(CollisionTypeID::kEnemyBullet)) {
+		TakeDamage(1, "EnemyBullet");
+	} else if (typeID == static_cast<uint32_t>(CollisionTypeID::kBossAttack)) {
+		TakeDamage(1, "BossAttack");
+	}
+}
+
+void Player::TakeDamage(int32_t damage, const std::string& cause) {
+	// 無敵中・やられた後は受けない
+	if (IsInvincible() || isDead_) { return; }
+
+	hp_ = (std::max)(hp_ - damage, 0);
+	damageInvincibleTimer_ = damageInvincibleTime_;
+	LogManager::GetInstance().Log("Damage : HP " + std::to_string(hp_) + " / " + std::to_string(maxHp_) + " (by " + cause + ")", "Player");
+
+	// 0になったらやられた（ゲームオーバーはまだ無いのでログだけ）
+	if (hp_ <= 0) {
+		isDead_ = true;
+		LogManager::GetInstance().Log("Dead", "Player");
 	}
 }
