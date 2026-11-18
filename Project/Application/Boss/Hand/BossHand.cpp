@@ -12,7 +12,7 @@
 using namespace GameEngine;
 
 BossHand::BossHand(HandSide side, const BossModels& models, GameEngine::GameObjectManager* gameObjectManager, const Player* player, const HandParam* param) :
-	modelComponent_(models.hand), indicator_(models.rangeCircle, models.rangeRect) {
+	modelComponent_(side == HandSide::kRight ? models.handR : models.handL), indicator_(models.rangeCircle, models.rangeRect) {
 
 	side_ = side;
 	sideSign_ = (side_ == HandSide::kLeft) ? -1.0f : 1.0f;
@@ -53,6 +53,54 @@ BossHand::BossHand(HandSide side, const BossModels& models, GameEngine::GameObje
 	attackCollider_.SetActive(false);
 
 	indicator_.groundHeight_ = param_->groundHeight;
+
+	// -- アニメーションと凍結の氷 --
+	bool isRight = (side_ == HandSide::kRight);
+	GameEngine::Model* handModel = isRight ? models.handR : models.handL;
+	GameEngine::Model* ice1Model = isRight ? models.handIce1R : models.handIce1L;
+	GameEngine::Model* ice2Model = isRight ? models.handIce2R : models.handIce2L;
+	GameEngine::Model* frozenModel = isRight ? models.handFrozenIceR : models.handFrozenIceL;
+	animations_ = isRight ? models.handAnimationsR : models.handAnimationsL;
+
+	// 待機のアニメーションから始める
+	if (animations_ && animations_->count("Idle")) {
+		const AnimationData* idle = &animations_->at("Idle");
+		animator_ = std::make_unique<Animator>();
+		animator_->Initialize(handModel, idle);
+		animator_->SetIsLoop(true);
+		// 描画の時にこのAnimatorの変形結果を使う
+		modelComponent_.SetAnimator(animator_.get());
+
+		// 段階1・2の氷は手と同じ骨なので、同じアニメーションを使い回す
+		if (ice1Model) {
+			ice1Component_ = std::make_unique<ModelComponent>(ice1Model);
+			SetupIceComponent(*ice1Component_);
+			ice1Animator_ = std::make_unique<Animator>();
+			ice1Animator_->Initialize(ice1Model, idle);
+			ice1Animator_->SetIsLoop(true);
+			ice1Component_->SetAnimator(ice1Animator_.get());
+		}
+		if (ice2Model) {
+			ice2Component_ = std::make_unique<ModelComponent>(ice2Model);
+			SetupIceComponent(*ice2Component_);
+			ice2Animator_ = std::make_unique<Animator>();
+			ice2Animator_->Initialize(ice2Model, idle);
+			ice2Animator_->SetIsLoop(true);
+			ice2Component_->SetAnimator(ice2Animator_.get());
+		}
+		currentAnimation_ = "Idle";
+		currentAnimationData_ = idle;
+		animationTime_ = 0.0f;
+		isAnimationLoop_ = true;
+	}
+
+	// 凍結時の砕ける氷（当たり判定は使わないので切っておく）
+	if (frozenModel) {
+		std::string name = isRight ? "BossHandFrozenIce_R" : "BossHandFrozenIce_L";
+		frozenIce_ = std::make_unique<DestructibleObject>(name, frozenModel, static_cast<uint32_t>(CollisionTypeID::kBossHand), kCollisionAttributeEnemy);
+		frozenIce_->SetIsColliderActive(false);
+		frozenIce_->SetGroundHeight(param_->groundHeight);
+	}
 }
 
 void BossHand::Initialize() {
@@ -99,13 +147,25 @@ void BossHand::Update() {
 	// 色を更新
 	UpdateColor();
 
+	// 待機中は待機のアニメーション
+	if (state_ == State::kIdle) {
+		PlayAnimation("Idle", true);
+	}
+
+	// アニメーションを進める
+	UpdateAnimation();
+
 	// 更新処理
 	modelComponent_.Update();
 	indicator_.Update();
+
+	// 氷を手に合わせる
+	UpdateIce(deltaTime);
 }
 
 void BossHand::Draw() {
 	modelComponent_.DrawRaytracing(renderQueue_);
+	DrawIce();
 	indicator_.Draw(renderQueue_);
 }
 
@@ -126,12 +186,38 @@ void BossHand::StartAction(HandActionType type, float startDelay) {
 	actionMoved_ = 0.0f;
 	isSlamLanded_ = false;
 
+	// 攻撃に合わせた手の形
+	switch (type) {
+	case HandActionType::kSlam:
+		PlayAnimation("Slam", false, true);
+		break;
+	case HandActionType::kPunch:
+		PlayAnimation("Punch", false, true);
+		break;
+	case HandActionType::kPincer:
+		PlayAnimation("Pincer", false, true);
+		break;
+	default:
+		// 射撃は全部指鉄砲
+		PlayAnimation("Shot", false, true);
+		break;
+	}
+
 	ChangeStep(AttackStep::kWait);
 }
 
 bool BossHand::BreakFreeze() {
 	// 凍結中じゃなければ砕けない
 	if (state_ != State::kFreeze) { return false; }
+
+	// 氷を砕く（プレイヤー側から当たったことにする）
+	if (frozenIce_ && isFrozenIceVisible_ && !isFrozenIceBroken_) {
+		Vector3 dir = player_ ? BossUtility::DirectionXZ(player_->GetPos(), GetPos()) : Vector3{ 0.0f,0.0f,1.0f };
+		Vector3 hitPos = GetPos() - dir * param_->bodyRadius;
+		frozenIce_->ApplyDamage(hitPos, dir, param_->shatterDamage, param_->shatterRadius);
+		isFrozenIceBroken_ = true;
+		frozenIceTimer_ = param_->shatterShowTime;
+	}
 
 	// 大ダメージ（気絶のログより先に出す）
 	LogManager::GetInstance().Log("BreakFreeze : HP " + std::to_string(static_cast<int>((std::max)(hp_ - param_->breakDamage, 0.0f))) + " / " + std::to_string(static_cast<int>(param_->maxHp)), (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");
@@ -576,6 +662,8 @@ void BossHand::ChangeStep(AttackStep step) {
 }
 
 void BossHand::BeginReturn() {
+	// 戻る間は待機の形に戻す
+	PlayAnimation("Idle", true);
 	returnStartPos_ = GetPos();
 	indicator_.Hide();
 	SetAttackHit(false);
@@ -589,9 +677,25 @@ void BossHand::EnterFreeze() {
 	LogManager::GetInstance().Log("Freeze", (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");
 	SetAttackHit(false);
 	indicator_.Hide();
+
+	// 固まるアニメーション
+	PlayAnimation("Freeze", false, true);
+
+	// 砕ける氷を元の形に戻して手に重ねる
+	if (frozenIce_) {
+		frozenIce_->ResetToIntact();
+		frozenIce_->worldTransform_.transform_ = modelComponent_.worldTransform_.transform_;
+		isFrozenIceVisible_ = true;
+		isFrozenIceBroken_ = false;
+	}
 }
 
 void BossHand::Thaw() {
+	// 砕かれずに解けた時は氷を消す（砕けた時は破片が消えるまで残す）
+	if (!isFrozenIceBroken_) {
+		isFrozenIceVisible_ = false;
+	}
+
 	// 自然に解けたらゲージは空に戻る
 	freezeGauge_.Reset();
 	state_ = State::kAttack;
@@ -614,6 +718,7 @@ void BossHand::EnterStun() {
 	// その場で気絶（もう起きない）
 	state_ = State::kStun;
 	LogManager::GetInstance().Log("Stun", (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");
+	PlayAnimation("Stun", false, true);
 	freezeGauge_.Reset();
 	bodyCollider_.SetActive(false);
 	SetAttackHit(false);
@@ -658,6 +763,9 @@ void BossHand::FireBullet(const Vector3& position, const Vector3& direction, flo
 	desc.homingTime = homingTime;
 
 	gameObjectManager_->AddObject<EnemyBullet>(models_.bullet, player_, desc);
+
+	// 撃った反動
+	PlayAnimation("ShotRecoil", false, true);
 }
 
 Vector3 BossHand::GetPlayerGroundPos() const {
@@ -690,6 +798,9 @@ void BossHand::OnCollision(const GameEngine::CollisionResult& result) {
 }
 
 void BossHand::UpdateColor() {
+	// 本番のモデルでは色を変えない（氷で状態を表す）
+	if (!param_->isTintColor) { return; }
+
 	Vector4 color = param_->normalColor;
 
 	if (state_ == State::kStun) {
@@ -703,4 +814,99 @@ void BossHand::UpdateColor() {
 	}
 
 	modelComponent_.materialData_->color = color;
+}
+
+void BossHand::PlayAnimation(const std::string& name, bool isLoop, bool isRestart) {
+	if (!animations_ || !animator_) { return; }
+
+	// 同じアニメーションを再生中なら何もしない
+	if (!isRestart && currentAnimation_ == name) { return; }
+
+	auto it = animations_->find(name);
+	if (it == animations_->end()) { return; }
+	currentAnimation_ = name;
+	currentAnimationData_ = &it->second;
+	isAnimationLoop_ = isLoop;
+
+	// 切り替えたら最初から（Animatorは時間を戻さないので自分で管理する）
+	animationTime_ = 0.0f;
+
+	// 手と氷を同じアニメーションにそろえる
+	for (Animator* animator : { animator_.get(), ice1Animator_.get(), ice2Animator_.get() }) {
+		if (!animator) { continue; }
+		animator->SetAnimationData(&it->second);
+		animator->SetIsLoop(isLoop);
+	}
+}
+
+void BossHand::UpdateAnimation() {
+	if (!currentAnimationData_) { return; }
+
+	// 再生時間を進める（ゲームの時間なので、スローの時はアニメーションも遅くなる）
+	float duration = currentAnimationData_->duration;
+	animationTime_ += FpsCounter::GetGameDeltaTime();
+	if (duration > 0.0f) {
+		if (isAnimationLoop_) {
+			animationTime_ = std::fmod(animationTime_, duration);
+		} else {
+			animationTime_ = (std::min)(animationTime_, duration);
+		}
+	}
+
+	// 見えていない氷も、手とずれないように同じ時間を渡す
+	for (Animator* animator : { animator_.get(), ice1Animator_.get(), ice2Animator_.get() }) {
+		if (animator) {
+			animator->ComputeUpdate(animationTime_);
+		}
+	}
+}
+
+void BossHand::UpdateIce(float deltaTime) {
+	const Transform& handTransform = modelComponent_.worldTransform_.transform_;
+
+	// 段階1・2の氷は手と同じ位置・回転・大きさ
+	for (ModelComponent* ice : { ice1Component_.get(), ice2Component_.get() }) {
+		if (!ice) { continue; }
+		ice->worldTransform_.transform_ = handTransform;
+		ice->Update();
+	}
+
+	// 凍結時の氷
+	if (frozenIce_ && isFrozenIceVisible_) {
+		if (!isFrozenIceBroken_) {
+			// 砕けるまでは手にくっつける
+			frozenIce_->worldTransform_.transform_ = handTransform;
+		} else {
+			// 破片がしばらく散らばったら消す
+			frozenIceTimer_ -= deltaTime;
+			if (frozenIceTimer_ <= 0.0f) {
+				isFrozenIceVisible_ = false;
+			}
+		}
+		frozenIce_->Update();
+	}
+}
+
+void BossHand::DrawIce() {
+	// 段階1・2の氷は、凍結ゲージが溜まっている間だけ（凍結中は砕ける氷に任せる）
+	bool canShowStageIce = (state_ == State::kIdle || state_ == State::kAttack);
+	int stage = freezeGauge_.GetStage();
+	if (canShowStageIce && stage == 1 && ice1Component_) {
+		ice1Component_->DrawRaytracing(renderQueue_);
+	}
+	if (canShowStageIce && stage >= 2 && ice2Component_) {
+		ice2Component_->DrawRaytracing(renderQueue_);
+	}
+
+	// 凍結時の氷
+	if (frozenIce_ && isFrozenIceVisible_) {
+		frozenIce_->Draw();
+	}
+}
+
+void BossHand::SetupIceComponent(GameEngine::ModelComponent& component) {
+	// 氷のマテリアルでレイトレ描画する
+	component.SetBufferMaterial(0, iceMaterial_.GetMaterialSrvIndex());
+	component.SetHitGroup(1);
+	component.SetInstanceMask(static_cast<uint32_t>(RayInstanceMask::kRayMaskIce));
 }

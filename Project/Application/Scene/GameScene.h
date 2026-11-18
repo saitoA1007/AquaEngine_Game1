@@ -10,6 +10,10 @@
 #include "Application/Boss/Boss.h"
 #include "Application/UI/Widgets/BossHudUI.h"
 #include "Application/UI/Widgets/HpContainer.h"
+#include "Animator.h"
+
+#include <map>
+#include <string>
 
 class GameScene : public GameEngine::IScene {
 public:
@@ -87,5 +91,11 @@ private: // シーン機能
 
 	// プレイヤーのHP
 	HpContainer* playerHp_ = nullptr;
+
+	// -- アニメーションデータ（オブジェクトはここを指すので、シーンが持っておく） --
+	std::map<std::string, AnimationData> playerAnimations_;
+	std::map<std::string, AnimationData> bossAnimations_;
+	std::map<std::string, AnimationData> handAnimationsR_;
+	std::map<std::string, AnimationData> handAnimationsL_;
 
 };

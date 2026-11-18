@@ -30,14 +30,31 @@ GameScene::GameScene() {
 
 
 	// プレイヤーを生成
-	auto* playerModel = modelManager_->GetNameByModel("cube.obj");
+	auto* playerModel = modelManager_->GetNameByModel("Player.gltf");
 	auto* bulletModel = modelManager_->GetNameByModel("sphere.obj");
 	player_ = gameObjectManager_->AddObject<Player>(inputCommand_, playerModel, gameObjectManager_, bulletModel);
 
-	// ボスを生成（モデルは今は仮のもの）
+	// アニメーションデータを取得（AnimationsRegister.json に登録した名前）
+	playerAnimations_ = animationManager_->GetNameByAnimations("Player");
+	bossAnimations_ = animationManager_->GetNameByAnimations("Boss");
+	handAnimationsR_ = animationManager_->GetNameByAnimations("BossHand_R");
+	handAnimationsL_ = animationManager_->GetNameByAnimations("BossHand_L");
+	player_->SetAnimations(&playerAnimations_);
+
+	// ボスを生成（弾・爆発・範囲表示は今は仮のもの）
 	BossModels bossModels;
-	bossModels.body = modelManager_->GetNameByModel("sphere.obj");
-	bossModels.hand = modelManager_->GetNameByModel("cube.obj");
+	bossModels.body = modelManager_->GetNameByModel("Boss.gltf");
+	bossModels.handR = modelManager_->GetNameByModel("BossHand_R.gltf");
+	bossModels.handL = modelManager_->GetNameByModel("BossHand_L.gltf");
+	bossModels.handIce1R = modelManager_->GetNameByModel("BossHand_R_Ice1.gltf");
+	bossModels.handIce1L = modelManager_->GetNameByModel("BossHand_L_Ice1.gltf");
+	bossModels.handIce2R = modelManager_->GetNameByModel("BossHand_R_Ice2.gltf");
+	bossModels.handIce2L = modelManager_->GetNameByModel("BossHand_L_Ice2.gltf");
+	bossModels.handFrozenIceR = modelManager_->GetNameByModel("BossHand_R_FrozenIce.obj");
+	bossModels.handFrozenIceL = modelManager_->GetNameByModel("BossHand_L_FrozenIce.obj");
+	bossModels.bossAnimations = &bossAnimations_;
+	bossModels.handAnimationsR = &handAnimationsR_;
+	bossModels.handAnimationsL = &handAnimationsL_;
 	bossModels.bullet = modelManager_->GetNameByModel("sphere.obj");
 	bossModels.sphere = modelManager_->GetNameByModel("sphere.obj");
 	bossModels.mine = modelManager_->GetNameByModel("cube.obj");

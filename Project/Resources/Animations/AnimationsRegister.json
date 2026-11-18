@@ -1,3 +1,7 @@
 {
-    "Walk": { "file": "walk.gltf", "directory": "Resources/Models/Walk" }
+    "Walk": { "file": "walk.gltf", "directory": "Resources/Models/Walk" },
+    "Player": { "file": "Player.gltf", "directory": "Resources/Models/Application" },
+    "Boss": { "file": "Boss.gltf", "directory": "Resources/Models/Application" },
+    "BossHand_R": { "file": "BossHand_R.gltf", "directory": "Resources/Models/Application" },
+    "BossHand_L": { "file": "BossHand_L.gltf", "directory": "Resources/Models/Application" }
 }

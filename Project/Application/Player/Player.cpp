@@ -21,6 +21,9 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	// 入力機能を取得
 	inputCommand_ = inputCommand;
 
+	// アニメーション用にモデルを覚えておく
+	model_ = model;
+
 	// 弾の生成に使う
 	gameObjectManager_ = gameObjectManager;
 	bulletModel_ = bulletModel;
@@ -123,6 +126,11 @@ void Player::Update() {
 
 	// 突進のマーカー
 	UpdateRushMarker();
+
+	// アニメーションを進める
+	if (animator_) {
+		animator_->ComputeUpdate();
+	}
 
 	// 更新処理
 	modelComponent_.Update();
@@ -446,4 +454,14 @@ void Player::TakeDamage(int32_t damage, const std::string& cause) {
 		isDead_ = true;
 		LogManager::GetInstance().Log("Dead", "Player");
 	}
+}
+
+void Player::SetAnimations(const std::map<std::string, AnimationData>* animations) {
+	if (!animations || !animations->count("Idle")) { return; }
+
+	animator_ = std::make_unique<Animator>();
+	animator_->Initialize(model_, &animations->at("Idle"));
+	animator_->SetIsLoop(true);
+	// 描画の時にこのAnimatorの変形結果を使う
+	modelComponent_.SetAnimator(animator_.get());
 }

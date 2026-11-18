@@ -42,6 +42,15 @@ Boss::Boss(const BossModels& models, GameEngine::GameObjectManager* gameObjectMa
 	// 大きさ・回転・位置
 	modelComponent_.worldTransform_.Initialize(transform_);
 
+	// 待機のアニメーション（輪が回り続ける）
+	if (models.bossAnimations && models.bossAnimations->count("Idle")) {
+		animator_ = std::make_unique<Animator>();
+		animator_->Initialize(models.body, &models.bossAnimations->at("Idle"));
+		animator_->SetIsLoop(true);
+		// 描画の時にこのAnimatorの変形結果を使う
+		modelComponent_.SetAnimator(animator_.get());
+	}
+
 	// 体の当たり判定（第1フェーズは攻撃が当たらないので切っておく）
 	bodyCollider_.SetRadius(bodyRadius_);
 	bodyCollider_.SetCollisionAttribute(kCollisionAttributeEnemy);
@@ -143,6 +152,11 @@ void Boss::Update() {
 
 	// 色を更新
 	UpdateColor();
+
+	// アニメーションを進める
+	if (animator_) {
+		animator_->ComputeUpdate();
+	}
 
 	// デバッグ表示
 	DrawDebugGui();
@@ -746,6 +760,9 @@ void Boss::LookAtPlayer() {
 }
 
 void Boss::UpdateColor() {
+	// 本番のモデルでは色を変えない
+	if (!isTintColor_) { return; }
+
 	Vector4 color = normalColor_;
 
 	if (state_ == State::kFreeze) {
@@ -935,6 +952,7 @@ void Boss::RegisterParam() {
 	// -- 見た目 --
 	subGroup = "Color";
 	index = 0;
+	debugParame_.Register("TintColor", isTintColor_, index++, subGroup);
 	debugParame_.Register("Normal", normalColor_, index++, subGroup);
 	debugParame_.Register("Freeze", freezeColor_, index++, subGroup);
 	debugParame_.Register("Break", breakColor_, index++, subGroup);

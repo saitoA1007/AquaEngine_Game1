@@ -2,6 +2,7 @@
 #include <Engine.h>
 #include <memory>
 #include <random>
+#include "Animator.h"
 #include <vector>
 #include "IGameObject.h"
 #include "ModelComponent.h"
@@ -292,8 +293,10 @@ private:
 	float stateTimer_ = 0.0f;
 
 	// -- 体 --
+	// アニメーション（待機で輪が回る）
+	std::unique_ptr<GameEngine::Animator> animator_;
 	// 大きさ
-	float scale_ = 2.0f;
+	float scale_ = 1.0f;
 	// 当たり判定の半径
 	float bodyRadius_ = 2.0f;
 	// 地面の高さ
@@ -436,6 +439,8 @@ private:
 	float destroyTime_ = 2.0f;
 
 	// -- 見た目 --
+	// 色で状態を表すか（本番のモデルではオフ）
+	bool isTintColor_ = false;
 	Vector4 normalColor_ = { 0.8f,0.8f,0.9f,1.0f };
 	Vector4 freezeColor_ = { 0.4f,0.8f,1.0f,1.0f };
 	Vector4 breakColor_ = { 1.0f,1.0f,1.0f,1.0f };

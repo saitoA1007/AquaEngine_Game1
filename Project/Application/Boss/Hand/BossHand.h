@@ -4,6 +4,13 @@
 #include "ModelComponent.h"
 #include "Collider.h"
 #include "GameObjectManager.h"
+#include "Animator.h"
+#include "IceMaterial.h"
+#include "DestructibleObject.h"
+
+#include <map>
+#include <memory>
+#include <string>
 
 #include "Application/Boss/BossModels.h"
 #include "Application/Boss/FreezeGauge.h"
@@ -166,7 +173,17 @@ struct HandParam {
 	// 凍結ゲージ
 	FreezeGauge::Param freeze;
 
+	// -- 凍結の氷 --
+	// 突進で砕く時のダメージ量
+	float shatterDamage = 100.0f;
+	// 突進で砕く時の範囲
+	float shatterRadius = 6.0f;
+	// 砕けた破片が消えるまでの時間
+	float shatterShowTime = 3.0f;
+
 	// -- 見た目 --
+	// 色で状態を表すか（本番のモデルは氷で表すのでオフ）
+	bool isTintColor = false;
 	// 普段の色
 	Vector4 normalColor = { 0.9f,0.9f,0.9f,1.0f };
 	// 凍った色
@@ -337,6 +354,38 @@ private:
 	// ふわふわ用の時間
 	float floatTimer_ = 0.0f;
 
+	// -- アニメーション --
+	// 手のアニメーション（名前→データ）
+	const std::map<std::string, AnimationData>* animations_ = nullptr;
+	// 手のアニメーションの再生
+	std::unique_ptr<GameEngine::Animator> animator_;
+	// 今再生しているアニメーションの名前
+	std::string currentAnimation_;
+	// 今再生しているアニメーションのデータ
+	const AnimationData* currentAnimationData_ = nullptr;
+	// 再生時間（切り替えで0に戻す。手と氷に同じ時間を渡す）
+	float animationTime_ = 0.0f;
+	// ループするか
+	bool isAnimationLoop_ = true;
+
+	// -- 凍結の氷 --
+	// 氷のマテリアル
+	GameEngine::IceMaterial iceMaterial_;
+	// 段階1の氷（手と同じアニメーションを同時に再生する）
+	std::unique_ptr<GameEngine::ModelComponent> ice1Component_;
+	std::unique_ptr<GameEngine::Animator> ice1Animator_;
+	// 段階2の氷
+	std::unique_ptr<GameEngine::ModelComponent> ice2Component_;
+	std::unique_ptr<GameEngine::Animator> ice2Animator_;
+	// 凍結時の氷（突進で砕ける）
+	std::unique_ptr<GameEngine::DestructibleObject> frozenIce_;
+	// 凍結時の氷を出すか
+	bool isFrozenIceVisible_ = false;
+	// 凍結時の氷が砕けたか
+	bool isFrozenIceBroken_ = false;
+	// 砕けてから消えるまでの残り時間
+	float frozenIceTimer_ = 0.0f;
+
 	// -- ステージ --
 	// ステージ（円）の中心
 	Vector3 arenaCenter_ = { 0.0f,0.0f,0.0f };
@@ -402,4 +451,15 @@ private:
 
 	// 色を更新
 	void UpdateColor();
+
+	// アニメーションを切り替える（isRestartがtrueなら同じものでも最初から）
+	void PlayAnimation(const std::string& name, bool isLoop, bool isRestart = false);
+	// アニメーションを進める（手と氷を同じだけ進める）
+	void UpdateAnimation();
+	// 氷を手に合わせる
+	void UpdateIce(float deltaTime);
+	// 氷の描画
+	void DrawIce();
+	// 氷のマテリアルを付ける
+	void SetupIceComponent(GameEngine::ModelComponent& component);
 };

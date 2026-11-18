@@ -103,6 +103,6 @@ void TestScene::Draw() {
 	// テキストを描画
 	renderQueue_->SubmitText(text_.get());
 
-	// アニメーションモデル
-	renderQueue_->SubmitRaytracingModel(model_, world_);
+	// アニメーションモデル（変形した頂点はAnimatorが持っているので渡す）
+	renderQueue_->SubmitRaytracingModel(model_, world_, nullptr, walkAnimator_.get());
 }

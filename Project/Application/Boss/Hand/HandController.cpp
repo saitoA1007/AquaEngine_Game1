@@ -312,9 +312,17 @@ void HandController::RegisterParam() {
 	debugParame_.Register("FreezeDuration", p.freezeDuration, index++, subGroup);
 	FreezeGauge::RegisterParam(debugParame_, p.freeze, "Freeze/Gauge");
 
+	// -- 凍結の氷 --
+	subGroup = "Shatter";
+	index = 0;
+	debugParame_.Register("Damage", p.shatterDamage, index++, subGroup);
+	debugParame_.Register("Radius", p.shatterRadius, index++, subGroup);
+	debugParame_.Register("ShowTime", p.shatterShowTime, index++, subGroup);
+
 	// -- 見た目 --
 	subGroup = "Color";
 	index = 0;
+	debugParame_.Register("TintColor", p.isTintColor, index++, subGroup);
 	debugParame_.Register("Normal", p.normalColor, index++, subGroup);
 	debugParame_.Register("Freeze", p.freezeColor, index++, subGroup);
 	debugParame_.Register("Stun", p.stunColor, index++, subGroup);

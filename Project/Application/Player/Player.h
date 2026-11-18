@@ -4,6 +4,9 @@
 #include "DebugParameter.h"
 #include "InputCommand.h"
 #include "Collider.h"
+#include "Animator.h"
+#include <map>
+#include <string>
 
 #include "GameObjectManager.h"
 
@@ -39,6 +42,11 @@ public:
 	void SetBoss(Boss* boss) { boss_ = boss; }
 
 	/// <summary>
+	/// アニメーションを設定（待機をループ再生する）
+	/// </summary>
+	void SetAnimations(const std::map<std::string, AnimationData>* animations);
+
+	/// <summary>
 	/// 突進のマーカーに使うモデルを設定
 	/// </summary>
 	void SetRushMarkerModels(GameEngine::Model* circleModel, GameEngine::Model* rectModel);
@@ -64,6 +72,10 @@ private:
 
 	// モデル
 	GameEngine::ModelComponent modelComponent_;
+	// モデル本体（アニメーション用）
+	GameEngine::Model* model_ = nullptr;
+	// アニメーションの再生
+	std::unique_ptr<GameEngine::Animator> animator_;
 
 	// 移動速度
 	float moveSpeed_ = 5.0f;
