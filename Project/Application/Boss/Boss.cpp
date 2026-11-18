@@ -104,6 +104,9 @@ void Boss::Update() {
 		break;
 	}
 
+	// 手にもステージの範囲を教える
+	handController_->SetArena(arenaCenter_, arenaRadius_);
+
 	// 第1フェーズは手に任せる
 	if (phase_ == Phase::kFirst) {
 		bool canAttack = (state_ == State::kIdle);

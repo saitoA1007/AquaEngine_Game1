@@ -17,7 +17,7 @@ enum class BossAttackType {
 // 手単独攻撃種類
 enum class SoloHandAttackType {
 	kSlam,             // たたきつけ
-	kSweep,            // 薙ぎ払い
+	kPunch,            // パンチ（一直線の突進）
 	kShotHoming,  // 3連時間差追尾射撃（目標ベクトルはプレイヤーの位置、ガチガチに追尾はしない）
 	kShot,         // 5連時間差射撃（ポポポポポンと時間差で5つ出し、その後同時にプレイヤー向けて発射）
 

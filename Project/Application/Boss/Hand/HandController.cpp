@@ -67,7 +67,7 @@ void HandController::DrawDebugGui() {
 	// 攻撃を指定して出す
 	static int soloType = 0;
 	static int pairType = 0;
-	const char* soloNames[] = { "Slam", "Sweep", "ShotHoming", "Shot" };
+	const char* soloNames[] = { "Slam", "Punch", "ShotHoming", "Shot" };
 	const char* pairNames[] = { "Pincer", "Shot" };
 	ImGui::Combo("SoloAttack", &soloType, soloNames, IM_ARRAYSIZE(soloNames));
 	if (ImGui::Button("Left Solo")) { hands_[0]->StartAction(static_cast<HandActionType>(soloType)); }
@@ -84,6 +84,12 @@ void HandController::DrawDebugGui() {
 		}
 	}
 #endif
+}
+
+void HandController::SetArena(const Vector3& center, float radius) {
+	for (BossHand* hand : hands_) {
+		hand->SetArena(center, radius);
+	}
 }
 
 bool HandController::IsAllStun() const {
@@ -153,8 +159,8 @@ void HandController::StartSoloAttack(BossHand* hand) {
 	case SoloHandAttackType::kSlam:
 		hand->StartAction(HandActionType::kSlam);
 		break;
-	case SoloHandAttackType::kSweep:
-		hand->StartAction(HandActionType::kSweep);
+	case SoloHandAttackType::kPunch:
+		hand->StartAction(HandActionType::kPunch);
 		break;
 	case SoloHandAttackType::kShotHoming:
 		hand->StartAction(HandActionType::kShotHoming);
@@ -226,6 +232,7 @@ void HandController::RegisterParam() {
 	debugParame_.Register("AttackRadius", p.attackRadius, index++, subGroup);
 	debugParame_.Register("GroundHeight", p.groundHeight, index++, subGroup);
 	debugParame_.Register("ReturnTime", p.returnTime, index++, subGroup);
+	debugParame_.Register("ArenaMargin", p.arenaMargin, index++, subGroup);
 	debugParame_.Register("BulletScale", p.bulletScale, index++, subGroup);
 	debugParame_.Register("BulletLifeTime", p.bulletLifeTime, index++, subGroup);
 
@@ -242,14 +249,14 @@ void HandController::RegisterParam() {
 	debugParame_.Register("RecoveryTime", p.slamRecoveryTime, index++, subGroup);
 
 	// -- 薙ぎ払い --
-	subGroup = "Sweep";
+	subGroup = "Punch";
 	index = 0;
-	debugParame_.Register("StartDistance", p.sweepStartDistance, index++, subGroup);
-	debugParame_.Register("Height", p.sweepHeight, index++, subGroup);
-	debugParame_.Register("WindupTime", p.sweepWindupTime, index++, subGroup);
-	debugParame_.Register("Length", p.sweepLength, index++, subGroup);
-	debugParame_.Register("Speed", p.sweepSpeed, index++, subGroup);
-	debugParame_.Register("RecoveryTime", p.sweepRecoveryTime, index++, subGroup);
+	debugParame_.Register("StartDistance", p.punchStartDistance, index++, subGroup);
+	debugParame_.Register("Height", p.punchHeight, index++, subGroup);
+	debugParame_.Register("WindupTime", p.punchWindupTime, index++, subGroup);
+	debugParame_.Register("Length", p.punchLength, index++, subGroup);
+	debugParame_.Register("Speed", p.punchSpeed, index++, subGroup);
+	debugParame_.Register("RecoveryTime", p.punchRecoveryTime, index++, subGroup);
 
 	// -- 3連時間差追尾射撃 --
 	subGroup = "ShotHoming";

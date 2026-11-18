@@ -27,6 +27,11 @@ public:
 	void Update(const Vector3& bossPos, bool canAttack);
 
 	/// <summary>
+	/// ステージ（円）の範囲を両手に渡す
+	/// </summary>
+	void SetArena(const Vector3& center, float radius);
+
+	/// <summary>
 	/// デバッグ表示
 	/// </summary>
 	void DrawDebugGui();

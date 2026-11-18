@@ -114,7 +114,7 @@ void BossHand::StartAction(HandActionType type, float startDelay) {
 	if (state_ != State::kIdle) { return; }
 
 	// 選択された攻撃に応じて手ごとにグループを分けてログ
-	const char* actionNames[] = { "Slam", "Sweep", "ShotHoming", "Shot", "Pincer", "PairShot" };
+	const char* actionNames[] = { "Slam", "Punch", "ShotHoming", "Shot", "Pincer", "PairShot" };
 	std::string handName = (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand";
 	LogManager::GetInstance().Log(std::string("Action : ") + actionNames[static_cast<int>(type)], handName);
 
@@ -153,8 +153,9 @@ void BossHand::ForceFreeze() {
 void BossHand::UpdateIdle(float deltaTime) {
 	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
 
-	// 待機位置でふわふわ
+	// 待機位置でふわふわ（待機位置がステージの外なら内側に寄せる）
 	Vector3 target = homePos_;
+	ClampToArena(target);
 	target.y += std::sin(floatTimer_ * param_->floatSpeed) * param_->floatAmplitude;
 
 	// 待機位置へ寄っていく
@@ -192,8 +193,8 @@ void BossHand::UpdateAttack(float deltaTime) {
 	case HandActionType::kSlam:
 		UpdateSlam(deltaTime);
 		break;
-	case HandActionType::kSweep:
-		UpdateSweep(deltaTime);
+	case HandActionType::kPunch:
+		UpdatePunch(deltaTime);
 		break;
 	case HandActionType::kShotHoming:
 		UpdateShotHoming(deltaTime);
@@ -302,32 +303,35 @@ void BossHand::UpdateSlam(float deltaTime) {
 	}
 }
 
-void BossHand::UpdateSweep(float deltaTime) {
+void BossHand::UpdatePunch(float deltaTime) {
 	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
 
 	switch (step_) {
 	case AttackStep::kWindup:
 	{
-		// 構える位置と向きを最初に決める（手の側から薙ぎ払う）
+		// 構える位置と向きを最初に決める（手の側から真横に構える）
 		if (isStepFirstFrame_) {
 			Vector3 playerPos = GetPlayerGroundPos();
-			actionStartPos_ = { playerPos.x + sideSign_ * param_->sweepStartDistance, param_->groundHeight + param_->sweepHeight, playerPos.z };
+			actionStartPos_ = { playerPos.x + sideSign_ * param_->punchStartDistance, param_->groundHeight + param_->punchHeight, playerPos.z };
+			// ステージの外なら内側に押し戻す
+			ClampToArena(actionStartPos_);
 			actionDir_ = BossUtility::DirectionXZ(actionStartPos_, playerPos, { -sideSign_, 0.0f, 0.0f });
+			actionLength_ = param_->punchLength;
 		}
 
-		float t = stepTimer_ / param_->sweepWindupTime;
+		float t = stepTimer_ / param_->punchWindupTime;
 
 		// 構える位置へ移動
 		pos = BossUtility::Lerp(pos, actionStartPos_, BossUtility::EaseOutCubic(t));
 		modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(actionDir_);
 
-		// 薙ぎ払う範囲を出す
+		// 突っ込む範囲を出す
 		Vector3 groundStart = { actionStartPos_.x, param_->groundHeight, actionStartPos_.z };
-		indicator_.SetRect(groundStart, actionDir_, param_->sweepLength, param_->attackRadius * 2.0f);
+		indicator_.SetRect(groundStart, actionDir_, actionLength_, param_->attackRadius * 2.0f);
 		indicator_.SetProgress(t);
 		indicator_.Show();
 
-		if (stepTimer_ >= param_->sweepWindupTime) {
+		if (stepTimer_ >= param_->punchWindupTime) {
 			pos = actionStartPos_;
 			indicator_.Hide();
 			SetAttackHit(true, param_->attackRadius);
@@ -339,11 +343,15 @@ void BossHand::UpdateSweep(float deltaTime) {
 	case AttackStep::kAction:
 	{
 		// 一直線に突っ込む
-		float move = param_->sweepSpeed * deltaTime;
+		float move = param_->punchSpeed * deltaTime;
 		pos += actionDir_ * move;
 		actionMoved_ += move;
 
-		if (actionMoved_ >= param_->sweepLength) {
+		// ステージの端に着いたらそこで止まる
+		bool isHitWall = !IsInArena(pos);
+		ClampToArena(pos);
+
+		if (actionMoved_ >= actionLength_ || isHitWall) {
 			SetAttackHit(false);
 			ChangeStep(AttackStep::kRecovery);
 		}
@@ -351,7 +359,7 @@ void BossHand::UpdateSweep(float deltaTime) {
 	}
 
 	case AttackStep::kRecovery:
-		if (stepTimer_ >= param_->sweepRecoveryTime) {
+		if (stepTimer_ >= param_->punchRecoveryTime) {
 			BeginReturn();
 		}
 		break;
@@ -456,7 +464,10 @@ void BossHand::UpdatePincer(float deltaTime) {
 		if (isStepFirstFrame_) {
 			actionTargetPos_ = GetPlayerGroundPos();
 			actionStartPos_ = { actionTargetPos_.x + sideSign_ * param_->pincerDistance, param_->groundHeight + param_->pincerHeight, actionTargetPos_.z };
-			actionDir_ = { -sideSign_, 0.0f, 0.0f };
+			// ステージの外なら内側に押し戻す（真ん中への向きと距離も合わせ直す）
+			ClampToArena(actionStartPos_);
+			actionDir_ = BossUtility::DirectionXZ(actionStartPos_, actionTargetPos_, { -sideSign_, 0.0f, 0.0f });
+			actionLength_ = BossUtility::DistanceXZ(actionStartPos_, actionTargetPos_);
 		}
 
 		float t = stepTimer_ / param_->pincerWindupTime;
@@ -467,7 +478,7 @@ void BossHand::UpdatePincer(float deltaTime) {
 
 		// 挟む範囲を出す（真ん中まで）
 		Vector3 groundStart = { actionStartPos_.x, param_->groundHeight, actionStartPos_.z };
-		indicator_.SetRect(groundStart, actionDir_, param_->pincerDistance, param_->attackRadius * 2.0f);
+		indicator_.SetRect(groundStart, actionDir_, actionLength_, param_->attackRadius * 2.0f);
 		indicator_.SetProgress(t);
 		indicator_.Show();
 
@@ -487,7 +498,11 @@ void BossHand::UpdatePincer(float deltaTime) {
 		pos += actionDir_ * move;
 		actionMoved_ += move;
 
-		if (actionMoved_ >= param_->pincerDistance - param_->bodyRadius) {
+		// ステージの端に着いた時もそこで止まる
+		bool isHitWall = !IsInArena(pos);
+		ClampToArena(pos);
+
+		if (actionMoved_ >= actionLength_ - param_->bodyRadius || isHitWall) {
 			SetAttackHit(false);
 			ChangeStep(AttackStep::kRecovery);
 		}
@@ -603,6 +618,24 @@ void BossHand::EnterStun() {
 	bodyCollider_.SetActive(false);
 	SetAttackHit(false);
 	indicator_.Hide();
+}
+
+bool BossHand::IsInArena(const Vector3& pos) const {
+	float limit = (std::max)(arenaRadius_ - param_->arenaMargin, 0.0f);
+	return BossUtility::DistanceXZ(pos, arenaCenter_) <= limit;
+}
+
+void BossHand::ClampToArena(Vector3& pos) const {
+	float limit = (std::max)(arenaRadius_ - param_->arenaMargin, 0.0f);
+
+	// 中心からの距離が半径を超えていたら、円の上まで戻す
+	Vector3 diff = { pos.x - arenaCenter_.x, 0.0f, pos.z - arenaCenter_.z };
+	float distance = BossUtility::LengthXZ(diff);
+	if (distance > limit && distance > 0.0f) {
+		float scale = limit / distance;
+		pos.x = arenaCenter_.x + diff.x * scale;
+		pos.z = arenaCenter_.z + diff.z * scale;
+	}
 }
 
 void BossHand::SetAttackHit(bool isActive, float radius) {

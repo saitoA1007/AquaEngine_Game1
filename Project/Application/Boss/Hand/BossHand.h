@@ -21,7 +21,7 @@ enum class HandSide {
 // 手が実際に行う動き（同時攻撃はHandControllerが分解してこれを渡す）
 enum class HandActionType {
 	kSlam,       // たたきつけ
-	kSweep,      // 薙ぎ払い
+	kPunch,      // パンチ（一直線の突進）
 	kShotHoming, // 3連時間差追尾射撃
 	kShot,       // 5連時間差射撃
 	kPincer,     // 挟み撃ち（片手分）
@@ -53,6 +53,8 @@ struct HandParam {
 	float groundHeight = 0.0f;
 	// 攻撃後に待機位置へ戻る時間
 	float returnTime = 0.6f;
+	// ステージの壁からどれだけ内側までしか行けないか（手の大きさ分）
+	float arenaMargin = 1.5f;
 
 	// -- たたきつけ --
 	// 構える高さ
@@ -72,19 +74,19 @@ struct HandParam {
 	// 硬直
 	float slamRecoveryTime = 0.8f;
 
-	// -- 薙ぎ払い --
+	// -- パンチ（一直線の突進） --
 	// プレイヤーからどれだけ横で構えるか
-	float sweepStartDistance = 10.0f;
-	// 薙ぎ払う高さ
-	float sweepHeight = 1.0f;
+	float punchStartDistance = 10.0f;
+	// 突っ込む高さ
+	float punchHeight = 1.0f;
 	// 予兆の時間
-	float sweepWindupTime = 1.0f;
-	// 薙ぎ払う長さ
-	float sweepLength = 20.0f;
-	// 薙ぎ払う速さ
-	float sweepSpeed = 25.0f;
+	float punchWindupTime = 1.0f;
+	// 突っ込む長さ
+	float punchLength = 20.0f;
+	// 突っ込む速さ
+	float punchSpeed = 25.0f;
 	// 硬直
-	float sweepRecoveryTime = 0.6f;
+	float punchRecoveryTime = 0.6f;
 
 	// -- 3連時間差追尾射撃 --
 	// 撃つ数
@@ -233,6 +235,11 @@ public:
 	/// </summary>
 	void SetHomePosition(const Vector3& pos) { homePos_ = pos; }
 
+	/// <summary>
+	/// ステージ（円）の範囲を設定（ボスから毎フレーム受け取る）
+	/// </summary>
+	void SetArena(const Vector3& center, float radius) { arenaCenter_ = center; arenaRadius_ = radius; }
+
 	// 状態を取得
 	State GetState() const { return state_; }
 	// 待機中か
@@ -313,6 +320,8 @@ private:
 	Vector3 actionDir_ = { 0.0f,0.0f,1.0f };
 	// 攻撃中に進んだ距離
 	float actionMoved_ = 0.0f;
+	// 攻撃で進む長さ（構える位置がステージの端で押し戻された時に変わる）
+	float actionLength_ = 0.0f;
 	// 撃った弾の数
 	int32_t shotIndex_ = 0;
 	// 次の弾までの時間
@@ -327,6 +336,12 @@ private:
 	Vector3 returnStartPos_ = { 0.0f,0.0f,0.0f };
 	// ふわふわ用の時間
 	float floatTimer_ = 0.0f;
+
+	// -- ステージ --
+	// ステージ（円）の中心
+	Vector3 arenaCenter_ = { 0.0f,0.0f,0.0f };
+	// ステージ（円）の半径
+	float arenaRadius_ = 1000.0f;
 
 	// -- 凍結に関する変数 --
 	// 凍結が解けるまでの時間
@@ -345,7 +360,7 @@ private:
 
 	// -- 攻撃ごとの処理 --
 	void UpdateSlam(float deltaTime);
-	void UpdateSweep(float deltaTime);
+	void UpdatePunch(float deltaTime);
 	void UpdateShotHoming(float deltaTime);
 	void UpdateShot(float deltaTime);
 	void UpdatePincer(float deltaTime);
@@ -370,6 +385,11 @@ private:
 
 	// 攻撃の当たり判定を出す・消す
 	void SetAttackHit(bool isActive, float radius = 0.0f);
+
+	// ステージの中か
+	bool IsInArena(const Vector3& pos) const;
+	// ステージの外に出ないように押し戻す
+	void ClampToArena(Vector3& pos) const;
 
 	// 弾を撃つ
 	void FireBullet(const Vector3& position, const Vector3& direction, float speed, float waitTime, bool isAimOnRelease, float homingTurnSpeed, float homingTime);
