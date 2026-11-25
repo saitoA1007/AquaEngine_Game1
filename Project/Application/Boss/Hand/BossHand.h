@@ -180,6 +180,16 @@ struct HandParam {
 	float shatterRadius = 6.0f;
 	// 砕けた破片が消えるまでの時間
 	float shatterShowTime = 3.0f;
+	// 破片が溶けて消えるのにかける時間（消える直前のこの時間で溶かす）
+	float shatterFadeTime = 1.0f;
+	// 砕かれずに解けた時に溶けて消える時間
+	float thawFadeTime = 0.5f;
+	// 段階1・2の氷が出る・消える時間
+	float stageIceFadeTime = 0.2f;
+	// ディゾルブの値：全部見えている時
+	float dissolveVisible = 0.0f;
+	// ディゾルブの値：全部消えている時
+	float dissolveHidden = 1.0f;
 
 	// -- 見た目 --
 	// 色で状態を表すか（本番のモデルは氷で表すのでオフ）
@@ -369,8 +379,13 @@ private:
 	bool isAnimationLoop_ = true;
 
 	// -- 凍結の氷 --
-	// 氷のマテリアル
+	// 氷のマテリアル（段階1用。段階2とは別にして、別々に溶かせるようにする）
 	GameEngine::IceMaterial iceMaterial_;
+	// 段階2の氷のマテリアル
+	GameEngine::IceMaterial ice2Material_;
+	// 段階1・2の氷の見え具合（0で消えている、1で全部見えている）
+	float ice1Visibility_ = 0.0f;
+	float ice2Visibility_ = 0.0f;
 	// 段階1の氷（手と同じアニメーションを同時に再生する）
 	std::unique_ptr<GameEngine::ModelComponent> ice1Component_;
 	std::unique_ptr<GameEngine::Animator> ice1Animator_;
@@ -383,8 +398,12 @@ private:
 	bool isFrozenIceVisible_ = false;
 	// 凍結時の氷が砕けたか
 	bool isFrozenIceBroken_ = false;
-	// 砕けてから消えるまでの残り時間
+	// 消えるまでの残り時間（砕けた時・解けた時に数える）
 	float frozenIceTimer_ = 0.0f;
+	// 溶かすのにかける時間
+	float frozenIceFadeTime_ = 1.0f;
+	// 消える途中か
+	bool isFrozenIceLeaving_ = false;
 
 	// -- ステージ --
 	// ステージ（円）の中心
@@ -461,5 +480,7 @@ private:
 	// 氷の描画
 	void DrawIce();
 	// 氷のマテリアルを付ける
-	void SetupIceComponent(GameEngine::ModelComponent& component);
+	void SetupIceComponent(GameEngine::ModelComponent& component, GameEngine::IceMaterial& material);
+	// 見え具合(0~1)をディゾルブの値にする
+	float ToDissolve(float visibility) const;
 };

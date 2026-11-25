@@ -9,6 +9,8 @@
 #include "Collider.h"
 #include "DebugParameter.h"
 #include "GameObjectManager.h"
+#include "IceMaterial.h"
+#include "DestructibleObject.h"
 
 #include "Application/Boss/BossModels.h"
 #include "Application/Boss/BossAttackType.h"
@@ -205,6 +207,19 @@ private:
 	/// デバッグ表示
 	/// </summary>
 	void DrawDebugGui();
+
+	/// <summary>
+	/// 凍結の氷を更新（段階1・2の表示、砕ける氷の追従と溶かし）
+	/// </summary>
+	void UpdateIce(float deltaTime);
+
+	/// <summary>
+	/// 凍結の氷を描画
+	/// </summary>
+	void DrawIce();
+
+	// 見え具合(0~1)をディゾルブの値にする
+	float ToDissolve(float visibility) const;
 
 	// プレイヤーの位置（地面の高さ）
 	Vector3 GetPlayerGroundPos() const;
@@ -433,6 +448,45 @@ private:
 	float afterFreezeInterval_ = 1.0f;
 	// 弾1発のダメージ
 	float bulletDamage_ = 2.0f;
+
+	// -- 凍結の氷 --
+	// 段階1・2の氷のマテリアル（別々に溶かせるように分ける）
+	GameEngine::IceMaterial ice1Material_;
+	GameEngine::IceMaterial ice2Material_;
+	// 段階1・2の氷
+	std::unique_ptr<GameEngine::ModelComponent> ice1Component_;
+	std::unique_ptr<GameEngine::ModelComponent> ice2Component_;
+	// 段階1・2の氷の見え具合（0で消えている、1で全部見えている）
+	float ice1Visibility_ = 0.0f;
+	float ice2Visibility_ = 0.0f;
+	// 凍結時の氷（突進で砕ける）
+	std::unique_ptr<GameEngine::DestructibleObject> frozenIce_;
+	// 凍結時の氷を出すか
+	bool isFrozenIceVisible_ = false;
+	// 凍結時の氷が砕けたか
+	bool isFrozenIceBroken_ = false;
+	// 消える途中か
+	bool isFrozenIceLeaving_ = false;
+	// 消えるまでの残り時間
+	float frozenIceTimer_ = 0.0f;
+	// 溶かすのにかける時間
+	float frozenIceFadeTime_ = 1.0f;
+	// 突進で砕く時のダメージ量
+	float shatterDamage_ = 100.0f;
+	// 突進で砕く時の範囲
+	float shatterRadius_ = 8.0f;
+	// 砕けた破片が消えるまでの時間
+	float shatterShowTime_ = 3.0f;
+	// 破片が溶けて消えるのにかける時間
+	float shatterFadeTime_ = 1.0f;
+	// 砕かれずに解けた時に溶けて消える時間
+	float thawFadeTime_ = 0.5f;
+	// 段階1・2の氷が出る・消える時間
+	float stageIceFadeTime_ = 0.2f;
+	// ディゾルブの値：全部見えている時
+	float dissolveVisible_ = 0.0f;
+	// ディゾルブの値：全部消えている時
+	float dissolveHidden_ = 1.0f;
 
 	// -- 死亡 --
 	// 死亡演出の時間

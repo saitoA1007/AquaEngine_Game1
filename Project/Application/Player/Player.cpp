@@ -13,6 +13,9 @@
 
 #include <vector>
 #include <algorithm>
+#include <Windows.h>
+#include <Xinput.h>
+#pragma comment(lib, "xinput.lib")
 
 using namespace GameEngine;
 
@@ -30,7 +33,7 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 
 	// パラメータ機能
 	debugParame_.Register("MoveSpeed", moveSpeed_);
-	debugParame_.Register("TurnSpeed", turnSpeed_);
+	debugParame_.Register("StickDeadZone", stickDeadZone_);
 	debugParame_.RegisterWorld("", modelComponent_.worldTransform_);
 
 	int index = 0;
@@ -151,40 +154,63 @@ void Player::Draw() {
 void Player::Move() {
 
 	Vector3 dir = { 0.0f,0.0f,0.0f };
+	// 速さの割合（スティックの倒し具合）
+	float speedRate = 1.0f;
 
-	// 移動の操作
-	if (inputCommand_->IsCommandActive("MoveUp")) { dir.z += 1.0f; }
-	if (inputCommand_->IsCommandActive("MoveDown")) { dir.z -= 1.0f; }
-	if (inputCommand_->IsCommandActive("MoveLeft")) { dir.x -= 1.0f; }
-	if (inputCommand_->IsCommandActive("MoveRight")) { dir.x += 1.0f; }
+	// スティックが倒れていれば、その角度をそのまま使う
+	Vector2 stick = GetLeftStick();
+	float stickLength = std::sqrt(stick.x * stick.x + stick.y * stick.y);
+	if (stickLength > stickDeadZone_) {
+		dir = { stick.x / stickLength, 0.0f, stick.y / stickLength };
+		// 反応し始めから最後まで倒すまでを0~1にする
+		speedRate = (std::min)((stickLength - stickDeadZone_) / (1.0f - stickDeadZone_), 1.0f);
+	} else {
+		// 移動の操作
+		if (inputCommand_->IsCommandActive("MoveUp")) { dir.z += 1.0f; }
+		if (inputCommand_->IsCommandActive("MoveDown")) { dir.z -= 1.0f; }
+		if (inputCommand_->IsCommandActive("MoveLeft")) { dir.x -= 1.0f; }
+		if (inputCommand_->IsCommandActive("MoveRight")) { dir.x += 1.0f; }
 
-	// 入力がなければ動かない
-	if (dir.x == 0.0f && dir.z == 0.0f) {
-		return;
+		// 入力がなければ動かない
+		if (dir.x == 0.0f && dir.z == 0.0f) {
+			return;
+		}
+
+		// 斜め移動が速くならないように正規化
+		dir.Normalize();
 	}
 
-	// 斜め移動が速くならないように正規化
-	dir.Normalize();
 	// 移動方向を向きたい角度にする
 	targetRotateY_ = std::atan2(dir.x, dir.z);
 
 	// 位置を更新
-	modelComponent_.worldTransform_.transform_.translate += dir * (moveSpeed_ * FpsCounter::GetGameDeltaTime());
+	modelComponent_.worldTransform_.transform_.translate += dir * (moveSpeed_ * speedRate * FpsCounter::GetGameDeltaTime());
+}
+
+Vector2 Player::GetLeftStick() const {
+	XINPUT_STATE state{};
+	if (XInputGetState(0, &state) != ERROR_SUCCESS) {
+		return { 0.0f,0.0f };
+	}
+
+	// -32768~32767 を -1~1 にする
+	Vector2 stick = {
+		static_cast<float>(state.Gamepad.sThumbLX) / 32767.0f,
+		static_cast<float>(state.Gamepad.sThumbLY) / 32767.0f
+	};
+
+	// 斜めで1を超えないようにする
+	float length = std::sqrt(stick.x * stick.x + stick.y * stick.y);
+	if (length > 1.0f) {
+		stick.x /= length;
+		stick.y /= length;
+	}
+	return stick;
 }
 
 void Player::Rotate() {
-	const float kPi = 3.14159265f;
-	float& rotateY = modelComponent_.worldTransform_.transform_.rotate.y;
-
-	// 今の角度との差を -π ~ π に収める(遠回りしないように)
-	float diff = targetRotateY_ - rotateY;
-	diff = std::fmod(diff + kPi, kPi * 2.0f);
-	if (diff < 0.0f) { diff += kPi * 2.0f; }
-	diff -= kPi;
-
-	// 差の一部ずつ近づける
-	float t = (std::min)(turnSpeed_ * FpsCounter::GetGameDeltaTime(), 1.0f);
-	rotateY += diff * t;
+	// 倒した方向へその瞬間に向く
+	modelComponent_.worldTransform_.transform_.rotate.y = targetRotateY_;
 }
 
 Vector3 Player::GetForward() const {

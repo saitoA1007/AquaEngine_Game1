@@ -74,7 +74,7 @@ BossHand::BossHand(HandSide side, const BossModels& models, GameEngine::GameObje
 		// 段階1・2の氷は手と同じ骨なので、同じアニメーションを使い回す
 		if (ice1Model) {
 			ice1Component_ = std::make_unique<ModelComponent>(ice1Model);
-			SetupIceComponent(*ice1Component_);
+			SetupIceComponent(*ice1Component_, iceMaterial_);
 			ice1Animator_ = std::make_unique<Animator>();
 			ice1Animator_->Initialize(ice1Model, idle);
 			ice1Animator_->SetIsLoop(true);
@@ -82,7 +82,7 @@ BossHand::BossHand(HandSide side, const BossModels& models, GameEngine::GameObje
 		}
 		if (ice2Model) {
 			ice2Component_ = std::make_unique<ModelComponent>(ice2Model);
-			SetupIceComponent(*ice2Component_);
+			SetupIceComponent(*ice2Component_, ice2Material_);
 			ice2Animator_ = std::make_unique<Animator>();
 			ice2Animator_->Initialize(ice2Model, idle);
 			ice2Animator_->SetIsLoop(true);
@@ -216,7 +216,10 @@ bool BossHand::BreakFreeze() {
 		Vector3 hitPos = GetPos() - dir * param_->bodyRadius;
 		frozenIce_->ApplyDamage(hitPos, dir, param_->shatterDamage, param_->shatterRadius);
 		isFrozenIceBroken_ = true;
+		// しばらく散らばってから溶けて消える
+		isFrozenIceLeaving_ = true;
 		frozenIceTimer_ = param_->shatterShowTime;
+		frozenIceFadeTime_ = param_->shatterFadeTime;
 	}
 
 	// 大ダメージ（気絶のログより先に出す）
@@ -687,13 +690,17 @@ void BossHand::EnterFreeze() {
 		frozenIce_->worldTransform_.transform_ = modelComponent_.worldTransform_.transform_;
 		isFrozenIceVisible_ = true;
 		isFrozenIceBroken_ = false;
+		isFrozenIceLeaving_ = false;
+		frozenIce_->iceMaterial_.materialData_->dissolveThreshold = ToDissolve(1.0f);
 	}
 }
 
 void BossHand::Thaw() {
-	// 砕かれずに解けた時は氷を消す（砕けた時は破片が消えるまで残す）
-	if (!isFrozenIceBroken_) {
-		isFrozenIceVisible_ = false;
+	// 砕かれずに解けた時は、氷をその場で溶かして消す（砕けた時は破片が消えるまで残す）
+	if (frozenIce_ && isFrozenIceVisible_ && !isFrozenIceBroken_) {
+		isFrozenIceLeaving_ = true;
+		frozenIceTimer_ = param_->thawFadeTime;
+		frozenIceFadeTime_ = param_->thawFadeTime;
 	}
 
 	// 自然に解けたらゲージは空に戻る
@@ -864,23 +871,42 @@ void BossHand::UpdateAnimation() {
 void BossHand::UpdateIce(float deltaTime) {
 	const Transform& handTransform = modelComponent_.worldTransform_.transform_;
 
-	// 段階1・2の氷は手と同じ位置・回転・大きさ
+	// -- 段階1・2の氷：段階に合わせてじわっと出たり消えたりする --
+	bool canShowStageIce = (state_ == State::kIdle || state_ == State::kAttack);
+	int stage = freezeGauge_.GetStage();
+	float ice1Target = (canShowStageIce && stage == 1) ? 1.0f : 0.0f;
+	float ice2Target = (canShowStageIce && stage >= 2) ? 1.0f : 0.0f;
+	float step = (param_->stageIceFadeTime > 0.0f) ? deltaTime / param_->stageIceFadeTime : 1.0f;
+	auto approach = [step](float value, float target) {
+		return (value < target) ? (std::min)(value + step, target) : (std::max)(value - step, target);
+	};
+	ice1Visibility_ = approach(ice1Visibility_, ice1Target);
+	ice2Visibility_ = approach(ice2Visibility_, ice2Target);
+	iceMaterial_.materialData_->dissolveThreshold = ToDissolve(ice1Visibility_);
+	ice2Material_.materialData_->dissolveThreshold = ToDissolve(ice2Visibility_);
+
+	// 手と同じ位置・回転・大きさ
 	for (ModelComponent* ice : { ice1Component_.get(), ice2Component_.get() }) {
 		if (!ice) { continue; }
 		ice->worldTransform_.transform_ = handTransform;
 		ice->Update();
 	}
 
-	// 凍結時の氷
+	// -- 凍結時の氷 --
 	if (frozenIce_ && isFrozenIceVisible_) {
-		if (!isFrozenIceBroken_) {
-			// 砕けるまでは手にくっつける
+		// 凍っている間だけ手にくっつける（砕けた後・解けた後はその場に残る）
+		if (state_ == State::kFreeze && !isFrozenIceBroken_) {
 			frozenIce_->worldTransform_.transform_ = handTransform;
-		} else {
-			// 破片がしばらく散らばったら消す
+		}
+
+		// 消える途中なら、最後の少しの時間で溶かす
+		if (isFrozenIceLeaving_) {
 			frozenIceTimer_ -= deltaTime;
+			float visibility = (frozenIceFadeTime_ > 0.0f) ? (std::clamp)(frozenIceTimer_ / frozenIceFadeTime_, 0.0f, 1.0f) : 0.0f;
+			frozenIce_->iceMaterial_.materialData_->dissolveThreshold = ToDissolve(visibility);
 			if (frozenIceTimer_ <= 0.0f) {
 				isFrozenIceVisible_ = false;
+				isFrozenIceLeaving_ = false;
 			}
 		}
 		frozenIce_->Update();
@@ -888,13 +914,11 @@ void BossHand::UpdateIce(float deltaTime) {
 }
 
 void BossHand::DrawIce() {
-	// 段階1・2の氷は、凍結ゲージが溜まっている間だけ（凍結中は砕ける氷に任せる）
-	bool canShowStageIce = (state_ == State::kIdle || state_ == State::kAttack);
-	int stage = freezeGauge_.GetStage();
-	if (canShowStageIce && stage == 1 && ice1Component_) {
+	// 段階1・2の氷は、少しでも見えている間だけ描画
+	if (ice1Visibility_ > 0.0f && ice1Component_) {
 		ice1Component_->DrawRaytracing(renderQueue_);
 	}
-	if (canShowStageIce && stage >= 2 && ice2Component_) {
+	if (ice2Visibility_ > 0.0f && ice2Component_) {
 		ice2Component_->DrawRaytracing(renderQueue_);
 	}
 
@@ -904,9 +928,13 @@ void BossHand::DrawIce() {
 	}
 }
 
-void BossHand::SetupIceComponent(GameEngine::ModelComponent& component) {
+void BossHand::SetupIceComponent(GameEngine::ModelComponent& component, GameEngine::IceMaterial& material) {
 	// 氷のマテリアルでレイトレ描画する
-	component.SetBufferMaterial(0, iceMaterial_.GetMaterialSrvIndex());
+	component.SetBufferMaterial(0, material.GetMaterialSrvIndex());
 	component.SetHitGroup(1);
 	component.SetInstanceMask(static_cast<uint32_t>(RayInstanceMask::kRayMaskIce));
+}
+
+float BossHand::ToDissolve(float visibility) const {
+	return BossUtility::Lerp(param_->dissolveHidden, param_->dissolveVisible, visibility);
 }

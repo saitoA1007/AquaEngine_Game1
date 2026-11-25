@@ -20,6 +20,10 @@ struct BossModels {
 	// 手の凍結の氷：砕ける氷（右・左、Cell Fracture済み）
 	GameEngine::Model* handFrozenIceR = nullptr;
 	GameEngine::Model* handFrozenIceL = nullptr;
+	// ボス本体の凍結の氷：段階1・段階2・砕ける氷（Cell Fracture済み）
+	GameEngine::Model* bossIce1 = nullptr;
+	GameEngine::Model* bossIce2 = nullptr;
+	GameEngine::Model* bossFrozenIce = nullptr;
 	// 敵の弾
 	GameEngine::Model* bullet = nullptr;
 	// 爆発・衝撃波

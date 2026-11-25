@@ -81,8 +81,8 @@ private:
 	float moveSpeed_ = 5.0f;
 	// 向きたい角度
 	float targetRotateY_ = 0.0f;
-	// 振り向く速さ
-	float turnSpeed_ = 10.0f;
+	// スティックが反応しない範囲（0~1）
+	float stickDeadZone_ = 0.25f;
 
 
 	// 弾を生成する機能
@@ -210,6 +210,8 @@ private:
 
 	// 移動
 	void Move();
+	// 左スティックの傾きを取得（-1~1、長さは1まで）
+	Vector2 GetLeftStick() const;
 	// 向きの更新
 	void Rotate();
 

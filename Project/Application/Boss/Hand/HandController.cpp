@@ -318,6 +318,11 @@ void HandController::RegisterParam() {
 	debugParame_.Register("Damage", p.shatterDamage, index++, subGroup);
 	debugParame_.Register("Radius", p.shatterRadius, index++, subGroup);
 	debugParame_.Register("ShowTime", p.shatterShowTime, index++, subGroup);
+	debugParame_.Register("FadeTime", p.shatterFadeTime, index++, subGroup);
+	debugParame_.Register("ThawFadeTime", p.thawFadeTime, index++, subGroup);
+	debugParame_.Register("StageIceFadeTime", p.stageIceFadeTime, index++, subGroup);
+	debugParame_.Register("DissolveVisible", p.dissolveVisible, index++, subGroup);
+	debugParame_.Register("DissolveHidden", p.dissolveHidden, index++, subGroup);
 
 	// -- 見た目 --
 	subGroup = "Color";

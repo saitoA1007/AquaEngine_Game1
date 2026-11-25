@@ -52,6 +52,9 @@ GameScene::GameScene() {
 	bossModels.handIce2L = modelManager_->GetNameByModel("BossHand_L_Ice2.gltf");
 	bossModels.handFrozenIceR = modelManager_->GetNameByModel("BossHand_R_FrozenIce.obj");
 	bossModels.handFrozenIceL = modelManager_->GetNameByModel("BossHand_L_FrozenIce.obj");
+	bossModels.bossIce1 = modelManager_->GetNameByModel("Boss_Ice1.obj");
+	bossModels.bossIce2 = modelManager_->GetNameByModel("Boss_Ice2.obj");
+	bossModels.bossFrozenIce = modelManager_->GetNameByModel("Boss_FrozenIce.obj");
 	bossModels.bossAnimations = &bossAnimations_;
 	bossModels.handAnimationsR = &handAnimationsR_;
 	bossModels.handAnimationsL = &handAnimationsL_;

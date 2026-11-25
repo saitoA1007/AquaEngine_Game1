@@ -76,6 +76,27 @@ Boss::Boss(const BossModels& models, GameEngine::GameObjectManager* gameObjectMa
 	// 手を生成
 	handController_ = std::make_unique<HandController>(models, gameObjectManager, player);
 
+	// -- 凍結の氷 --
+	// 段階1・2はボスのコアに張り付く氷（コアは骨で動かないのでアニメーションなし）
+	if (models.bossIce1) {
+		ice1Component_ = std::make_unique<ModelComponent>(models.bossIce1);
+		ice1Component_->SetBufferMaterial(0, ice1Material_.GetMaterialSrvIndex());
+		ice1Component_->SetHitGroup(1);
+		ice1Component_->SetInstanceMask(static_cast<uint32_t>(RayInstanceMask::kRayMaskIce));
+	}
+	if (models.bossIce2) {
+		ice2Component_ = std::make_unique<ModelComponent>(models.bossIce2);
+		ice2Component_->SetBufferMaterial(0, ice2Material_.GetMaterialSrvIndex());
+		ice2Component_->SetHitGroup(1);
+		ice2Component_->SetInstanceMask(static_cast<uint32_t>(RayInstanceMask::kRayMaskIce));
+	}
+	// 凍結時の砕ける氷（当たり判定は使わないので切っておく）
+	if (models.bossFrozenIce) {
+		frozenIce_ = std::make_unique<DestructibleObject>("BossFrozenIce", models.bossFrozenIce, static_cast<uint32_t>(CollisionTypeID::kBoss), kCollisionAttributeEnemy);
+		frozenIce_->SetIsColliderActive(false);
+		frozenIce_->SetGroundHeight(groundHeight_);
+	}
+
 	// 登場から始める
 	ChangeState(State::kAppearance);
 }
@@ -153,8 +174,8 @@ void Boss::Update() {
 	// 色を更新
 	UpdateColor();
 
-	// アニメーションを進める
-	if (animator_) {
+	// アニメーションを進める（凍っている間は止めて、輪も止める）
+	if (animator_ && state_ != State::kFreeze) {
 		animator_->ComputeUpdate();
 	}
 
@@ -164,6 +185,9 @@ void Boss::Update() {
 	// 更新処理
 	modelComponent_.Update();
 	indicator_.Update();
+
+	// 凍結の氷
+	UpdateIce(FpsCounter::GetGameDeltaTime());
 }
 
 void Boss::Draw() {
@@ -171,6 +195,7 @@ void Boss::Draw() {
 	if (isDead_) { return; }
 
 	modelComponent_.DrawRaytracing(renderQueue_);
+	DrawIce();
 	indicator_.Draw(renderQueue_);
 }
 
@@ -179,6 +204,18 @@ void Boss::BreakFreeze() {
 	if (state_ != State::kFreeze || isBreakFreeze_) { return; }
 
 	isBreakFreeze_ = true;
+
+	// 氷を砕く（プレイヤー側から当たったことにする）
+	if (frozenIce_ && isFrozenIceVisible_ && !isFrozenIceBroken_) {
+		Vector3 dir = player_ ? BossUtility::DirectionXZ(player_->GetPos(), GetPos()) : Vector3{ 0.0f,0.0f,1.0f };
+		Vector3 hitPos = GetPos() - dir * bodyRadius_;
+		frozenIce_->ApplyDamage(hitPos, dir, shatterDamage_, shatterRadius_);
+		isFrozenIceBroken_ = true;
+		// しばらく散らばってから溶けて消える
+		isFrozenIceLeaving_ = true;
+		frozenIceTimer_ = shatterShowTime_;
+		frozenIceFadeTime_ = shatterFadeTime_;
+	}
 
 	// 大ダメージ
 	hp_ -= breakFreezeDamage_;
@@ -261,6 +298,13 @@ void Boss::Freeze() {
 
 	// 自然に解けた or 砕かれた後の演出が終わった
 	LogManager::GetInstance().Log(isBreakFreeze_ ? "Stun end" : "Thaw (timeout)", "Boss");
+
+	// 砕かれずに解けた時は、氷をその場で溶かして消す
+	if (frozenIce_ && isFrozenIceVisible_ && !isFrozenIceBroken_) {
+		isFrozenIceLeaving_ = true;
+		frozenIceTimer_ = thawFadeTime_;
+		frozenIceFadeTime_ = thawFadeTime_;
+	}
 	isBreakFreeze_ = false;
 	freezeGauge_.Reset();
 	attackInterval_ = afterFreezeInterval_;
@@ -707,6 +751,16 @@ void Boss::EnterFreeze() {
 	freezeTimer_ = freezeDuration_;
 	ChangeState(State::kFreeze);
 	LogManager::GetInstance().Log("Freeze", "Boss");
+
+	// 砕ける氷を元の形に戻してボスに重ねる
+	if (frozenIce_) {
+		frozenIce_->ResetToIntact();
+		frozenIce_->worldTransform_.transform_ = modelComponent_.worldTransform_.transform_;
+		frozenIce_->iceMaterial_.materialData_->dissolveThreshold = ToDissolve(1.0f);
+		isFrozenIceVisible_ = true;
+		isFrozenIceBroken_ = false;
+		isFrozenIceLeaving_ = false;
+	}
 }
 
 void Boss::OnCollision(const GameEngine::CollisionResult& result) {
@@ -949,6 +1003,18 @@ void Boss::RegisterParam() {
 	debugParame_.Register("BulletDamage", bulletDamage_, index++, subGroup);
 	FreezeGauge::RegisterParam(debugParame_, freezeParam_, "Freeze/Gauge");
 
+	// -- 凍結の氷 --
+	subGroup = "Shatter";
+	index = 0;
+	debugParame_.Register("Damage", shatterDamage_, index++, subGroup);
+	debugParame_.Register("Radius", shatterRadius_, index++, subGroup);
+	debugParame_.Register("ShowTime", shatterShowTime_, index++, subGroup);
+	debugParame_.Register("FadeTime", shatterFadeTime_, index++, subGroup);
+	debugParame_.Register("ThawFadeTime", thawFadeTime_, index++, subGroup);
+	debugParame_.Register("StageIceFadeTime", stageIceFadeTime_, index++, subGroup);
+	debugParame_.Register("DissolveVisible", dissolveVisible_, index++, subGroup);
+	debugParame_.Register("DissolveHidden", dissolveHidden_, index++, subGroup);
+
 	// -- 見た目 --
 	subGroup = "Color";
 	index = 0;
@@ -958,6 +1024,70 @@ void Boss::RegisterParam() {
 	debugParame_.Register("Break", breakColor_, index++, subGroup);
 
 	debugParame_.Apply();
+}
+
+void Boss::UpdateIce(float deltaTime) {
+	const Transform& bossTransform = modelComponent_.worldTransform_.transform_;
+
+	// -- 段階1・2の氷：第2フェーズの凍結ゲージに合わせてじわっと出たり消えたりする --
+	bool canShowStageIce = (phase_ == Phase::kSecond) && (state_ == State::kIdle || state_ == State::kAttack || state_ == State::kMove);
+	int stage = freezeGauge_.GetStage();
+	float ice1Target = (canShowStageIce && stage == 1) ? 1.0f : 0.0f;
+	float ice2Target = (canShowStageIce && stage >= 2) ? 1.0f : 0.0f;
+	float step = (stageIceFadeTime_ > 0.0f) ? deltaTime / stageIceFadeTime_ : 1.0f;
+	auto approach = [step](float value, float target) {
+		return (value < target) ? (std::min)(value + step, target) : (std::max)(value - step, target);
+	};
+	ice1Visibility_ = approach(ice1Visibility_, ice1Target);
+	ice2Visibility_ = approach(ice2Visibility_, ice2Target);
+	ice1Material_.materialData_->dissolveThreshold = ToDissolve(ice1Visibility_);
+	ice2Material_.materialData_->dissolveThreshold = ToDissolve(ice2Visibility_);
+
+	// ボスと同じ位置・回転・大きさ
+	for (ModelComponent* ice : { ice1Component_.get(), ice2Component_.get() }) {
+		if (!ice) { continue; }
+		ice->worldTransform_.transform_ = bossTransform;
+		ice->Update();
+	}
+
+	// -- 凍結時の氷 --
+	if (frozenIce_ && isFrozenIceVisible_) {
+		// 凍っている間だけボスにくっつける（砕けた後・解けた後はその場に残る）
+		if (state_ == State::kFreeze && !isFrozenIceBroken_) {
+			frozenIce_->worldTransform_.transform_ = bossTransform;
+		}
+
+		// 消える途中なら、最後の少しの時間で溶かす
+		if (isFrozenIceLeaving_) {
+			frozenIceTimer_ -= deltaTime;
+			float visibility = (frozenIceFadeTime_ > 0.0f) ? (std::clamp)(frozenIceTimer_ / frozenIceFadeTime_, 0.0f, 1.0f) : 0.0f;
+			frozenIce_->iceMaterial_.materialData_->dissolveThreshold = ToDissolve(visibility);
+			if (frozenIceTimer_ <= 0.0f) {
+				isFrozenIceVisible_ = false;
+				isFrozenIceLeaving_ = false;
+			}
+		}
+		frozenIce_->Update();
+	}
+}
+
+void Boss::DrawIce() {
+	// 段階1・2の氷は、少しでも見えている間だけ描画
+	if (ice1Visibility_ > 0.0f && ice1Component_) {
+		ice1Component_->DrawRaytracing(renderQueue_);
+	}
+	if (ice2Visibility_ > 0.0f && ice2Component_) {
+		ice2Component_->DrawRaytracing(renderQueue_);
+	}
+
+	// 凍結時の氷
+	if (frozenIce_ && isFrozenIceVisible_) {
+		frozenIce_->Draw();
+	}
+}
+
+float Boss::ToDissolve(float visibility) const {
+	return BossUtility::Lerp(dissolveHidden_, dissolveVisible_, visibility);
 }
 
 void Boss::DrawDebugGui() {
