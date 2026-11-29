@@ -124,6 +124,9 @@ void BossHand::Update() {
 	case State::kStun:
 		UpdateStun(deltaTime);
 		break;
+	case State::kAppearance:
+		UpdateAppearance(deltaTime);
+		break;
 	default:
 		break;
 	}
@@ -148,7 +151,7 @@ void BossHand::Update() {
 	UpdateColor();
 
 	// 待機中は待機のアニメーション
-	if (state_ == State::kIdle) {
+	if (state_ == State::kIdle || state_ == State::kAppearance) {
 		PlayAnimation("Idle", true);
 	}
 
@@ -239,6 +242,19 @@ void BossHand::ForceFreeze() {
 	EnterFreeze();
 }
 
+void BossHand::StartAppearance(float height, float time) {
+	state_ = State::kAppearance;
+	appearanceTimer_ = 0.0f;
+	appearanceTime_ = time;
+	appearanceHeight_ = height;
+
+	// 最初から上に置いておく
+	Vector3 target = homePos_;
+	ClampToArena(target);
+	modelComponent_.worldTransform_.transform_.translate = { target.x, target.y + height, target.z };
+	PlayAnimation("Idle", true);
+}
+
 void BossHand::UpdateIdle(float deltaTime) {
 	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
 
@@ -322,6 +338,28 @@ void BossHand::UpdateStun(float deltaTime) {
 	// 地面に落ちて倒れたまま
 	float groundY = param_->groundHeight + param_->bodyRadius * 0.5f;
 	pos.y = BossUtility::Lerp(pos.y, groundY, (std::min)(8.0f * deltaTime, 1.0f));
+}
+
+void BossHand::UpdateAppearance(float deltaTime) {
+	appearanceTimer_ += deltaTime;
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	// 待機位置の上からだんだんゆっくり降りてくる
+	float t = (appearanceTime_ > 0.0f) ? appearanceTimer_ / appearanceTime_ : 1.0f;
+	Vector3 target = homePos_;
+	ClampToArena(target);
+	pos = { target.x, target.y + appearanceHeight_ * (1.0f - BossUtility::EaseOutCubic(t)), target.z };
+
+	// プレイヤーの方を向く
+	if (player_) {
+		Vector3 dir = BossUtility::DirectionXZ(pos, player_->GetPos());
+		modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(dir);
+	}
+
+	// 降りきったら待機
+	if (t >= 1.0f) {
+		state_ = State::kIdle;
+	}
 }
 
 void BossHand::UpdateSlam(float deltaTime) {

@@ -37,7 +37,8 @@
                 0.800000011920929,
                 0.8999999761581421,
                 1.0
-            ]
+            ],
+            "TintColor": false
         },
         "Freeze": {
             "AfterFreezeInterval": 1.0,
@@ -80,6 +81,15 @@
             "MoveRate": 0.30000001192092896,
             "MoveTime": 0.800000011920929
         },
+        "Movie": {
+            "AnnounceTime": 1.5,
+            "CameraReturnTime": 1.0,
+            "HandAppearanceHeight": 20.0,
+            "PhaseSlowHoldTime": 1.0,
+            "PhaseSlowRecoverTime": 0.30000001192092896,
+            "PhaseSlowTimeScale": 0.15000000596046448,
+            "SecondPhaseStartHeight": 25.0
+        },
         "MultipleStrikes": {
             "ApproachMaxTime": 1.5,
             "ApproachSpeed": 14.0,
@@ -99,7 +109,7 @@
         "Phase": {
             "AppearanceStartPos": [
                 0.0,
-                30.0,
+                50.0,
                 10.0
             ],
             "AppearanceStartRotate": [
@@ -115,6 +125,16 @@
             "SecondPhaseMovieTime": 2.0
         },
         "SceneName": "Game",
+        "Shatter": {
+            "Damage": 100.0,
+            "DissolveHidden": 1.0,
+            "DissolveVisible": 0.0,
+            "FadeTime": 1.0,
+            "Radius": 8.0,
+            "ShowTime": 3.0,
+            "StageIceFadeTime": 0.20000000298023224,
+            "ThawFadeTime": 0.5
+        },
         "ShockWave": {
             "Cooldown": 2.0,
             "Height": 0.30000001192092896,

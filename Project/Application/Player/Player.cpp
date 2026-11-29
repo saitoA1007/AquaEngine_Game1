@@ -104,6 +104,9 @@ void Player::Update() {
 	if (IsRushing()) {
 		// 突進中は他の操作をしない
 		UpdateRush();
+	} else if (!canControl_) {
+		// 演出中は動かない（突進のマーカーも出さない）
+		rushTarget_ = nullptr;
 	} else {
 		// 移動
 		Move();
@@ -273,6 +276,7 @@ void Player::StartRush() {
 
 	// 相手の方へ一直線
 	rushDir_ = BossUtility::DirectionXZ(pos, targetPos, GetForward());
+	rushFocusPos_ = targetPos;
 
 	// まずは少し後ろに下がる
 	windupStartPos_ = pos;
@@ -309,6 +313,7 @@ void Player::UpdateRush() {
 		// 相手が溜め中に動いても追えるように、下がりきってから行き先を決める
 		if (t >= 1.0f) {
 			Vector3 targetPos = rushTarget_ ? rushTarget_->GetRushPosition() : pos + rushDir_;
+			rushFocusPos_ = targetPos;
 			rushDir_ = BossUtility::DirectionXZ(pos, targetPos, rushDir_);
 			float distance = BossUtility::DistanceXZ(pos, targetPos);
 			float radius = rushTarget_ ? rushTarget_->GetRushRadius() : 0.0f;
@@ -374,6 +379,12 @@ void Player::UpdateRush() {
 
 void Player::UpdateHitStop() {
 	if (hitStopState_ == HitStopState::kNone) { return; }
+
+	// ボスが第2フェーズ演出のスローをしている間は、そっちに任せて終わる
+	if (boss_ && boss_->IsControllingTimeScale()) {
+		hitStopState_ = HitStopState::kNone;
+		return;
+	}
 
 	// 時間が止まっていても進むように実時間を使う
 	hitStopTimer_ += FpsCounter::GetDeltaTime();

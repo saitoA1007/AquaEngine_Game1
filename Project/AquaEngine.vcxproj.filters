@@ -808,6 +808,9 @@
     <ClCompile Include="Application\UI\Widgets\BossHudUI.cpp">
       <Filter>Application\UI\Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="Application\Camera\CameraDirector.cpp">
+      <Filter>Application\Camera</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\CollisionConfig.h">
@@ -1545,6 +1548,9 @@
     </ClInclude>
     <ClInclude Include="Application\UI\Widgets\BossHudUI.h">
       <Filter>Application\UI\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Camera\CameraDirector.h">
+      <Filter>Application\Camera</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

@@ -44,7 +44,7 @@ void HandController::Update(const Vector3& bossPos, bool canAttack) {
 
 void HandController::DrawDebugGui() {
 #ifdef USE_IMGUI
-	const char* stateNames[] = { "Idle", "Attack", "Freeze", "Stun" };
+	const char* stateNames[] = { "Idle", "Attack", "Freeze", "Stun", "Appearance" };
 
 	ImGui::Separator();
 	ImGui::Text("Hands");
@@ -90,6 +90,18 @@ void HandController::SetArena(const Vector3& center, float radius) {
 	for (BossHand* hand : hands_) {
 		hand->SetArena(center, radius);
 	}
+}
+
+void HandController::StartAppearance(float height, float time) {
+	for (BossHand* hand : hands_) {
+		hand->StartAppearance(height, time);
+	}
+}
+
+Vector3 HandController::GetHandsCenter() const {
+	const Vector3& left = hands_[0]->GetPos();
+	const Vector3& right = hands_[1]->GetPos();
+	return { (left.x + right.x) * 0.5f, (left.y + right.y) * 0.5f, (left.z + right.z) * 0.5f };
 }
 
 bool HandController::IsAllStun() const {

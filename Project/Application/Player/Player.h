@@ -63,6 +63,19 @@ public:
 	// やられたか
 	bool IsDead() const { return isDead_; }
 
+	// 操作できるかを設定（演出中は止める）
+	void SetCanControl(bool canControl) { canControl_ = canControl; }
+
+	// -- カメラ演出用 --
+	// 突進の溜め中か
+	bool IsRushWindup() const { return rushState_ == RushState::kWindup; }
+	// 突っ込み中か
+	bool IsRushDash() const { return rushState_ == RushState::kRush; }
+	// ヒットストップ中か
+	bool IsHitStop() const { return hitStopState_ != HitStopState::kNone; }
+	// 突進の相手の位置（突進し始めた時に決まる）
+	const Vector3& GetRushFocusPos() const { return rushFocusPos_; }
+
 private:
 	// 入力機能
 	GameEngine::InputCommand* inputCommand_ = nullptr;
@@ -134,6 +147,8 @@ private:
 	Vector3 rushEndPos_ = { 0.0f,0.0f,0.0f };
 	// 突進の向き
 	Vector3 rushDir_ = { 0.0f,0.0f,1.0f };
+	// 突進の相手の位置（カメラが寄る先）
+	Vector3 rushFocusPos_ = { 0.0f,0.0f,0.0f };
 	// 跳ね返りの始点
 	Vector3 knockbackStartPos_ = { 0.0f,0.0f,0.0f };
 
@@ -205,6 +220,9 @@ private:
 	float blinkSpeed_ = 15.0f;
 	// やられたか
 	bool isDead_ = false;
+
+	// 操作できるか
+	bool canControl_ = true;
 
 private:
 

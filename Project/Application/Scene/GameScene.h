@@ -10,6 +10,7 @@
 #include "Application/Boss/Boss.h"
 #include "Application/UI/Widgets/BossHudUI.h"
 #include "Application/UI/Widgets/HpContainer.h"
+#include "Application/Camera/CameraDirector.h"
 #include "Animator.h"
 
 #include <map>
@@ -79,6 +80,8 @@ private: // シーン機能
 	bool isAutoLookAt_ = true;
 	// パラメータ機能
 	GameEngine::DebugParameter debugParame_{ "FollowCamera" };
+	// カメラの演出（突進のズーム、登場・第2フェーズ演出）
+	std::unique_ptr<CameraDirector> cameraDirector_;
 
 	// プレイヤー
 	Player* player_ = nullptr;

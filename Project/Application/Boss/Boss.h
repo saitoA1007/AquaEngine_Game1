@@ -65,6 +65,15 @@ public:
 		kRecovery, // 硬直
 	};
 
+	// 演出の段階（登場と第2フェーズ演出で使う）
+	enum class MovieStep {
+		kNone,         // 演出してない
+		kSlow,         // 最後の手を倒した瞬間のスロー（第2フェーズ演出だけ）
+		kDescend,      // 上から降りてくる
+		kAnnounce,     // 文字を出す
+		kCameraReturn, // カメラが元の視点へ戻る
+	};
+
 	/// <summary>
 	/// 凍結破壊
 	/// </summary>
@@ -86,6 +95,22 @@ public:
 	const FreezeGauge& GetFreezeGauge() const { return freezeGauge_; }
 	// 手の指揮役を取得（突進の対象を探す時に使う）
 	HandController* GetHandController() { return handController_.get(); }
+	// 地面の高さを取得
+	float GetGroundHeight() const { return groundHeight_; }
+
+	// -- 演出 --
+	// 演出中か（プレイヤーは動けない）
+	bool IsMovie() const { return movieStep_ != MovieStep::kNone; }
+	// 演出の段階を取得
+	MovieStep GetMovieStep() const { return movieStep_; }
+	// 文字を出す段階か（文字の表示はここを見る）
+	bool IsAnnounce() const { return movieStep_ == MovieStep::kAnnounce; }
+	// 今の演出の段階の進み具合(0~1)
+	float GetMovieStepProgress() const;
+	// 演出カメラが見る位置（第1フェーズは両手、第2フェーズは本体）
+	Vector3 GetMovieLookTarget() const;
+	// 時間の速さをボスが動かしているか（その間はプレイヤーのヒットストップは触らない）
+	bool IsControllingTimeScale() const { return state_ == State::kSecondPhaseMovie && movieStep_ == MovieStep::kSlow; }
 
 	/// <summary>
 	/// 突進できる相手の候補を集める（両手と本体）
@@ -144,6 +169,14 @@ private:
 	/// 状態を変える
 	/// </summary>
 	void ChangeState(State state);
+
+	/// <summary>
+	/// 演出の段階を変える
+	/// </summary>
+	void ChangeMovieStep(MovieStep step);
+
+	// 本体を見せるか（第1フェーズは見せない）
+	bool IsBodyVisible() const;
 
 	/// <summary>
 	/// 攻撃を始める
@@ -343,6 +376,26 @@ private:
 	float secondPhaseMovieTime_ = 2.0f;
 	// 降り始めた位置
 	Vector3 movieStartPos_ = { 0.0f,0.0f,0.0f };
+
+	// -- 演出 --
+	// 演出の段階
+	MovieStep movieStep_ = MovieStep::kNone;
+	// 段階の経過時間（実時間）
+	float movieTimer_ = 0.0f;
+	// 登場で手がどれだけ上から降りてくるか
+	float handAppearanceHeight_ = 20.0f;
+	// 第2フェーズで本体がどれだけ上から降りてくるか
+	float secondPhaseStartHeight_ = 25.0f;
+	// 文字を出している時間
+	float announceTime_ = 1.5f;
+	// カメラが元の視点へ戻る時間（戻りきったら戦闘開始）
+	float cameraReturnTime_ = 1.0f;
+	// 最後の手を倒した時のスローの強さ（時間の速さ）
+	float phaseSlowTimeScale_ = 0.15f;
+	// スローのまま保つ時間（実時間）
+	float phaseSlowHoldTime_ = 1.0f;
+	// スローから元の速さに戻る時間（実時間）
+	float phaseSlowRecoverTime_ = 0.3f;
 
 	// -- 待機・移動 --
 	// 第2フェーズ最初の攻撃までの時間

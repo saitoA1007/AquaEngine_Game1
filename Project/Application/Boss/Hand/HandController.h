@@ -43,6 +43,16 @@ public:
 	// 手を取得
 	BossHand* GetHand(HandSide side) { return hands_[static_cast<int>(side)]; }
 
+	/// <summary>
+	/// 両手を上から降ろす（登場演出）
+	/// </summary>
+	/// <param name="height">どれだけ上から降りてくるか</param>
+	/// <param name="time">降りてくる時間</param>
+	void StartAppearance(float height, float time);
+
+	// 両手の真ん中の位置（演出カメラが見る）
+	Vector3 GetHandsCenter() const;
+
 private:
 	// 調整用の値
 	GameEngine::DebugParameter debugParame_{ "BossHand" };

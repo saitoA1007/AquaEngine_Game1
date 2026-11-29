@@ -225,6 +225,7 @@ public:
 		kAttack, // 攻撃中
 		kFreeze, // 凍結中（突進待ち）
 		kStun,   // 気絶（倒れたまま）
+		kAppearance, // 登場（上から降りてくる）
 
 		kCount,
 	};
@@ -258,6 +259,13 @@ public:
 	void ForceFreeze();
 
 	/// <summary>
+	/// 登場（待機位置の上から降りてくる）
+	/// </summary>
+	/// <param name="height">どれだけ上から降りてくるか</param>
+	/// <param name="time">降りてくる時間</param>
+	void StartAppearance(float height, float time);
+
+	/// <summary>
 	/// 待機位置を設定（ボスの位置から毎フレーム決める）
 	/// </summary>
 	void SetHomePosition(const Vector3& pos) { homePos_ = pos; }
@@ -275,6 +283,8 @@ public:
 	bool IsFreeze() const { return state_ == State::kFreeze; }
 	// 気絶中か
 	bool IsStun() const { return state_ == State::kStun; }
+	// 登場中か
+	bool IsAppearance() const { return state_ == State::kAppearance; }
 	// 位置を取得
 	const Vector3& GetPos() const { return modelComponent_.worldTransform_.transform_.translate; }
 	// どっちの手か
@@ -364,6 +374,14 @@ private:
 	// ふわふわ用の時間
 	float floatTimer_ = 0.0f;
 
+	// -- 登場 --
+	// 経過時間
+	float appearanceTimer_ = 0.0f;
+	// 降りてくる時間（ボスから受け取る）
+	float appearanceTime_ = 0.0f;
+	// どれだけ上から降りてくるか（ボスから受け取る）
+	float appearanceHeight_ = 0.0f;
+
 	// -- アニメーション --
 	// 手のアニメーション（名前→データ）
 	const std::map<std::string, AnimationData>* animations_ = nullptr;
@@ -425,6 +443,8 @@ private:
 	void UpdateFreeze(float deltaTime);
 	// 気絶
 	void UpdateStun(float deltaTime);
+	// 登場
+	void UpdateAppearance(float deltaTime);
 
 	// -- 攻撃ごとの処理 --
 	void UpdateSlam(float deltaTime);

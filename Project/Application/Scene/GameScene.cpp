@@ -69,6 +69,9 @@ GameScene::GameScene() {
 	player_->SetBoss(boss_);
 	player_->SetRushMarkerModels(bossModels.rangeCircle, bossModels.rangeRect);
 
+	// カメラの演出
+	cameraDirector_ = std::make_unique<CameraDirector>(player_, boss_);
+
 	// UIを生成（白い画像に色を付けて使う）
 	uint32_t whiteGH = textureManager_->GetHandleByName("white2x2.png");
 	bossHud_ = gameObjectManager_->AddObject<BossHudUI>(boss_, whiteGH);
@@ -95,6 +98,11 @@ void GameScene::Update() {
 	debugParame_.ApplyIfDirty();
 	// 追従カメラ更新
 	UpdateFollowCamera();
+	// 追従カメラに演出を足す
+	cameraDirector_->Update(mainCamera_.get());
+
+	// 演出中はプレイヤーを動かさない
+	player_->SetCanControl(!boss_->IsMovie());
 
 	// プレイヤーのHPをUIに渡す
 	if (player_ && playerHp_) {

@@ -194,7 +194,10 @@ void Boss::Draw() {
 	// 死んだら描画しない
 	if (isDead_) { return; }
 
-	modelComponent_.DrawRaytracing(renderQueue_);
+	// 第1フェーズの本体は見せない
+	if (IsBodyVisible()) {
+		modelComponent_.DrawRaytracing(renderQueue_);
+	}
 	DrawIce();
 	indicator_.Draw(renderQueue_);
 }
@@ -313,16 +316,37 @@ void Boss::Freeze() {
 
 void Boss::Appearance() {
 	stateTimer_ += FpsCounter::GetGameDeltaTime();
+	// 演出は実時間で進める
+	movieTimer_ += FpsCounter::GetDeltaTime();
 
-	// 上から浮いている高さまで降りてくる
-	float t = (appearanceTime_ > 0.0f) ? stateTimer_ / appearanceTime_ : 1.0f;
-	Vector3 floatPos = { basePos_.x, groundHeight_ + floatHeight_, basePos_.z };
-	modelComponent_.worldTransform_.transform_.translate = BossUtility::Lerp(transform_.translate, floatPos, BossUtility::EaseOutCubic(t));
-	modelComponent_.worldTransform_.transform_.rotate = BossUtility::Lerp(transform_.rotate, Vector3{ 0.0f,0.0f,0.0f }, BossUtility::EaseOutCubic(t));
+	// 本体は見せないので、浮いている高さに置いておく（手の待機位置の基準になる）
+	modelComponent_.worldTransform_.transform_.translate = { basePos_.x, groundHeight_ + floatHeight_, basePos_.z };
 
-	// 降りきったら待機
-	if (t >= 1.0f) {
-		ChangeState(State::kIdle);
+	switch (movieStep_) {
+	case MovieStep::kDescend:
+		// 手が上から降りてくる（動かすのは手の方）
+		if (movieTimer_ >= appearanceTime_) {
+			ChangeMovieStep(MovieStep::kAnnounce);
+		}
+		break;
+
+	case MovieStep::kAnnounce:
+		// 文字を出している間待つ
+		if (movieTimer_ >= announceTime_) {
+			ChangeMovieStep(MovieStep::kCameraReturn);
+		}
+		break;
+
+	case MovieStep::kCameraReturn:
+		// カメラが戻りきったら戦闘開始
+		if (movieTimer_ >= cameraReturnTime_) {
+			ChangeMovieStep(MovieStep::kNone);
+			ChangeState(State::kIdle);
+		}
+		break;
+
+	default:
+		break;
 	}
 }
 
@@ -374,15 +398,60 @@ void Boss::Idle() {
 
 void Boss::SecondPhaseMovie() {
 	stateTimer_ += FpsCounter::GetGameDeltaTime();
+	// 演出は実時間で進める（スロー中も止まらない）
+	movieTimer_ += FpsCounter::GetDeltaTime();
 
-	// 地面に降りてくる
-	float t = (secondPhaseMovieTime_ > 0.0f) ? stateTimer_ / secondPhaseMovieTime_ : 1.0f;
-	Vector3 groundPos = { movieStartPos_.x, groundHeight_ + bodyRadius_, movieStartPos_.z };
-	modelComponent_.worldTransform_.transform_.translate = BossUtility::Lerp(movieStartPos_, groundPos, BossUtility::EaseInCubic(t));
+	switch (movieStep_) {
+	case MovieStep::kSlow:
+		// 最後の手を倒した瞬間をスローで見せる
+		if (movieTimer_ < phaseSlowHoldTime_) {
+			FpsCounter::SetTimeScale(phaseSlowTimeScale_);
+		} else {
+			// スローからだんだん元の速さへ
+			float t = (phaseSlowRecoverTime_ > 0.0f) ? (movieTimer_ - phaseSlowHoldTime_) / phaseSlowRecoverTime_ : 1.0f;
+			FpsCounter::SetTimeScale(BossUtility::Lerp(phaseSlowTimeScale_, 1.0f, BossUtility::EaseInCubic(t)));
 
-	// 降りきったら第2フェーズ開始
-	if (t >= 1.0f) {
-		StartSecondPhase();
+			if (t >= 1.0f) {
+				FpsCounter::SetTimeScale(1.0f);
+				// 本体を上に置いてから降ろし始める
+				const Vector3& pos = GetPos();
+				movieStartPos_ = { pos.x, groundHeight_ + secondPhaseStartHeight_, pos.z };
+				modelComponent_.worldTransform_.transform_.translate = movieStartPos_;
+				ChangeMovieStep(MovieStep::kDescend);
+			}
+		}
+		break;
+
+	case MovieStep::kDescend:
+	{
+		// 地面に降りてくる
+		float t = (secondPhaseMovieTime_ > 0.0f) ? movieTimer_ / secondPhaseMovieTime_ : 1.0f;
+		Vector3 groundPos = { movieStartPos_.x, groundHeight_ + bodyRadius_, movieStartPos_.z };
+		modelComponent_.worldTransform_.transform_.translate = BossUtility::Lerp(movieStartPos_, groundPos, BossUtility::EaseInCubic(t));
+
+		if (t >= 1.0f) {
+			ChangeMovieStep(MovieStep::kAnnounce);
+		}
+		break;
+	}
+
+	case MovieStep::kAnnounce:
+		// 文字を出している間待つ
+		if (movieTimer_ >= announceTime_) {
+			ChangeMovieStep(MovieStep::kCameraReturn);
+		}
+		break;
+
+	case MovieStep::kCameraReturn:
+		// カメラが戻りきったら第2フェーズ開始
+		if (movieTimer_ >= cameraReturnTime_) {
+			ChangeMovieStep(MovieStep::kNone);
+			StartSecondPhase();
+		}
+		break;
+
+	default:
+		break;
 	}
 }
 
@@ -410,8 +479,22 @@ void Boss::ChangeState(State state) {
 	}
 
 	switch (state_) {
+	case State::kAppearance:
+	{
+		// 本体を浮いている高さに置いて、手の待機位置を決めてから両手を降ろす
+		modelComponent_.worldTransform_.transform_.translate = { basePos_.x, groundHeight_ + floatHeight_, basePos_.z };
+		modelComponent_.worldTransform_.transform_.rotate = { 0.0f,0.0f,0.0f };
+		handController_->Update(GetPos(), false);
+		handController_->StartAppearance(handAppearanceHeight_, appearanceTime_);
+		ChangeMovieStep(MovieStep::kDescend);
+		break;
+	}
+
 	case State::kSecondPhaseMovie:
 		movieStartPos_ = GetPos();
+		// まずはスロー
+		ChangeMovieStep(MovieStep::kSlow);
+		LogManager::GetInstance().Log("PhaseChange Slow", "Boss");
 		break;
 
 	case State::kDestroy:
@@ -422,6 +505,52 @@ void Boss::ChangeState(State state) {
 	default:
 		break;
 	}
+}
+
+void Boss::ChangeMovieStep(MovieStep step) {
+	movieStep_ = step;
+	movieTimer_ = 0.0f;
+
+	// 文字はまだ無いので、出すタイミングだけログに出す
+	if (step == MovieStep::kAnnounce) {
+		LogManager::GetInstance().Log((state_ == State::kAppearance) ? "Announce : First Phase" : "Announce : Second Phase", "Boss");
+	}
+}
+
+bool Boss::IsBodyVisible() const {
+	// 第2フェーズは見せる
+	if (phase_ == Phase::kSecond) { return true; }
+	// 第2フェーズ演出で降り始めたら見せる
+	return state_ == State::kSecondPhaseMovie && movieStep_ != MovieStep::kSlow;
+}
+
+float Boss::GetMovieStepProgress() const {
+	float time = 0.0f;
+	switch (movieStep_) {
+	case MovieStep::kSlow:
+		time = phaseSlowHoldTime_ + phaseSlowRecoverTime_;
+		break;
+	case MovieStep::kDescend:
+		time = (state_ == State::kAppearance) ? appearanceTime_ : secondPhaseMovieTime_;
+		break;
+	case MovieStep::kAnnounce:
+		time = announceTime_;
+		break;
+	case MovieStep::kCameraReturn:
+		time = cameraReturnTime_;
+		break;
+	default:
+		return 0.0f;
+	}
+	return (time > 0.0f) ? BossUtility::Clamp01(movieTimer_ / time) : 1.0f;
+}
+
+Vector3 Boss::GetMovieLookTarget() const {
+	// 登場は両手を見る
+	if (state_ == State::kAppearance) {
+		return handController_->GetHandsCenter();
+	}
+	return GetPos();
 }
 
 void Boss::StartAttack(BossAttackType type) {
@@ -896,13 +1025,22 @@ void Boss::RegisterParam() {
 	subGroup = "Phase";
 	index = 0;
 	debugParame_.Register("AppearanceTime", appearanceTime_, index++, subGroup);
-	debugParame_.Register("AppearanceStartPos", transform_.translate, index++, subGroup);
-	debugParame_.Register("AppearanceStartRotate", transform_.rotate, index++, subGroup);
 	debugParame_.Register("FloatHeight", floatHeight_, index++, subGroup);
 	debugParame_.Register("FloatAmplitude", floatAmplitude_, index++, subGroup);
 	debugParame_.Register("FloatSpeed", floatSpeed_, index++, subGroup);
 	debugParame_.Register("SecondPhaseMovieTime", secondPhaseMovieTime_, index++, subGroup);
 	debugParame_.Register("DestroyTime", destroyTime_, index++, subGroup);
+
+	// -- 演出 --
+	subGroup = "Movie";
+	index = 0;
+	debugParame_.Register("HandAppearanceHeight", handAppearanceHeight_, index++, subGroup);
+	debugParame_.Register("SecondPhaseStartHeight", secondPhaseStartHeight_, index++, subGroup);
+	debugParame_.Register("AnnounceTime", announceTime_, index++, subGroup);
+	debugParame_.Register("CameraReturnTime", cameraReturnTime_, index++, subGroup);
+	debugParame_.Register("PhaseSlowTimeScale", phaseSlowTimeScale_, index++, subGroup);
+	debugParame_.Register("PhaseSlowHoldTime", phaseSlowHoldTime_, index++, subGroup);
+	debugParame_.Register("PhaseSlowRecoverTime", phaseSlowRecoverTime_, index++, subGroup);
 
 	// -- 待機・移動 --
 	subGroup = "Move";
