@@ -1,0 +1,60 @@
+{
+    "Giant_Crystal.obj_6": {
+        "Collider": {
+            "ColliderData": {
+                "_ColliderShapeType": "OBB",
+                "_anchorPoint": [
+                    0.5,
+                    0.5,
+                    0.5
+                ],
+                "_boxSize": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "_radius": 1.0,
+                "_rotate": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            }
+        },
+        "IsActiveCollider": false,
+        "Material": {
+            "Color": [
+                0.7,
+                0.9,
+                1.0,
+                1.0
+            ],
+            "Metalic": 0.0,
+            "Roughness": 0.05,
+            "SpecularColor": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ]
+        },
+        "SceneName": "Game",
+        "WorldWorldTransform": {
+            "Rotate": [
+                -0.0679,
+                6.0661,
+                -0.0153
+            ],
+            "Scale": [
+                0.909,
+                0.909,
+                0.909
+            ],
+            "Translate": [
+                -4.4977,
+                0.0,
+                74.1051
+            ]
+        }
+    }
+}

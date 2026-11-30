@@ -6025,5 +6025,530 @@
                 52.3475
             ]
         }
+    },
+    {
+        "modelName": "Outer_Ground.obj",
+        "name": "Outer_Ground.obj_0",
+        "transform": {
+            "rotate": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "scale": [
+                1.0,
+                1.0,
+                1.0
+            ],
+            "translate": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_0",
+        "transform": {
+            "rotate": [
+                0.0249,
+                3.9314,
+                -0.1043
+            ],
+            "scale": [
+                1.096,
+                1.096,
+                1.096
+            ],
+            "translate": [
+                84.443,
+                0.0,
+                -3.5424
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_1",
+        "transform": {
+            "rotate": [
+                -0.0638,
+                6.2556,
+                -0.0071
+            ],
+            "scale": [
+                1.007,
+                1.007,
+                1.007
+            ],
+            "translate": [
+                89.7228,
+                0.0,
+                16.6892
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_2",
+        "transform": {
+            "rotate": [
+                -0.0839,
+                3.9888,
+                0.0883
+            ],
+            "scale": [
+                1.311,
+                1.311,
+                1.311
+            ],
+            "translate": [
+                69.5062,
+                0.0,
+                45.2836
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_3",
+        "transform": {
+            "rotate": [
+                -0.1046,
+                4.764,
+                0.0219
+            ],
+            "scale": [
+                1.337,
+                1.337,
+                1.337
+            ],
+            "translate": [
+                62.733,
+                0.0,
+                63.2001
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_4",
+        "transform": {
+            "rotate": [
+                -0.0065,
+                4.5164,
+                0.0909
+            ],
+            "scale": [
+                1.492,
+                1.492,
+                1.492
+            ],
+            "translate": [
+                38.3402,
+                0.0,
+                61.7839
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_5",
+        "transform": {
+            "rotate": [
+                0.0722,
+                2.7936,
+                0.1045
+            ],
+            "scale": [
+                1.116,
+                1.116,
+                1.116
+            ],
+            "translate": [
+                21.0208,
+                0.0,
+                90.7834
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_6",
+        "transform": {
+            "rotate": [
+                -0.0679,
+                6.0661,
+                -0.0153
+            ],
+            "scale": [
+                0.909,
+                0.909,
+                0.909
+            ],
+            "translate": [
+                -4.4977,
+                0.0,
+                74.1051
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_7",
+        "transform": {
+            "rotate": [
+                -0.0274,
+                2.2048,
+                0.0204
+            ],
+            "scale": [
+                1.206,
+                1.206,
+                1.206
+            ],
+            "translate": [
+                -21.9674,
+                0.0,
+                75.8048
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_8",
+        "transform": {
+            "rotate": [
+                0.1029,
+                5.3808,
+                0.1178
+            ],
+            "scale": [
+                1.346,
+                1.346,
+                1.346
+            ],
+            "translate": [
+                -47.4774,
+                0.0,
+                79.7315
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_9",
+        "transform": {
+            "rotate": [
+                0.1115,
+                5.6842,
+                0.0166
+            ],
+            "scale": [
+                1.489,
+                1.489,
+                1.489
+            ],
+            "translate": [
+                -55.0118,
+                0.0,
+                52.0765
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_10",
+        "transform": {
+            "rotate": [
+                0.0176,
+                1.7904,
+                -0.1048
+            ],
+            "scale": [
+                1.465,
+                1.465,
+                1.465
+            ],
+            "translate": [
+                -67.8346,
+                0.0,
+                36.1289
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_11",
+        "transform": {
+            "rotate": [
+                0.0721,
+                2.5789,
+                -0.0838
+            ],
+            "scale": [
+                0.871,
+                0.871,
+                0.871
+            ],
+            "translate": [
+                -92.778,
+                0.0,
+                19.3068
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_12",
+        "transform": {
+            "rotate": [
+                -0.1094,
+                3.8611,
+                -0.1092
+            ],
+            "scale": [
+                1.498,
+                1.498,
+                1.498
+            ],
+            "translate": [
+                -89.6335,
+                0.0,
+                2.957
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_13",
+        "transform": {
+            "rotate": [
+                0.1154,
+                3.1756,
+                0.1196
+            ],
+            "scale": [
+                1.505,
+                1.505,
+                1.505
+            ],
+            "translate": [
+                -76.1323,
+                0.0,
+                -23.2796
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_14",
+        "transform": {
+            "rotate": [
+                -0.1125,
+                1.2402,
+                -0.0221
+            ],
+            "scale": [
+                1.28,
+                1.28,
+                1.28
+            ],
+            "translate": [
+                -64.9804,
+                0.0,
+                -34.9228
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_15",
+        "transform": {
+            "rotate": [
+                0.0883,
+                1.9718,
+                0.1101
+            ],
+            "scale": [
+                0.834,
+                0.834,
+                0.834
+            ],
+            "translate": [
+                -52.499,
+                0.0,
+                -54.3884
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_16",
+        "transform": {
+            "rotate": [
+                0.0048,
+                4.0456,
+                0.023
+            ],
+            "scale": [
+                1.168,
+                1.168,
+                1.168
+            ],
+            "translate": [
+                -35.8314,
+                0.0,
+                -72.2969
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_17",
+        "transform": {
+            "rotate": [
+                0.0017,
+                2.7092,
+                0.0529
+            ],
+            "scale": [
+                1.552,
+                1.552,
+                1.552
+            ],
+            "translate": [
+                -21.5354,
+                0.0,
+                -83.5315
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_18",
+        "transform": {
+            "rotate": [
+                0.0051,
+                3.4458,
+                -0.1173
+            ],
+            "scale": [
+                1.582,
+                1.582,
+                1.582
+            ],
+            "translate": [
+                -3.3122,
+                0.0,
+                -78.8555
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_19",
+        "transform": {
+            "rotate": [
+                0.0278,
+                3.972,
+                -0.1056
+            ],
+            "scale": [
+                0.816,
+                0.816,
+                0.816
+            ],
+            "translate": [
+                20.9671,
+                0.0,
+                -82.7234
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_20",
+        "transform": {
+            "rotate": [
+                -0.0354,
+                4.4418,
+                0.0571
+            ],
+            "scale": [
+                1.343,
+                1.343,
+                1.343
+            ],
+            "translate": [
+                42.8128,
+                0.0,
+                -70.7833
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_21",
+        "transform": {
+            "rotate": [
+                0.1112,
+                1.5778,
+                -0.0105
+            ],
+            "scale": [
+                1.341,
+                1.341,
+                1.341
+            ],
+            "translate": [
+                47.7816,
+                0.0,
+                -55.709
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_22",
+        "transform": {
+            "rotate": [
+                -0.045,
+                2.3194,
+                0.0229
+            ],
+            "scale": [
+                1.091,
+                1.091,
+                1.091
+            ],
+            "translate": [
+                69.3091,
+                0.0,
+                -38.6569
+            ]
+        }
+    },
+    {
+        "modelName": "Giant_Crystal.obj",
+        "name": "Giant_Crystal.obj_23",
+        "transform": {
+            "rotate": [
+                -0.1135,
+                3.5766,
+                0.0564
+            ],
+            "scale": [
+                1.418,
+                1.418,
+                1.418
+            ],
+            "translate": [
+                77.2193,
+                0.0,
+                -23.3577
+            ]
+        }
     }
 ]

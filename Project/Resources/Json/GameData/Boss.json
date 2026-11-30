@@ -47,9 +47,9 @@
             "BulletDamage": 2.0,
             "FreezeDuration": 4.0,
             "Gauge": {
-                "DecayDelay": 2.5,
-                "DecaySpeed": 20.0,
-                "HitAmount": 5.0,
+                "DecayDelay": 4.0,
+                "DecaySpeed": 12.0,
+                "HitAmount": 3.5,
                 "Max": 100.0,
                 "Stage1Ratio": 0.33000001311302185,
                 "Stage2Ratio": 0.6600000262260437

@@ -24,7 +24,8 @@ void HandController::Update(const Vector3& bossPos, bool canAttack) {
 
 	// 待機位置をボスの位置から決める（左手はxを反転）
 	for (BossHand* hand : hands_) {
-		float sign = (hand->GetSide() == HandSide::kLeft) ? -1.0f : 1.0f;
+		// ボスはプレイヤー側(-z)を向いているので、ボスの右手は-x側になる
+		float sign = (hand->GetSide() == HandSide::kLeft) ? 1.0f : -1.0f;
 		Vector3 home = {
 			bossPos.x + handParam_.homeOffset.x * sign,
 			handParam_.homeHeight + handParam_.homeOffset.y,
@@ -239,6 +240,9 @@ void HandController::RegisterParam() {
 	debugParame_.Register("FollowSpeed", p.followSpeed, index++, subGroup);
 	debugParame_.Register("FloatAmplitude", p.floatAmplitude, index++, subGroup);
 	debugParame_.Register("FloatSpeed", p.floatSpeed, index++, subGroup);
+	debugParame_.Register("SwayWidth", p.swayWidth, index++, subGroup);
+	debugParame_.Register("SwayDepth", p.swayDepth, index++, subGroup);
+	debugParame_.Register("SwaySpeed", p.swaySpeed, index++, subGroup);
 	debugParame_.Register("Scale", p.scale, index++, subGroup);
 	debugParame_.Register("BodyRadius", p.bodyRadius, index++, subGroup);
 	debugParame_.Register("AttackRadius", p.attackRadius, index++, subGroup);

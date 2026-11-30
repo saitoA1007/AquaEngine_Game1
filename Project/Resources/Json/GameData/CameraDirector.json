@@ -1,0 +1,32 @@
+{
+    "CameraDirector": {
+        "Framing": {
+            "AspectRatio": 1.7680000066757202,
+            "BoxHeight": 3.5,
+            "EnemyBoxSize": 2.0,
+            "FovY": 0.5099999904632568,
+            "Margin": 7.449999809265137,
+            "MaxDistance": 150.0,
+            "MinDistance": 15.0,
+            "PlayerBoxSize": 2.0,
+            "Speed": 3.0
+        },
+        "Movie": {
+            "BlendInTime": 0.5,
+            "CameraOffset": [
+                0.0,
+                2.9100000858306885,
+                -17.399999618530273
+            ]
+        },
+        "Rush": {
+            "FocusRatio": 0.5,
+            "PullBackScale": 1.2999999523162842,
+            "PullBackSpeed": 15.0,
+            "ReturnSpeed": 4.0,
+            "ZoomScale": 0.550000011920929,
+            "ZoomSpeed": 20.0
+        },
+        "SceneName": "Game"
+    }
+}

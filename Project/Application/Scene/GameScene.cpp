@@ -4,6 +4,7 @@
 using namespace GameEngine;
 
 #include "PostProcess/PostEffectData.h"
+#include "Application/Common/GamePause.h"
 
 #include <cmath>
 
@@ -94,6 +95,19 @@ void GameScene::Initialize() {
 }
 
 void GameScene::Update() {
+	// デバッグ用の一時停止（Pキー）
+	if (inputCommand_->IsCommandActive("DebugPause")) {
+		GamePause::Toggle();
+	}
+#ifdef USE_IMGUI
+	ImGui::Begin("GamePause");
+	bool isPause = GamePause::IsPaused();
+	if (ImGui::Checkbox("Pause", &isPause)) {
+		GamePause::SetPause(isPause);
+	}
+	ImGui::End();
+#endif
+
 	// エディタで値が変更されたときだけ反映する
 	debugParame_.ApplyIfDirty();
 	// 追従カメラ更新
@@ -120,6 +134,8 @@ void GameScene::InputRegisterCommand() {
 
 	// 決定ボタン
 	inputCommand_->RegisterCommand("PauseAction", { KeyBinding{ DIK_M, PressType::kTrigger },PadButtonBinding{ XINPUT_GAMEPAD_START, PressType::kTrigger } });
+	// デバッグ用の一時停止
+	inputCommand_->RegisterCommand("DebugPause", { KeyBinding{ DIK_P, PressType::kTrigger } });
 	inputCommand_->RegisterCommand("Decision", { KeyBinding{ DIK_SPACE, PressType::kTrigger },PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kTrigger } });
 	// 入りのムービーを飛ばす
 	inputCommand_->RegisterCommand("SkipMovie", { KeyBinding{ DIK_SPACE, PressType::kTrigger },PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kTrigger } });

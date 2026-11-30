@@ -9,6 +9,7 @@ class Boss;
 /// <summary>
 /// カメラの演出（突進のズーム、登場・第2フェーズ演出の見上げるカメラ）
 /// 追従カメラの位置・回転に演出を足してカメラに入れる
+/// 追従カメラは、プレイヤーと敵が全員写るように見る位置と距離を変える
 /// </summary>
 class CameraDirector {
 public:
@@ -28,6 +29,10 @@ private:
 		Vector3 rotate;
 	};
 
+	// プレイヤーと敵が全員写る見る位置と距離を更新
+	void UpdateFraming(float deltaTime, const Vector3& rotate);
+	// 回転から前・右・上の向きを求める
+	static void CalcAxes(const Vector3& rotate, Vector3& forward, Vector3& right, Vector3& up);
 	// 突進のズームを足す
 	Pose ApplyRush(const Pose& follow, float deltaTime);
 	// 演出カメラ（相手の足元から見上げる）
@@ -55,8 +60,32 @@ private:
 	// パラメータ機能
 	GameEngine::DebugParameter debugParame_{ "CameraDirector" };
 
+	// -- 全員を写す --
+	// 写す範囲の外側の余白
+	float frameMargin_ = 4.0f;
+	// プレイヤーを囲む箱の大きさ（中心から端まで）
+	float playerBoxSize_ = 1.0f;
+	// 敵1体を囲む箱の大きさ（中心から端まで）
+	float enemyBoxSize_ = 2.0f;
+	// 箱の高さ（浮いている手も入るように）
+	float frameBoxHeight_ = 3.0f;
+	// 一番寄った時の距離
+	float frameMinDistance_ = 15.0f;
+	// 一番引いた時の距離
+	float frameMaxDistance_ = 150.0f;
+	// 縦の画角（エンジンのカメラと同じ値にする）
+	float fovY_ = 0.45f;
+	// 画面の横幅/縦幅
+	float aspectRatio_ = 1280.0f / 720.0f;
+	// 見る位置と距離が追いつく速さ
+	float frameSpeed_ = 3.0f;
+	// 今の見る位置
+	Vector3 frameCenter_ = { 0.0f,0.0f,0.0f };
+	// 今の距離
+	float frameDistance_ = 50.0f;
+
 	// -- 突進 --
-	// 溜め中に引く量（追従の距離の倍率）
+	// 溜め中に引く量（今の距離の倍率）
 	float rushPullBackScale_ = 1.3f;
 	// 突っ込み〜スロー中に寄る量（追従の距離の倍率）
 	float rushZoomScale_ = 0.55f;

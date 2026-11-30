@@ -109,6 +109,8 @@ public:
 	float GetMovieStepProgress() const;
 	// 演出カメラが見る位置（第1フェーズは両手、第2フェーズは本体）
 	Vector3 GetMovieLookTarget() const;
+	// カメラに写す相手を集める（第1フェーズは動ける手、第2フェーズは本体）
+	void GetCameraTargets(std::vector<Vector3>& targets) const;
 	// 時間の速さをボスが動かしているか（その間はプレイヤーのヒットストップは触らない）
 	bool IsControllingTimeScale() const { return state_ == State::kSecondPhaseMovie && movieStep_ == MovieStep::kSlow; }
 
@@ -159,6 +161,11 @@ private:
 	/// 第2フェーズ演出
 	/// </summary>
 	void SecondPhaseMovie();
+
+	/// <summary>
+	/// 第1フェーズで手の基準をゆっくり動かす
+	/// </summary>
+	void Wander(float deltaTime);
 
 	/// <summary>
 	/// 死亡
@@ -367,6 +374,16 @@ private:
 	float floatAmplitude_ = 0.5f;
 	// ふわふわの速さ
 	float floatSpeed_ = 1.0f;
+	// うろうろする時に保つプレイヤーとの距離
+	float wanderDistance_ = 10.0f;
+	// うろうろする速さ
+	float wanderSpeed_ = 2.0f;
+	// 次の目的地を決めるまでの時間
+	float wanderInterval_ = 3.0f;
+	// 次の目的地を決めるまでの残り時間
+	float wanderTimer_ = 0.0f;
+	// うろうろの目的地
+	Vector3 wanderTarget_ = { 0.0f,0.0f,0.0f };
 
 	// -- 登場 --
 	// 登場の経過時間はstateTimer_を使う

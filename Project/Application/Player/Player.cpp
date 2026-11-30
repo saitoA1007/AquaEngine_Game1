@@ -10,6 +10,7 @@
 
 #include "Application/CollisionConfig.h"
 #include "LogManager.h"
+#include "Application/Common/GamePause.h"
 
 #include <vector>
 #include <algorithm>
@@ -97,14 +98,14 @@ void Player::Update() {
 	UpdateHitStop();
 
 	// 被弾後の無敵時間（スローの影響を受けないように実時間）
-	if (damageInvincibleTimer_ > 0.0f) {
+	if (damageInvincibleTimer_ > 0.0f && !GamePause::IsPaused()) {
 		damageInvincibleTimer_ -= FpsCounter::GetDeltaTime();
 	}
 
 	if (IsRushing()) {
 		// 突進中は他の操作をしない
 		UpdateRush();
-	} else if (!canControl_) {
+	} else if (!canControl_ || GamePause::IsPaused()) {
 		// 演出中は動かない（突進のマーカーも出さない）
 		rushTarget_ = nullptr;
 	} else {
@@ -134,7 +135,7 @@ void Player::Update() {
 	UpdateRushMarker();
 
 	// アニメーションを進める
-	if (animator_) {
+	if (animator_ && !GamePause::IsPaused()) {
 		animator_->ComputeUpdate();
 	}
 
@@ -379,6 +380,9 @@ void Player::UpdateRush() {
 
 void Player::UpdateHitStop() {
 	if (hitStopState_ == HitStopState::kNone) { return; }
+
+	// 一時停止中は進めない（時間の速さも触らない）
+	if (GamePause::IsPaused()) { return; }
 
 	// ボスが第2フェーズ演出のスローをしている間は、そっちに任せて終わる
 	if (boss_ && boss_->IsControllingTimeScale()) {

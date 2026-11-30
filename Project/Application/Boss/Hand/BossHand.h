@@ -40,7 +40,7 @@ enum class HandActionType {
 // 手の調整用の値（両手で共有。HandControllerが持ってエディタに登録する）
 struct HandParam {
 	// -- 共通 --
-	// 待機位置（ボスからのずれ。xは右手基準で、左手は反転）
+	// 待機位置（ボスからのずれ。xは左手基準で、右手は反転）
 	Vector3 homeOffset = { 5.0f, 0.0f, -2.0f };
 	// 待機中の高さ
 	float homeHeight = 2.5f;
@@ -50,6 +50,12 @@ struct HandParam {
 	float floatAmplitude = 0.3f;
 	// ふわふわの速さ
 	float floatSpeed = 2.0f;
+	// 8の字に揺れる横幅
+	float swayWidth = 2.0f;
+	// 8の字に揺れる奥行き
+	float swayDepth = 1.0f;
+	// 8の字に揺れる速さ
+	float swaySpeed = 0.6f;
 	// 手の大きさ
 	float scale = 1.0f;
 	// 手の当たり判定の半径（弾を受ける）
@@ -309,7 +315,7 @@ public:
 private:
 	// どっちの手か
 	HandSide side_ = HandSide::kRight;
-	// 左なら-1、右なら1
+	// 左なら1、右なら-1（ボスから見た左右）
 	float sideSign_ = 1.0f;
 
 	// 調整用の値

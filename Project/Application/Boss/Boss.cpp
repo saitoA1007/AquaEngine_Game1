@@ -9,6 +9,7 @@
 #include "Application/Boss/Attack/Explosion.h"
 #include "Application/Boss/Attack/ShockWave.h"
 #include "Application/Boss/BossUtility.h"
+#include "Application/Common/GamePause.h"
 
 #include <cmath>
 #include <algorithm>
@@ -175,7 +176,7 @@ void Boss::Update() {
 	UpdateColor();
 
 	// アニメーションを進める（凍っている間は止めて、輪も止める）
-	if (animator_ && state_ != State::kFreeze) {
+	if (animator_ && state_ != State::kFreeze && !GamePause::IsPaused()) {
 		animator_->ComputeUpdate();
 	}
 
@@ -315,12 +316,15 @@ void Boss::Freeze() {
 }
 
 void Boss::Appearance() {
+	// 本体は見せないので、浮いている高さに置いておく（手の待機位置の基準になる）
+	modelComponent_.worldTransform_.transform_.translate = { basePos_.x, groundHeight_ + floatHeight_, basePos_.z };
+
+	// 一時停止中は演出を進めない
+	if (GamePause::IsPaused()) { return; }
+
 	stateTimer_ += FpsCounter::GetGameDeltaTime();
 	// 演出は実時間で進める
 	movieTimer_ += FpsCounter::GetDeltaTime();
-
-	// 本体は見せないので、浮いている高さに置いておく（手の待機位置の基準になる）
-	modelComponent_.worldTransform_.transform_.translate = { basePos_.x, groundHeight_ + floatHeight_, basePos_.z };
 
 	switch (movieStep_) {
 	case MovieStep::kDescend:
@@ -359,6 +363,8 @@ void Boss::Idle() {
 
 	// 第1フェーズは宙に浮いてふわふわするだけ（攻撃は手がする）
 	if (phase_ == Phase::kFirst) {
+		// 手の基準になるので、ゆっくりうろうろさせる
+		Wander(deltaTime);
 		pos.y = groundHeight_ + floatHeight_ + std::sin(stateTimer_ * floatSpeed_) * floatAmplitude_;
 		return;
 	}
@@ -397,6 +403,9 @@ void Boss::Idle() {
 }
 
 void Boss::SecondPhaseMovie() {
+	// 一時停止中は演出を進めない（スローで時間の速さも触らない）
+	if (GamePause::IsPaused()) { return; }
+
 	stateTimer_ += FpsCounter::GetGameDeltaTime();
 	// 演出は実時間で進める（スロー中も止まらない）
 	movieTimer_ += FpsCounter::GetDeltaTime();
@@ -413,9 +422,8 @@ void Boss::SecondPhaseMovie() {
 
 			if (t >= 1.0f) {
 				FpsCounter::SetTimeScale(1.0f);
-				// 本体を上に置いてから降ろし始める
-				const Vector3& pos = GetPos();
-				movieStartPos_ = { pos.x, groundHeight_ + secondPhaseStartHeight_, pos.z };
+				// 本体をステージの中央の上に置いてから降ろし始める
+				movieStartPos_ = { arenaCenter_.x, groundHeight_ + secondPhaseStartHeight_, arenaCenter_.z };
 				modelComponent_.worldTransform_.transform_.translate = movieStartPos_;
 				ChangeMovieStep(MovieStep::kDescend);
 			}
@@ -452,6 +460,55 @@ void Boss::SecondPhaseMovie() {
 
 	default:
 		break;
+	}
+}
+
+void Boss::Wander(float deltaTime) {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	// 一定時間ごとに、プレイヤーから少し離れたどこかを目的地にする
+	wanderTimer_ -= deltaTime;
+	if (wanderTimer_ <= 0.0f) {
+		wanderTimer_ = wanderInterval_;
+		float angle = RandomRange(0.0f, BossUtility::Pi() * 2.0f);
+		Vector3 playerPos = GetPlayerGroundPos();
+		wanderTarget_ = {
+			playerPos.x + std::sin(angle) * wanderDistance_,
+			pos.y,
+			playerPos.z + std::cos(angle) * wanderDistance_
+		};
+		// ステージの外には行かない
+		ClampToArena(wanderTarget_);
+	}
+
+	// 目的地へ一定の速さで近づく（xzだけ）
+	Vector3 toTarget = { wanderTarget_.x - pos.x, 0.0f, wanderTarget_.z - pos.z };
+	float distance = BossUtility::LengthXZ(toTarget);
+	float move = wanderSpeed_ * deltaTime;
+	if (distance <= move) {
+		pos.x = wanderTarget_.x;
+		pos.z = wanderTarget_.z;
+	} else {
+		pos.x += toTarget.x / distance * move;
+		pos.z += toTarget.z / distance * move;
+	}
+}
+
+void Boss::GetCameraTargets(std::vector<Vector3>& targets) const {
+	// 第1フェーズは、気絶していない手
+	if (phase_ == Phase::kFirst) {
+		for (HandSide side : { HandSide::kLeft, HandSide::kRight }) {
+			const BossHand* hand = handController_->GetHand(side);
+			if (!hand->IsStun()) {
+				targets.push_back(hand->GetPos());
+			}
+		}
+		return;
+	}
+
+	// 第2フェーズは本体
+	if (!isDead_) {
+		targets.push_back(GetPos());
 	}
 }
 
@@ -1028,6 +1085,9 @@ void Boss::RegisterParam() {
 	debugParame_.Register("FloatHeight", floatHeight_, index++, subGroup);
 	debugParame_.Register("FloatAmplitude", floatAmplitude_, index++, subGroup);
 	debugParame_.Register("FloatSpeed", floatSpeed_, index++, subGroup);
+	debugParame_.Register("WanderDistance", wanderDistance_, index++, subGroup);
+	debugParame_.Register("WanderSpeed", wanderSpeed_, index++, subGroup);
+	debugParame_.Register("WanderInterval", wanderInterval_, index++, subGroup);
 	debugParame_.Register("SecondPhaseMovieTime", secondPhaseMovieTime_, index++, subGroup);
 	debugParame_.Register("DestroyTime", destroyTime_, index++, subGroup);
 

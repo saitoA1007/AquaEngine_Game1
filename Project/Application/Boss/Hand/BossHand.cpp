@@ -15,7 +15,7 @@ BossHand::BossHand(HandSide side, const BossModels& models, GameEngine::GameObje
 	modelComponent_(side == HandSide::kRight ? models.handR : models.handL), indicator_(models.rangeCircle, models.rangeRect) {
 
 	side_ = side;
-	sideSign_ = (side_ == HandSide::kLeft) ? -1.0f : 1.0f;
+	sideSign_ = (side_ == HandSide::kLeft) ? 1.0f : -1.0f;
 	models_ = models;
 	gameObjectManager_ = gameObjectManager;
 	player_ = player;
@@ -260,6 +260,10 @@ void BossHand::UpdateIdle(float deltaTime) {
 
 	// 待機位置でふわふわ（待機位置がステージの外なら内側に寄せる）
 	Vector3 target = homePos_;
+	// 待機位置の周りをゆっくり8の字に揺れる（左右で逆向き）
+	float swayTime = floatTimer_ * param_->swaySpeed;
+	target.x += std::sin(swayTime) * param_->swayWidth * sideSign_;
+	target.z += std::sin(swayTime * 2.0f) * param_->swayDepth;
 	ClampToArena(target);
 	target.y += std::sin(floatTimer_ * param_->floatSpeed) * param_->floatAmplitude;
 
