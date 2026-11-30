@@ -35,6 +35,11 @@ public:
 	const Vector3& GetPos()const { return modelComponent_.worldTransform_.transform_.translate; }
 	// 前方向を取得
 	Vector3 GetForward() const;
+	// 当たり判定の中心（足元から少し上）
+	Vector3 GetBodyCenter() const {
+		const Vector3& pos = GetPos();
+		return { pos.x, pos.y + bodyOffsetY_, pos.z };
+	}
 
 	/// <summary>
 	/// 突進の相手を探すボスを設定
@@ -156,6 +161,10 @@ private:
 	float windupTime_ = 0.15f;
 	// 溜めで後ろに下がる距離
 	float windupDistance_ = 1.2f;
+	// 溜めで浮く高さ
+	float rushRiseHeight_ = 2.0f;
+	// 突進前の高さ（突進が終わったらここに戻る）
+	float rushGroundY_ = 0.0f;
 	// 突っ込むのにかかる時間
 	float rushTime_ = 0.12f;
 	// 相手の手前で止まる距離
@@ -212,6 +221,8 @@ private:
 	GameEngine::SphereCollider bodyCollider_;
 	// 当たり判定の半径
 	float bodyRadius_ = 0.8f;
+	// 当たり判定の中心の高さ（足元から）
+	float bodyOffsetY_ = 1.0f;
 	// 被弾後の無敵時間（実時間）
 	float damageInvincibleTime_ = 1.5f;
 	// 無敵の残り時間

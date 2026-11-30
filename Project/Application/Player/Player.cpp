@@ -49,6 +49,7 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	debugParame_.Register("WindupDistance", windupDistance_, index++, "Rush");
 	debugParame_.Register("RushTime", rushTime_, index++, "Rush");
 	debugParame_.Register("StopOffset", rushStopOffset_, index++, "Rush");
+	debugParame_.Register("RiseHeight", rushRiseHeight_, index++, "Rush");
 	debugParame_.Register("MaxDistance", rushMaxDistance_, index++, "Rush");
 	debugParame_.Register("KnockbackDistance", knockbackDistance_, index++, "Rush");
 	debugParame_.Register("KnockbackTime", knockbackTime_, index++, "Rush");
@@ -67,6 +68,7 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	index = 0;
 	debugParame_.Register("MaxHp", maxHp_, index++, "Health");
 	debugParame_.Register("BodyRadius", bodyRadius_, index++, "Health");
+	debugParame_.Register("BodyOffsetY", bodyOffsetY_, index++, "Health");
 	debugParame_.Register("InvincibleTime", damageInvincibleTime_, index++, "Health");
 	debugParame_.Register("BlinkSpeed", blinkSpeed_, index++, "Health");
 	debugParame_.Apply();
@@ -76,7 +78,7 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 
 	// 当たり判定（敵と敵の攻撃に当たる）
 	bodyCollider_.SetRadius(bodyRadius_);
-	bodyCollider_.SetWorldPosition(GetPos());
+	bodyCollider_.SetWorldPosition(GetBodyCenter());
 	bodyCollider_.SetCollisionAttribute(kCollisionAttributePlayer);
 	bodyCollider_.SetCollisionMask(kCollisionAttributeEnemy | kCollisionAttributeEnemyAttack);
 	UserData userData;
@@ -129,7 +131,7 @@ void Player::Update() {
 
 	// 当たり判定を合わせる
 	bodyCollider_.SetRadius(bodyRadius_);
-	bodyCollider_.SetWorldPosition(GetPos());
+	bodyCollider_.SetWorldPosition(GetBodyCenter());
 
 	// 突進のマーカー
 	UpdateRushMarker();
@@ -234,9 +236,9 @@ void Player::Shoot() {
 		return;
 	}
 
-	// 向いている方向の少し前から撃つ
+	// 向いている方向の少し前から撃つ（高さは体の真ん中）
 	Vector3 forward = GetForward();
-	Vector3 shootPos = GetPos() + forward * shootOffset_;
+	Vector3 shootPos = GetBodyCenter() + forward * shootOffset_;
 
 	// 弾を生成
 	gameObjectManager_->AddObject<PlayerBullet>(bulletModel_, shootPos, forward, bulletSpeed_, bulletLifeTime_, bulletScale_);
@@ -281,6 +283,8 @@ void Player::StartRush() {
 
 	// まずは少し後ろに下がる
 	windupStartPos_ = pos;
+	// 突進が終わったらこの高さに戻る
+	rushGroundY_ = pos.y;
 
 	// 相手の方を向く
 	targetRotateY_ = BossUtility::DirectionToRotateY(rushDir_);
@@ -310,6 +314,8 @@ void Player::UpdateRush() {
 		float t = (windupTime_ > 0.0f) ? rushTimer_ / windupTime_ : 1.0f;
 		Vector3 backPos = windupStartPos_ + rushDir_ * (-windupDistance_);
 		pos = BossUtility::Lerp(windupStartPos_, backPos, BossUtility::EaseOutCubic(t));
+		// 下がりながら少し浮く
+		pos.y = rushGroundY_ + rushRiseHeight_ * BossUtility::EaseOutCubic(t);
 
 		// 相手が溜め中に動いても追えるように、下がりきってから行き先を決める
 		if (t >= 1.0f) {
@@ -322,7 +328,8 @@ void Player::UpdateRush() {
 
 			rushStartPos_ = pos;
 			rushEndPos_ = pos + rushDir_ * stopDistance;
-			rushEndPos_.y = pos.y;
+			// 斜め上から、体の真ん中が相手の真ん中に来る高さへ突っ込む（地面より下には行かない）
+			rushEndPos_.y = (std::max)(targetPos.y - bodyOffsetY_, rushGroundY_);
 
 			targetRotateY_ = BossUtility::DirectionToRotateY(rushDir_);
 			modelComponent_.worldTransform_.transform_.rotate.y = targetRotateY_;
@@ -365,6 +372,8 @@ void Player::UpdateRush() {
 		// 後ろへ跳ね返る（スローの影響を受ける）
 		float t = (knockbackTime_ > 0.0f) ? rushTimer_ / knockbackTime_ : 1.0f;
 		Vector3 endPos = knockbackStartPos_ + rushDir_ * (-knockbackDistance_);
+		// 跳ね返りながら元の高さに戻る
+		endPos.y = rushGroundY_;
 		pos = BossUtility::Lerp(knockbackStartPos_, endPos, BossUtility::EaseOutCubic(t));
 
 		if (t >= 1.0f) {

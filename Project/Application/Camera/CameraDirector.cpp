@@ -129,7 +129,7 @@ void CameraDirector::UpdateFraming(float deltaTime, const Vector3& rotate) {
 		return;
 	}
 	frameCenter_.x = Approach(frameCenter_.x, center.x, frameSpeed_, deltaTime);
-	frameCenter_.y = center.y;
+	frameCenter_.y = Approach(frameCenter_.y, center.y, frameSpeed_, deltaTime);
 	frameCenter_.z = Approach(frameCenter_.z, center.z, frameSpeed_, deltaTime);
 	frameDistance_ = Approach(frameDistance_, distance, frameSpeed_, deltaTime);
 }
@@ -198,11 +198,15 @@ CameraDirector::Pose CameraDirector::CalcMoviePose() const {
 	Vector3 target = boss_->GetMovieLookTarget();
 	Vector3 anchor = { target.x, boss_->GetGroundHeight(), target.z };
 
+	// 手が開くのに合わせて少し引く（最初に一気に動いて、最後はゆっくり止まる）
+	float openRate = BossUtility::EaseOutExpo(boss_->GetMovieOpenProgress());
+	Vector3 offset = BossUtility::Lerp(movieCameraOffset_, movieCameraOffsetOpen_, openRate);
+
 	Pose pose;
 	pose.translate = {
-		anchor.x + movieCameraOffset_.x,
-		anchor.y + movieCameraOffset_.y,
-		anchor.z + movieCameraOffset_.z
+		anchor.x + offset.x,
+		anchor.y + offset.y,
+		anchor.z + offset.z
 	};
 	pose.rotate = LookAtRotate(pose.translate, target);
 	return pose;
@@ -213,6 +217,7 @@ void CameraDirector::UpdateMovieWeight(float deltaTime) {
 
 	switch (step) {
 	case Boss::MovieStep::kDescend:
+	case Boss::MovieStep::kOpen:
 	case Boss::MovieStep::kAnnounce:
 		// 始まりはいきなり演出カメラ、途中からはだんだん切り替える
 		if (isFirstFrame_) {
@@ -293,6 +298,7 @@ void CameraDirector::RegisterParam() {
 	subGroup = "Movie";
 	index = 0;
 	debugParame_.Register("CameraOffset", movieCameraOffset_, index++, subGroup);
+	debugParame_.Register("CameraOffsetOpen", movieCameraOffsetOpen_, index++, subGroup);
 	debugParame_.Register("BlendInTime", movieBlendInTime_, index++, subGroup);
 
 	debugParame_.Apply();

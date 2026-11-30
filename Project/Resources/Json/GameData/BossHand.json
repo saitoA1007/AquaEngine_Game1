@@ -18,11 +18,13 @@
                 0.30000001192092896,
                 0.3499999940395355,
                 1.0
-            ]
+            ],
+            "TintColor": false
         },
         "Common": {
+            "ArenaMargin": 1.5,
             "AttackRadius": 1.2000000476837158,
-            "BodyRadius": 1.0,
+            "BodyRadius": 2.130000114440918,
             "BulletLifeTime": 5.0,
             "BulletScale": 0.4000000059604645,
             "FloatAmplitude": 0.30000001192092896,
@@ -36,7 +38,10 @@
                 -2.0
             ],
             "ReturnTime": 0.6000000238418579,
-            "Scale": 1.0
+            "Scale": 1.0,
+            "SwayDepth": 1.0,
+            "SwaySpeed": 0.6000000238418579,
+            "SwayWidth": 2.0
         },
         "Controller": {
             "FirstAttackDelay": 1.5,
@@ -75,7 +80,25 @@
             "Speed": 50.0,
             "WindupTime": 1.0
         },
+        "Punch": {
+            "Height": 1.0,
+            "Length": 20.0,
+            "RecoveryTime": 0.6000000238418579,
+            "Speed": 25.0,
+            "StartDistance": 10.0,
+            "WindupTime": 1.0
+        },
         "SceneName": "Game",
+        "Shatter": {
+            "Damage": 100.0,
+            "DissolveHidden": 1.0,
+            "DissolveVisible": 0.0,
+            "FadeTime": 1.0,
+            "Radius": 6.0,
+            "ShowTime": 3.0,
+            "StageIceFadeTime": 0.20000000298023224,
+            "ThawFadeTime": 0.5
+        },
         "Shot": {
             "Count": 5,
             "RecoveryTime": 0.6000000238418579,

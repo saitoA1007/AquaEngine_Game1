@@ -31,6 +31,12 @@ namespace BossUtility {
 		float c = Clamp01(t);
 		return c * c * c;
 	}
+	// 最初に一気に進んで、最後はゆっくり止まる
+	inline float EaseOutExpo(float t) {
+		float c = Clamp01(t);
+		if (c >= 1.0f) { return 1.0f; }
+		return 1.0f - std::pow(2.0f, -10.0f * c);
+	}
 
 	// XZ平面での長さ
 	inline float LengthXZ(const Vector3& v) { return std::sqrt(v.x * v.x + v.z * v.z); }

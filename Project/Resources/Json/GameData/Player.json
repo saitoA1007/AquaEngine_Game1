@@ -18,7 +18,8 @@
         },
         "Health": {
             "BlinkSpeed": 15.0,
-            "BodyRadius": 0.800000011920929,
+            "BodyOffsetY": 1.2999999523162842,
+            "BodyRadius": 1.0700000524520874,
             "InvincibleTime": 1.5,
             "MaxHp": 5
         },
@@ -44,6 +45,7 @@
             "WindupTime": 0.4000000059604645
         },
         "SceneName": "Game",
+        "StickDeadZone": 0.25,
         "TurnSpeed": 10.0,
         "WorldTransform": {
             "Rotate": [
@@ -58,8 +60,8 @@
             ],
             "Translate": [
                 0.0,
-                2.0,
-                0.0
+                -0.05999999865889549,
+                -14.760000228881836
             ]
         }
     }

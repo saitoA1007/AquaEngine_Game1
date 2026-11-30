@@ -2,6 +2,7 @@
 #include "HandController.h"
 #include "FPSCounter.h"
 #include "ImguiManager.h"
+#include "Application/Player/Player.h"
 
 #include <vector>
 #include <algorithm>
@@ -10,6 +11,8 @@ using namespace GameEngine;
 
 HandController::HandController(const BossModels& models, GameEngine::GameObjectManager* gameObjectManager, const Player* player) :
 	randomEngine_(std::random_device{}()) {
+
+	player_ = player;
 
 	// 調整用の値を登録
 	RegisterParam();
@@ -23,15 +26,25 @@ void HandController::Update(const Vector3& bossPos, bool canAttack) {
 	debugParame_.ApplyIfDirty();
 
 	// 待機位置をボスの位置から決める（左手はxを反転）
-	for (BossHand* hand : hands_) {
+	Vector3 homes[2];
+	for (int i = 0; i < 2; i++) {
+		BossHand* hand = hands_[i];
 		// ボスはプレイヤー側(-z)を向いているので、ボスの右手は-x側になる
 		float sign = (hand->GetSide() == HandSide::kLeft) ? 1.0f : -1.0f;
-		Vector3 home = {
-			bossPos.x + handParam_.homeOffset.x * sign,
+		// 登場演出中は、演出で決めた開き具合を使う
+		float width = isAppearanceWidth_ ? appearanceWidth_ : handParam_.homeOffset.x;
+		homes[i] = {
+			bossPos.x + width * sign,
 			handParam_.homeHeight + handParam_.homeOffset.y,
 			bossPos.z + handParam_.homeOffset.z
 		};
-		hand->SetHomePosition(home);
+	}
+
+	// 左右が入れ替わらないように押し出す
+	KeepSides(homes);
+
+	for (int i = 0; i < 2; i++) {
+		hands_[i]->SetHomePosition(homes[i]);
 	}
 
 	// 攻撃してはいけない時は待つだけ
@@ -105,6 +118,17 @@ Vector3 HandController::GetHandsCenter() const {
 	return { (left.x + right.x) * 0.5f, (left.y + right.y) * 0.5f, (left.z + right.z) * 0.5f };
 }
 
+void HandController::EndAppearance() {
+	for (BossHand* hand : hands_) {
+		hand->EndAppearance();
+	}
+}
+
+void HandController::SetAppearanceWidth(float closedWidth, float openRate) {
+	isAppearanceWidth_ = true;
+	appearanceWidth_ = closedWidth + (handParam_.homeOffset.x - closedWidth) * openRate;
+}
+
 bool HandController::IsAllStun() const {
 	return hands_[0]->IsStun() && hands_[1]->IsStun();
 }
@@ -153,20 +177,71 @@ void HandController::SelectAttack(float deltaTime) {
 			StartPairAttack();
 			attackTimer_ = pairAttackInterval_;
 		} else {
-			StartSoloAttack(movableHands[RandomIndex(2)]);
+			SoloHandAttackType type = RandomSoloType();
+			// その場で撃つ攻撃はどっちの手でもいい
+			BossHand* hand = movableHands[RandomIndex(2)];
+			// プレイヤーの方へ動く攻撃は、プレイヤーがいる側の手にやらせる（左右が入れ替わらないように）
+			if (!IsShotType(type)) {
+				hand = GetHandOnPlayerSide();
+			}
+			StartSoloAttack(hand, type);
 			attackTimer_ = pairModeSoloInterval_;
 		}
 		return;
 	}
 
 	// 片手しか動けないなら単独攻撃だけ
-	StartSoloAttack(movableHands[0]);
+	SoloHandAttackType type = RandomSoloType();
+	// もう片方が凍っている時は、プレイヤーが反対側にいたら動かずに撃つ攻撃にする
+	if (IsPairMode() && !IsShotType(type) && GetHandOnPlayerSide() != movableHands[0]) {
+		type = (Random01() < 0.5f) ? SoloHandAttackType::kShotHoming : SoloHandAttackType::kShot;
+	}
+	StartSoloAttack(movableHands[0], type);
 	attackTimer_ = IsPairMode() ? pairModeSoloInterval_ : soloModeInterval_;
 }
 
-void HandController::StartSoloAttack(BossHand* hand) {
+SoloHandAttackType HandController::RandomSoloType() {
+	return static_cast<SoloHandAttackType>(RandomIndex(static_cast<int>(SoloHandAttackType::kCount)));
+}
+
+bool HandController::IsShotType(SoloHandAttackType type) const {
+	return type == SoloHandAttackType::kShotHoming || type == SoloHandAttackType::kShot;
+}
+
+BossHand* HandController::GetHandOnPlayerSide() {
+	BossHand* left = hands_[static_cast<int>(HandSide::kLeft)];
+	BossHand* right = hands_[static_cast<int>(HandSide::kRight)];
+	if (!player_) { return left; }
+
+	// 両手の真ん中より+x側にプレイヤーがいれば左手
+	float centerX = (left->GetPos().x + right->GetPos().x) * 0.5f;
+	return (player_->GetPos().x >= centerX) ? left : right;
+}
+
+void HandController::KeepSides(Vector3 homes[2]) {
+	// 片手でも気絶したら自由に動く
+	if (!IsPairMode()) { return; }
+
+	BossHand* left = hands_[static_cast<int>(HandSide::kLeft)];
+	BossHand* right = hands_[static_cast<int>(HandSide::kRight)];
+	int leftIndex = static_cast<int>(HandSide::kLeft);
+	int rightIndex = static_cast<int>(HandSide::kRight);
+
+	// 8の字の揺れの分も空ける
+	float gap = sideGap_ + handParam_.swayWidth;
+
+	// 左手は右手より+x側にいる
+	if (left->IsIdle() || left->IsReturning()) {
+		homes[leftIndex].x = (std::max)(homes[leftIndex].x, right->GetPos().x + gap);
+	}
+	// 右手は左手より-x側にいる
+	if (right->IsIdle() || right->IsReturning()) {
+		homes[rightIndex].x = (std::min)(homes[rightIndex].x, left->GetPos().x - gap);
+	}
+}
+
+void HandController::StartSoloAttack(BossHand* hand, SoloHandAttackType type) {
 	// 単独攻撃の種類をそのまま手の動きにする
-	SoloHandAttackType type = static_cast<SoloHandAttackType>(RandomIndex(static_cast<int>(SoloHandAttackType::kCount)));
 
 	switch (type) {
 	case SoloHandAttackType::kSlam:
@@ -231,6 +306,7 @@ void HandController::RegisterParam() {
 	debugParame_.Register("SoloModeInterval", soloModeInterval_, index++, subGroup);
 	debugParame_.Register("PairAttackRate", pairAttackRate_, index++, subGroup);
 	debugParame_.Register("FirstAttackDelay", firstAttackDelay_, index++, subGroup);
+	debugParame_.Register("SideGap", sideGap_, index++, subGroup);
 
 	// -- 共通 --
 	subGroup = "Common";

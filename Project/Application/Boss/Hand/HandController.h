@@ -53,6 +53,23 @@ public:
 	// 両手の真ん中の位置（演出カメラが見る）
 	Vector3 GetHandsCenter() const;
 
+	/// <summary>
+	/// 登場演出を終えて、両手を待機にする
+	/// </summary>
+	void EndAppearance();
+
+	/// <summary>
+	/// 登場演出中の手の開き具合を設定（閉じた幅から普段の幅へ）
+	/// </summary>
+	/// <param name="closedWidth">閉じている時の、真ん中から片手までの距離</param>
+	/// <param name="openRate">開き具合(0で閉じている、1で普段の幅)</param>
+	void SetAppearanceWidth(float closedWidth, float openRate);
+
+	/// <summary>
+	/// 登場演出中の開き具合をやめて、普段の幅に戻す
+	/// </summary>
+	void ClearAppearanceWidth() { isAppearanceWidth_ = false; }
+
 private:
 	// 調整用の値
 	GameEngine::DebugParameter debugParame_{ "BossHand" };
@@ -78,6 +95,18 @@ private:
 	// 攻撃し始めたか（最初の待ち時間用）
 	bool isStarted_ = false;
 
+	// 両手が並んでいる時に空ける間隔（左右が入れ替わらないように）
+	float sideGap_ = 2.0f;
+
+	// -- 登場演出中の開き具合 --
+	// 使っているか
+	bool isAppearanceWidth_ = false;
+	// 真ん中から片手までの距離
+	float appearanceWidth_ = 0.0f;
+
+	// プレイヤー（どっち側にいるかを見る）
+	const Player* player_ = nullptr;
+
 	// 乱数
 	std::mt19937 randomEngine_;
 
@@ -90,7 +119,19 @@ private:
 	void SelectAttack(float deltaTime);
 
 	// 単独攻撃を始める
-	void StartSoloAttack(BossHand* hand);
+	void StartSoloAttack(BossHand* hand, SoloHandAttackType type);
+
+	// 単独攻撃の種類をランダムに選ぶ
+	SoloHandAttackType RandomSoloType();
+
+	// その場で撃つ攻撃か（プレイヤーの方へ動かない攻撃）
+	bool IsShotType(SoloHandAttackType type) const;
+
+	// プレイヤーがいる側の手（左手は+x側、右手は-x側）
+	BossHand* GetHandOnPlayerSide();
+
+	// 待機・戻り中の手を相手の手より外側に押し出す（両手が動ける時だけ）
+	void KeepSides(Vector3 homes[2]);
 
 	// 同時攻撃を始める
 	void StartPairAttack();

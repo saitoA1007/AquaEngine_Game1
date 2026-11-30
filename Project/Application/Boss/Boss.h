@@ -70,6 +70,7 @@ public:
 		kNone,         // 演出してない
 		kSlow,         // 最後の手を倒した瞬間のスロー（第2フェーズ演出だけ）
 		kDescend,      // 上から降りてくる
+		kOpen,         // 手が開く・カメラが少し引く
 		kAnnounce,     // 文字を出す
 		kCameraReturn, // カメラが元の視点へ戻る
 	};
@@ -107,6 +108,8 @@ public:
 	bool IsAnnounce() const { return movieStep_ == MovieStep::kAnnounce; }
 	// 今の演出の段階の進み具合(0~1)
 	float GetMovieStepProgress() const;
+	// 手が開く・カメラが引く進み具合(0~1。開く前は0、開いた後は1)
+	float GetMovieOpenProgress() const;
 	// 演出カメラが見る位置（第1フェーズは両手、第2フェーズは本体）
 	Vector3 GetMovieLookTarget() const;
 	// カメラに写す相手を集める（第1フェーズは動ける手、第2フェーズは本体）
@@ -378,6 +381,8 @@ private:
 	float wanderDistance_ = 10.0f;
 	// うろうろする速さ
 	float wanderSpeed_ = 2.0f;
+	// うろうろする範囲（プレイヤーの奥側の扇の、左右それぞれの角度。ラジアン）
+	float wanderAngle_ = 1.05f;
 	// 次の目的地を決めるまでの時間
 	float wanderInterval_ = 3.0f;
 	// 次の目的地を決めるまでの残り時間
@@ -393,6 +398,14 @@ private:
 	float secondPhaseMovieTime_ = 2.0f;
 	// 降り始めた位置
 	Vector3 movieStartPos_ = { 0.0f,0.0f,0.0f };
+	// 第2フェーズで本体がいる高さ（地面から）
+	float landHeight_ = 2.0f;
+	// 登場で降りてくる時の手の開き具合（真ん中から片手までの距離）
+	float handClosedWidth_ = 1.5f;
+	// 降りきってから、手が開く・カメラが引くまでの時間
+	float openDelay_ = 0.3f;
+	// 手が開く・カメラが引くのにかける時間
+	float openTime_ = 0.6f;
 
 	// -- 演出 --
 	// 演出の段階

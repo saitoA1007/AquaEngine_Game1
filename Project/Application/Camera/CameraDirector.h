@@ -105,6 +105,8 @@ private:
 	// -- 演出 --
 	// 演出カメラの位置（見る相手の足元から）
 	Vector3 movieCameraOffset_ = { 0.0f,1.0f,-12.0f };
+	// 手が開いた後（少し引いた後）の演出カメラの位置
+	Vector3 movieCameraOffsetOpen_ = { 0.0f,4.0f,-16.0f };
 	// 演出カメラに切り替わる時間（実時間）
 	float movieBlendInTime_ = 0.5f;
 	// 演出カメラの混ぜ具合（0で追従、1で演出）

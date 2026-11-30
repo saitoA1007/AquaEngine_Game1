@@ -360,8 +360,11 @@ void BossHand::UpdateAppearance(float deltaTime) {
 		modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(dir);
 	}
 
-	// 降りきったら待機
-	if (t >= 1.0f) {
+	// 降りきっても、ボスの演出が終わるまでは待機位置で止まったまま（揺れない）
+}
+
+void BossHand::EndAppearance() {
+	if (state_ == State::kAppearance) {
 		state_ = State::kIdle;
 	}
 }

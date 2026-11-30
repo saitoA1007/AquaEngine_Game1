@@ -272,6 +272,11 @@ public:
 	void StartAppearance(float height, float time);
 
 	/// <summary>
+	/// 登場を終えて待機にする（それまでは降りきっても待機位置で止まったまま）
+	/// </summary>
+	void EndAppearance();
+
+	/// <summary>
 	/// 待機位置を設定（ボスの位置から毎フレーム決める）
 	/// </summary>
 	void SetHomePosition(const Vector3& pos) { homePos_ = pos; }
@@ -291,6 +296,8 @@ public:
 	bool IsStun() const { return state_ == State::kStun; }
 	// 登場中か
 	bool IsAppearance() const { return state_ == State::kAppearance; }
+	// 攻撃の後に待機位置へ戻っているところか
+	bool IsReturning() const { return state_ == State::kAttack && step_ == AttackStep::kReturn; }
 	// 位置を取得
 	const Vector3& GetPos() const { return modelComponent_.worldTransform_.transform_.translate; }
 	// どっちの手か
