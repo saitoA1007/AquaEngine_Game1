@@ -10,7 +10,9 @@
 #include "Application/Boss/Boss.h"
 #include "Application/UI/Widgets/BossHudUI.h"
 #include "Application/UI/Widgets/HpContainer.h"
+#include "Application/UI/Widgets/RushPromptUI.h"
 #include "Application/Camera/CameraDirector.h"
+#include "Application/Effect/BossMovieEffect.h"
 #include "Animator.h"
 
 #include <map>
@@ -82,6 +84,8 @@ private: // シーン機能
 	GameEngine::DebugParameter debugParame_{ "FollowCamera" };
 	// カメラの演出（突進のズーム、登場・第2フェーズ演出）
 	std::unique_ptr<CameraDirector> cameraDirector_;
+	// 登場演出のパーティクル
+	std::unique_ptr<BossMovieEffect> bossMovieEffect_;
 
 	// プレイヤー
 	Player* player_ = nullptr;
@@ -94,6 +98,9 @@ private: // シーン機能
 
 	// プレイヤーのHP
 	HpContainer* playerHp_ = nullptr;
+
+	// 突進できる時の表示
+	RushPromptUI* rushPrompt_ = nullptr;
 
 	// -- アニメーションデータ（オブジェクトはここを指すので、シーンが持っておく） --
 	std::map<std::string, AnimationData> playerAnimations_;

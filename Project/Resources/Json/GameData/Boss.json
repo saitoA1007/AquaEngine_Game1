@@ -14,9 +14,9 @@
                 10.0
             ],
             "BodyRadius": 4.420000076293945,
-            "GroundHeight": 0.0,
+            "GroundHeight": 2.2200000286102295,
             "MaxHP": 1000.0,
-            "Scale": 2.0,
+            "Scale": 1.7999999523162842,
             "TurnSpeed": 6.0
         },
         "Color": {
@@ -85,9 +85,16 @@
             "AnnounceTime": 1.5,
             "CameraReturnTime": 1.0,
             "HandAppearanceHeight": 20.0,
+            "HandClosedWidth": 3.359999895095825,
+            "LandHeight": 2.0,
+            "MovieRotateY": 3.1415927410125732,
+            "OpenDelay": 0.30000001192092896,
+            "OpenTime": 0.6000000238418579,
             "PhaseSlowHoldTime": 1.0,
             "PhaseSlowRecoverTime": 0.30000001192092896,
             "PhaseSlowTimeScale": 0.15000000596046448,
+            "RoarAttackTime": 0.07999999821186066,
+            "RoarTime": 1.2000000476837158,
             "SecondPhaseStartHeight": 25.0
         },
         "MultipleStrikes": {
@@ -123,6 +130,7 @@
             "FloatHeight": 8.0,
             "FloatSpeed": 1.0,
             "SecondPhaseMovieTime": 2.0,
+            "WanderAngle": 1.0499999523162842,
             "WanderDistance": 10.0,
             "WanderInterval": 3.0,
             "WanderSpeed": 2.0
@@ -135,6 +143,7 @@
             "FadeTime": 1.0,
             "Radius": 8.0,
             "ShowTime": 3.0,
+            "SinkDepth": 2.0,
             "StageIceFadeTime": 0.20000000298023224,
             "ThawFadeTime": 0.5
         },

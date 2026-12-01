@@ -319,6 +319,9 @@ void HandController::RegisterParam() {
 	debugParame_.Register("SwayWidth", p.swayWidth, index++, subGroup);
 	debugParame_.Register("SwayDepth", p.swayDepth, index++, subGroup);
 	debugParame_.Register("SwaySpeed", p.swaySpeed, index++, subGroup);
+	debugParame_.Register("ShotTurnSpeed", p.shotTurnSpeed, index++, subGroup);
+	debugParame_.Register("ShotYawOffset", p.shotYawOffset, index++, subGroup);
+	debugParame_.Register("MuzzleOffset", p.muzzleOffset, index++, subGroup);
 	debugParame_.Register("Scale", p.scale, index++, subGroup);
 	debugParame_.Register("BodyRadius", p.bodyRadius, index++, subGroup);
 	debugParame_.Register("AttackRadius", p.attackRadius, index++, subGroup);
@@ -413,8 +416,7 @@ void HandController::RegisterParam() {
 	debugParame_.Register("FadeTime", p.shatterFadeTime, index++, subGroup);
 	debugParame_.Register("ThawFadeTime", p.thawFadeTime, index++, subGroup);
 	debugParame_.Register("StageIceFadeTime", p.stageIceFadeTime, index++, subGroup);
-	debugParame_.Register("DissolveVisible", p.dissolveVisible, index++, subGroup);
-	debugParame_.Register("DissolveHidden", p.dissolveHidden, index++, subGroup);
+	debugParame_.Register("SinkDepth", p.shatterSinkDepth, index++, subGroup);
 
 	// -- 見た目 --
 	subGroup = "Color";

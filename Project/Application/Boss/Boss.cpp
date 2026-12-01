@@ -224,6 +224,7 @@ void Boss::BreakFreeze() {
 		isFrozenIceLeaving_ = true;
 		frozenIceTimer_ = shatterShowTime_;
 		frozenIceFadeTime_ = shatterFadeTime_;
+		frozenIceLeaveTransform_ = frozenIce_->worldTransform_.transform_;
 	}
 
 	// 大ダメージ
@@ -313,6 +314,7 @@ void Boss::Freeze() {
 		isFrozenIceLeaving_ = true;
 		frozenIceTimer_ = thawFadeTime_;
 		frozenIceFadeTime_ = thawFadeTime_;
+		frozenIceLeaveTransform_ = frozenIce_->worldTransform_.transform_;
 	}
 	isBreakFreeze_ = false;
 	freezeGauge_.Reset();
@@ -333,6 +335,7 @@ void Boss::Appearance() {
 	stateTimer_ += FpsCounter::GetGameDeltaTime();
 	// 演出は実時間で進める
 	movieTimer_ += FpsCounter::GetDeltaTime();
+	UpdateRoar(FpsCounter::GetDeltaTime());
 
 	switch (movieStep_) {
 	case MovieStep::kDescend:
@@ -427,6 +430,7 @@ void Boss::SecondPhaseMovie() {
 	stateTimer_ += FpsCounter::GetGameDeltaTime();
 	// 演出は実時間で進める（スロー中も止まらない）
 	movieTimer_ += FpsCounter::GetDeltaTime();
+	UpdateRoar(FpsCounter::GetDeltaTime());
 
 	switch (movieStep_) {
 	case MovieStep::kSlow:
@@ -443,6 +447,8 @@ void Boss::SecondPhaseMovie() {
 				// 本体をステージの中央の上に置いてから降ろし始める
 				movieStartPos_ = { arenaCenter_.x, groundHeight_ + secondPhaseStartHeight_, arenaCenter_.z };
 				modelComponent_.worldTransform_.transform_.translate = movieStartPos_;
+				// 演出の間はカメラの方を向く
+				modelComponent_.worldTransform_.transform_.rotate = { 0.0f,movieRotateY_,0.0f };
 				ChangeMovieStep(MovieStep::kDescend);
 			}
 		}
@@ -571,6 +577,7 @@ void Boss::ChangeState(State state) {
 		handController_->SetAppearanceWidth(handClosedWidth_, 0.0f);
 		handController_->Update(GetPos(), false);
 		handController_->StartAppearance(handAppearanceHeight_, appearanceTime_);
+		roarTimer_ = 0.0f;
 		ChangeMovieStep(MovieStep::kDescend);
 		break;
 	}
@@ -581,6 +588,7 @@ void Boss::ChangeState(State state) {
 		handController_->ClearAppearanceWidth();
 		movieStartPos_ = GetPos();
 		// まずはスロー
+		roarTimer_ = 0.0f;
 		ChangeMovieStep(MovieStep::kSlow);
 		LogManager::GetInstance().Log("PhaseChange Slow", "Boss");
 		break;
@@ -634,6 +642,30 @@ float Boss::GetMovieStepProgress() const {
 		return 0.0f;
 	}
 	return (time > 0.0f) ? BossUtility::Clamp01(movieTimer_ / time) : 1.0f;
+}
+
+void Boss::UpdateRoar(float deltaTime) {
+	// 手が開き始めてから（待ち時間が終わってから）進める
+	bool isOpenStarted = (movieStep_ == MovieStep::kOpen && movieTimer_ >= openDelay_);
+	if (isOpenStarted || movieStep_ == MovieStep::kAnnounce || movieStep_ == MovieStep::kCameraReturn) {
+		roarTimer_ += deltaTime;
+	}
+}
+
+float Boss::GetRoarRate() const {
+	// 演出中で、始まっている時だけ
+	if (!IsMovie() || roarTimer_ <= 0.0f) { return 0.0f; }
+
+	// 一気に強くなる
+	if (roarTimer_ < roarAttackTime_) {
+		return roarTimer_ / roarAttackTime_;
+	}
+
+	// だんだん弱くなる（最初はゆっくり、最後に速く消える）
+	float fadeTime = roarTime_ - roarAttackTime_;
+	if (fadeTime <= 0.0f) { return 0.0f; }
+	float t = (roarTimer_ - roarAttackTime_) / fadeTime;
+	return 1.0f - BossUtility::EaseInCubic(t);
 }
 
 float Boss::GetMovieOpenProgress() const {
@@ -993,7 +1025,8 @@ void Boss::EnterFreeze() {
 	if (frozenIce_) {
 		frozenIce_->ResetToIntact();
 		frozenIce_->worldTransform_.transform_ = modelComponent_.worldTransform_.transform_;
-		frozenIce_->iceMaterial_.materialData_->dissolveThreshold = ToDissolve(1.0f);
+		// 前に沈めた分を戻す
+		frozenIce_->SetGroundHeight(groundHeight_);
 		isFrozenIceVisible_ = true;
 		isFrozenIceBroken_ = false;
 		isFrozenIceLeaving_ = false;
@@ -1152,6 +1185,9 @@ void Boss::RegisterParam() {
 	debugParame_.Register("HandClosedWidth", handClosedWidth_, index++, subGroup);
 	debugParame_.Register("OpenDelay", openDelay_, index++, subGroup);
 	debugParame_.Register("OpenTime", openTime_, index++, subGroup);
+	debugParame_.Register("RoarTime", roarTime_, index++, subGroup);
+	debugParame_.Register("RoarAttackTime", roarAttackTime_, index++, subGroup);
+	debugParame_.Register("MovieRotateY", movieRotateY_, index++, subGroup);
 	debugParame_.Register("AnnounceTime", announceTime_, index++, subGroup);
 	debugParame_.Register("CameraReturnTime", cameraReturnTime_, index++, subGroup);
 	debugParame_.Register("PhaseSlowTimeScale", phaseSlowTimeScale_, index++, subGroup);
@@ -1266,8 +1302,7 @@ void Boss::RegisterParam() {
 	debugParame_.Register("FadeTime", shatterFadeTime_, index++, subGroup);
 	debugParame_.Register("ThawFadeTime", thawFadeTime_, index++, subGroup);
 	debugParame_.Register("StageIceFadeTime", stageIceFadeTime_, index++, subGroup);
-	debugParame_.Register("DissolveVisible", dissolveVisible_, index++, subGroup);
-	debugParame_.Register("DissolveHidden", dissolveHidden_, index++, subGroup);
+	debugParame_.Register("SinkDepth", shatterSinkDepth_, index++, subGroup);
 
 	// -- 見た目 --
 	subGroup = "Color";
@@ -1294,14 +1329,17 @@ void Boss::UpdateIce(float deltaTime) {
 	};
 	ice1Visibility_ = approach(ice1Visibility_, ice1Target);
 	ice2Visibility_ = approach(ice2Visibility_, ice2Target);
-	ice1Material_.materialData_->dissolveThreshold = ToDissolve(ice1Visibility_);
-	ice2Material_.materialData_->dissolveThreshold = ToDissolve(ice2Visibility_);
 
-	// ボスと同じ位置・回転・大きさ
-	for (ModelComponent* ice : { ice1Component_.get(), ice2Component_.get() }) {
-		if (!ice) { continue; }
-		ice->worldTransform_.transform_ = bossTransform;
-		ice->Update();
+	// ボスと同じ位置・回転で、見え具合に合わせて大きさを変える（0から出てきて、0へ縮んで消える）
+	if (ice1Component_) {
+		ice1Component_->worldTransform_.transform_ = bossTransform;
+		ice1Component_->worldTransform_.transform_.scale = bossTransform.scale * BossUtility::EaseOutCubic(ice1Visibility_);
+		ice1Component_->Update();
+	}
+	if (ice2Component_) {
+		ice2Component_->worldTransform_.transform_ = bossTransform;
+		ice2Component_->worldTransform_.transform_.scale = bossTransform.scale * BossUtility::EaseOutCubic(ice2Visibility_);
+		ice2Component_->Update();
 	}
 
 	// -- 凍結時の氷 --
@@ -1311,11 +1349,22 @@ void Boss::UpdateIce(float deltaTime) {
 			frozenIce_->worldTransform_.transform_ = bossTransform;
 		}
 
-		// 消える途中なら、最後の少しの時間で溶かす
+		// 消える途中なら、最後の少しの時間で消していく
 		if (isFrozenIceLeaving_) {
 			frozenIceTimer_ -= deltaTime;
 			float visibility = (frozenIceFadeTime_ > 0.0f) ? (std::clamp)(frozenIceTimer_ / frozenIceFadeTime_, 0.0f, 1.0f) : 0.0f;
-			frozenIce_->iceMaterial_.materialData_->dissolveThreshold = ToDissolve(visibility);
+			// ゆっくり始めて最後に速く消える
+			float t = BossUtility::EaseInCubic(1.0f - visibility);
+			Transform& iceTransform = frozenIce_->worldTransform_.transform_;
+			if (isFrozenIceBroken_) {
+				// 砕けた破片は地面に沈んでいく（破片が地面で止まらないように、地面も一緒に下げる）
+				float sink = shatterSinkDepth_ * t;
+				iceTransform.translate.y = frozenIceLeaveTransform_.translate.y - sink;
+				frozenIce_->SetGroundHeight(groundHeight_ - sink);
+			} else {
+				// 砕かれずに解けた氷はその場で縮む
+				iceTransform.scale = frozenIceLeaveTransform_.scale * (1.0f - t);
+			}
 			if (frozenIceTimer_ <= 0.0f) {
 				isFrozenIceVisible_ = false;
 				isFrozenIceLeaving_ = false;
@@ -1338,10 +1387,6 @@ void Boss::DrawIce() {
 	if (frozenIce_ && isFrozenIceVisible_) {
 		frozenIce_->Draw();
 	}
-}
-
-float Boss::ToDissolve(float visibility) const {
-	return BossUtility::Lerp(dissolveHidden_, dissolveVisible_, visibility);
 }
 
 void Boss::DrawDebugGui() {

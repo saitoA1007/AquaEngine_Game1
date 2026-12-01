@@ -2,6 +2,9 @@
 #include <Engine.h>
 #include "Camera.h"
 #include "DebugParameter.h"
+#include "PostProcess/PostEffectManager.h"
+#include <random>
+#include <string>
 
 class Player;
 class Boss;
@@ -13,7 +16,7 @@ class Boss;
 /// </summary>
 class CameraDirector {
 public:
-	CameraDirector(const Player* player, const Boss* boss);
+	CameraDirector(const Player* player, const Boss* boss, GameEngine::PostEffectManager* postEffectManager);
 	~CameraDirector() = default;
 
 	/// <summary>
@@ -39,6 +42,10 @@ private:
 	Pose CalcMoviePose() const;
 	// 演出カメラの混ぜ具合を更新
 	void UpdateMovieWeight(float deltaTime);
+	// 雄たけびのカメラの揺れを足す
+	void ApplyRoarShake(Pose& pose);
+	// 雄たけびの画面のぼかしを更新
+	void UpdateRoarBlur();
 
 	// fromからtoを向く回転
 	static Vector3 LookAtRotate(const Vector3& from, const Vector3& to);
@@ -107,6 +114,17 @@ private:
 	Vector3 movieCameraOffset_ = { 0.0f,1.0f,-12.0f };
 	// 手が開いた後（少し引いた後）の演出カメラの位置
 	Vector3 movieCameraOffsetOpen_ = { 0.0f,4.0f,-16.0f };
+	// 雄たけびの時のカメラの揺れ幅
+	float roarShakeAmount_ = 0.25f;
+	// 雄たけびの時の画面のぼかしの強さ（一番強い時）
+	float roarBlurStrength_ = 4.0f;
+	// ポストエフェクトの管理（エディタでグラフが読み直されることがあるので、ノードは毎回名前で探す）
+	GameEngine::PostEffectManager* postEffectManager_ = nullptr;
+	// ぼかしのノードの名前（PostEffectGraph.jsonの名前と合わせる）
+	std::string screenBlurVerticalName_ = "ScreenBlurVertical";
+	std::string screenBlurHorizontalName_ = "ScreenBlurHorizontal";
+	// 揺れ用の乱数
+	std::mt19937 randomEngine_{ std::random_device{}() };
 	// 演出カメラに切り替わる時間（実時間）
 	float movieBlendInTime_ = 0.5f;
 	// 演出カメラの混ぜ具合（0で追従、1で演出）

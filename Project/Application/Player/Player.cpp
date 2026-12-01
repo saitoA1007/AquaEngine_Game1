@@ -56,9 +56,6 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	debugParame_.Register("SlowHoldTime", slowHoldTime_, index++, "Rush");
 	debugParame_.Register("SlowTime", slowTime_, index++, "Rush");
 	debugParame_.Register("SlowTimeScale", slowTimeScale_, index++, "Rush");
-	debugParame_.Register("RingScale", rushRingScale_, index++, "Rush");
-	debugParame_.Register("LineWidth", rushLineWidth_, index++, "Rush");
-	debugParame_.Register("MarkerColor", rushMarkerColor_, index++, "Rush");
 
 	index = 0;
 	debugParame_.Register("Center", arenaCenter_, index++, "Arena");
@@ -133,9 +130,6 @@ void Player::Update() {
 	bodyCollider_.SetRadius(bodyRadius_);
 	bodyCollider_.SetWorldPosition(GetBodyCenter());
 
-	// 突進のマーカー
-	UpdateRushMarker();
-
 	// アニメーションを進める
 	if (animator_ && !GamePause::IsPaused()) {
 		animator_->ComputeUpdate();
@@ -152,9 +146,6 @@ void Player::Draw() {
 		modelComponent_.DrawRaytracing(renderQueue_);
 	}
 
-	// 突進のマーカー
-	if (rushRingMarker_) { rushRingMarker_->Draw(renderQueue_); }
-	if (rushLineMarker_) { rushLineMarker_->Draw(renderQueue_); }
 }
 
 void Player::Move() {
@@ -245,11 +236,6 @@ void Player::Shoot() {
 
 	// 次に撃てるまでの時間をセット
 	shootTimer_ = shootInterval_;
-}
-
-void Player::SetRushMarkerModels(GameEngine::Model* circleModel, GameEngine::Model* rectModel) {
-	rushRingMarker_ = std::make_unique<AttackRangeIndicator>(circleModel, rectModel);
-	rushLineMarker_ = std::make_unique<AttackRangeIndicator>(circleModel, rectModel);
 }
 
 void Player::FindRushTarget() {
@@ -428,43 +414,6 @@ void Player::UpdateHitStop() {
 	default:
 		break;
 	}
-}
-
-void Player::UpdateRushMarker() {
-	if (!rushRingMarker_ || !rushLineMarker_) { return; }
-
-	// 狙える相手がいなければ隠す
-	if (!rushTarget_ || IsRushing()) {
-		rushRingMarker_->Hide();
-		rushLineMarker_->Hide();
-		rushRingMarker_->Update();
-		rushLineMarker_->Update();
-		return;
-	}
-
-	rushMarkerTimer_ += FpsCounter::GetDeltaTime();
-	Vector3 targetPos = rushTarget_->GetRushPosition();
-	float groundY = GetPos().y;
-
-	// 相手の足元のリング（ドクドクさせる）
-	float pulse = 1.0f + std::sin(rushMarkerTimer_ * 10.0f) * 0.08f;
-	rushRingMarker_->areaColor_ = rushMarkerColor_;
-	rushRingMarker_->groundHeight_ = groundY;
-	rushRingMarker_->SetCircle(targetPos, rushTarget_->GetRushRadius() * rushRingScale_ * pulse);
-	rushRingMarker_->SetProgress(0.0f);
-	rushRingMarker_->Show();
-
-	// 自分から相手までの線
-	Vector3 dir = BossUtility::DirectionXZ(GetPos(), targetPos, GetForward());
-	float distance = BossUtility::DistanceXZ(GetPos(), targetPos);
-	rushLineMarker_->areaColor_ = rushMarkerColor_;
-	rushLineMarker_->groundHeight_ = groundY;
-	rushLineMarker_->SetRect(GetPos(), dir, distance, rushLineWidth_);
-	rushLineMarker_->SetProgress(0.0f);
-	rushLineMarker_->Show();
-
-	rushRingMarker_->Update();
-	rushLineMarker_->Update();
 }
 
 void Player::ClampToArena() {

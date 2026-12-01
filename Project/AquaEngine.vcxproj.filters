@@ -243,6 +243,9 @@
     <Filter Include="Application\Boss\Hand">
       <UniqueIdentifier>{a7fd6bfd-db68-4723-9c26-90d3ec870efe}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Application\Effect">
+      <UniqueIdentifier>{6a521a97-afa4-41df-933f-2e172964ad8e}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -810,6 +813,12 @@
     </ClCompile>
     <ClCompile Include="Application\Camera\CameraDirector.cpp">
       <Filter>Application\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\UI\Widgets\RushPromptUI.cpp">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Effect\BossMovieEffect.cpp">
+      <Filter>Application\Effect</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1551,6 +1560,12 @@
     </ClInclude>
     <ClInclude Include="Application\Camera\CameraDirector.h">
       <Filter>Application\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\UI\Widgets\RushPromptUI.h">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Effect\BossMovieEffect.h">
+      <Filter>Application\Effect</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

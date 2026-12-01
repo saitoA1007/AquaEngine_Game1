@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <algorithm>
 
 #include "Application/Boss/BossModels.h"
 #include "Application/Boss/FreezeGauge.h"
@@ -56,6 +57,12 @@ struct HandParam {
 	float swayDepth = 1.0f;
 	// 8の字に揺れる速さ
 	float swaySpeed = 0.6f;
+	// 指鉄砲の時にプレイヤーの方へ回る速さ
+	float shotTurnSpeed = 15.0f;
+	// 指鉄砲の時の向きの補正（指先が正面からずれている時用。ラジアン）
+	float shotYawOffset = 0.0f;
+	// 弾が出る位置（手から見た位置。zが指先の方向、yが上、xが横。手の大きさを掛けて使う）
+	Vector3 muzzleOffset = { 0.0f,0.0f,0.0f };
 	// 手の大きさ
 	float scale = 1.0f;
 	// 手の当たり判定の半径（弾を受ける）
@@ -192,10 +199,8 @@ struct HandParam {
 	float thawFadeTime = 0.5f;
 	// 段階1・2の氷が出る・消える時間
 	float stageIceFadeTime = 0.2f;
-	// ディゾルブの値：全部見えている時
-	float dissolveVisible = 0.0f;
-	// ディゾルブの値：全部消えている時
-	float dissolveHidden = 1.0f;
+	// 砕けた破片が消える時に地面へ沈む深さ
+	float shatterSinkDepth = 1.5f;
 
 	// -- 見た目 --
 	// 色で状態を表すか（本番のモデルは氷で表すのでオフ）
@@ -318,6 +323,8 @@ public:
 	float GetRushRadius() const override { return param_->bodyRadius; }
 	// 突進が当たったら砕ける
 	void OnRushHit() override { BreakFreeze(); }
+	// 凍結が解けるまでの残り時間の割合
+	float GetRushTimeRate() const override { return (param_->freezeDuration > 0.0f) ? (std::max)(freezeTimer_ / param_->freezeDuration, 0.0f) : 0.0f; }
 
 private:
 	// どっちの手か
@@ -435,6 +442,8 @@ private:
 	float frozenIceFadeTime_ = 1.0f;
 	// 消える途中か
 	bool isFrozenIceLeaving_ = false;
+	// 消え始めた時の氷の位置・大きさ（ここから縮む・沈む）
+	Transform frozenIceLeaveTransform_{};
 
 	// -- ステージ --
 	// ステージ（円）の中心
@@ -458,6 +467,11 @@ private:
 	void UpdateStun(float deltaTime);
 	// 登場
 	void UpdateAppearance(float deltaTime);
+
+	// 射撃（指鉄砲）の攻撃か
+	bool IsShotAction() const;
+	// プレイヤーの方へ回る（左右の向きだけ）
+	void TurnToPlayer(float deltaTime);
 
 	// -- 攻撃ごとの処理 --
 	void UpdateSlam(float deltaTime);
@@ -497,6 +511,8 @@ private:
 
 	// プレイヤーの位置（地面の高さ）
 	Vector3 GetPlayerGroundPos() const;
+	// 弾が出る位置（手の向きと大きさに合わせて指先へずらす）
+	Vector3 GetMuzzlePos() const;
 
 	// 弾が当たった
 	void OnCollision(const GameEngine::CollisionResult& result);
@@ -514,6 +530,4 @@ private:
 	void DrawIce();
 	// 氷のマテリアルを付ける
 	void SetupIceComponent(GameEngine::ModelComponent& component, GameEngine::IceMaterial& material);
-	// 見え具合(0~1)をディゾルブの値にする
-	float ToDissolve(float visibility) const;
 };

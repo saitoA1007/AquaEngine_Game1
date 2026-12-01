@@ -19,4 +19,7 @@ public:
 
 	// 突進が当たった
 	virtual void OnRushHit() = 0;
+
+	// 突進できる残り時間の割合（1で凍ったばかり、0で解ける。表示に使う）
+	virtual float GetRushTimeRate() const { return 1.0f; }
 };

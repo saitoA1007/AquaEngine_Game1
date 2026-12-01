@@ -223,6 +223,7 @@ bool BossHand::BreakFreeze() {
 		isFrozenIceLeaving_ = true;
 		frozenIceTimer_ = param_->shatterShowTime;
 		frozenIceFadeTime_ = param_->shatterFadeTime;
+		frozenIceLeaveTransform_ = frozenIce_->worldTransform_.transform_;
 	}
 
 	// 大ダメージ（気絶のログより先に出す）
@@ -280,6 +281,11 @@ void BossHand::UpdateIdle(float deltaTime) {
 
 void BossHand::UpdateAttack(float deltaTime) {
 	stepTimer_ += deltaTime;
+
+	// 指鉄砲の間はプレイヤーを見続ける（戻り始めたらやめる）
+	if (IsShotAction() && step_ != AttackStep::kReturn) {
+		TurnToPlayer(deltaTime);
+	}
 
 	// 始まるまで待つ
 	if (step_ == AttackStep::kWait) {
@@ -361,6 +367,24 @@ void BossHand::UpdateAppearance(float deltaTime) {
 	}
 
 	// 降りきっても、ボスの演出が終わるまでは待機位置で止まったまま（揺れない）
+}
+
+bool BossHand::IsShotAction() const {
+	return actionType_ == HandActionType::kShotHoming || actionType_ == HandActionType::kShot || actionType_ == HandActionType::kPairShot;
+}
+
+void BossHand::TurnToPlayer(float deltaTime) {
+	if (!player_) { return; }
+
+	// プレイヤーの方の角度（指先のずれを補正する）
+	Vector3 dir = BossUtility::DirectionXZ(GetPos(), player_->GetPos());
+	float targetRotateY = BossUtility::DirectionToRotateY(dir) + param_->shotYawOffset;
+
+	// 近い方から回る
+	float& rotateY = modelComponent_.worldTransform_.transform_.rotate.y;
+	float diff = BossUtility::WrapAngle(targetRotateY - rotateY);
+	float t = (std::min)(param_->shotTurnSpeed * deltaTime, 1.0f);
+	rotateY += diff * t;
 }
 
 void BossHand::EndAppearance() {
@@ -516,8 +540,9 @@ void BossHand::UpdateShotHoming(float deltaTime) {
 		// 時間差で撃つ
 		shotTimer_ -= deltaTime;
 		if (shotTimer_ <= 0.0f) {
-			Vector3 dir = BossUtility::DirectionXZ(GetPos(), GetPlayerGroundPos());
-			FireBullet(GetPos(), dir, param_->homingShotSpeed, 0.0f, false, param_->homingShotTurnSpeed, param_->homingShotTime);
+			Vector3 muzzle = GetMuzzlePos();
+			Vector3 dir = BossUtility::DirectionXZ(muzzle, GetPlayerGroundPos());
+			FireBullet(muzzle, dir, param_->homingShotSpeed, 0.0f, false, param_->homingShotTurnSpeed, param_->homingShotTime);
 
 			shotIndex_++;
 			shotTimer_ = param_->homingShotInterval;
@@ -555,8 +580,9 @@ void BossHand::UpdateShot(float deltaTime) {
 		// ポポポポポンと時間差で並べる
 		shotTimer_ -= deltaTime;
 		if (shotIndex_ < count && shotTimer_ <= 0.0f) {
-			// プレイヤーの方を中心に扇状に並べる
-			Vector3 toPlayer = BossUtility::DirectionXZ(GetPos(), GetPlayerGroundPos());
+			// プレイヤーの方を中心に扇状に並べる（中心は指先）
+			Vector3 muzzle = GetMuzzlePos();
+			Vector3 toPlayer = BossUtility::DirectionXZ(muzzle, GetPlayerGroundPos());
 			float baseAngle = std::atan2(toPlayer.x, toPlayer.z);
 			float ratio = (count == 1) ? 0.5f : static_cast<float>(shotIndex_) / static_cast<float>(count - 1);
 			float angle = baseAngle + (ratio - 0.5f) * param_->shotSpreadAngle;
@@ -564,7 +590,7 @@ void BossHand::UpdateShot(float deltaTime) {
 
 			// 最後の弾が出てから同時に発射されるように待ち時間をずらす
 			float waitTime = static_cast<float>(count - 1 - shotIndex_) * param_->shotSpawnInterval + param_->shotReleaseDelay;
-			FireBullet(GetPos() + offset, toPlayer, param_->shotSpeed, waitTime, true, 0.0f, 0.0f);
+			FireBullet(muzzle + offset, toPlayer, param_->shotSpeed, waitTime, true, 0.0f, 0.0f);
 
 			shotIndex_++;
 			shotTimer_ = param_->shotSpawnInterval;
@@ -666,8 +692,9 @@ void BossHand::UpdatePairShot(float deltaTime) {
 		// 撃つ瞬間のプレイヤーを狙う（追尾しない）
 		shotTimer_ -= deltaTime;
 		if (shotTimer_ <= 0.0f) {
-			Vector3 dir = BossUtility::DirectionXZ(GetPos(), GetPlayerGroundPos());
-			FireBullet(GetPos(), dir, param_->pairShotSpeed, 0.0f, false, 0.0f, 0.0f);
+			Vector3 muzzle = GetMuzzlePos();
+			Vector3 dir = BossUtility::DirectionXZ(muzzle, GetPlayerGroundPos());
+			FireBullet(muzzle, dir, param_->pairShotSpeed, 0.0f, false, 0.0f, 0.0f);
 
 			shotIndex_++;
 			shotTimer_ = param_->pairShotInterval;
@@ -736,7 +763,8 @@ void BossHand::EnterFreeze() {
 		isFrozenIceVisible_ = true;
 		isFrozenIceBroken_ = false;
 		isFrozenIceLeaving_ = false;
-		frozenIce_->iceMaterial_.materialData_->dissolveThreshold = ToDissolve(1.0f);
+		// 前に沈めた分を戻す
+		frozenIce_->SetGroundHeight(param_->groundHeight);
 	}
 }
 
@@ -746,6 +774,7 @@ void BossHand::Thaw() {
 		isFrozenIceLeaving_ = true;
 		frozenIceTimer_ = param_->thawFadeTime;
 		frozenIceFadeTime_ = param_->thawFadeTime;
+		frozenIceLeaveTransform_ = frozenIce_->worldTransform_.transform_;
 	}
 
 	// 自然に解けたらゲージは空に戻る
@@ -800,6 +829,25 @@ void BossHand::SetAttackHit(bool isActive, float radius) {
 	if (isActive) {
 		attackCollider_.SetRadius(radius);
 	}
+}
+
+Vector3 BossHand::GetMuzzlePos() const {
+	// 手の大きさを掛ける（左右の手で横は反対にする）
+	float scale = param_->scale;
+	float localX = param_->muzzleOffset.x * sideSign_ * scale;
+	float localY = param_->muzzleOffset.y * scale;
+	float localZ = param_->muzzleOffset.z * scale;
+
+	// 手の向き（y軸回転）に合わせて回す
+	float rotateY = modelComponent_.worldTransform_.transform_.rotate.y;
+	float sinY = std::sin(rotateY);
+	float cosY = std::cos(rotateY);
+	const Vector3& pos = GetPos();
+	return {
+		pos.x + localX * cosY + localZ * sinY,
+		pos.y + localY,
+		pos.z - localX * sinY + localZ * cosY
+	};
 }
 
 void BossHand::FireBullet(const Vector3& position, const Vector3& direction, float speed, float waitTime, bool isAimOnRelease, float homingTurnSpeed, float homingTime) {
@@ -927,14 +975,17 @@ void BossHand::UpdateIce(float deltaTime) {
 	};
 	ice1Visibility_ = approach(ice1Visibility_, ice1Target);
 	ice2Visibility_ = approach(ice2Visibility_, ice2Target);
-	iceMaterial_.materialData_->dissolveThreshold = ToDissolve(ice1Visibility_);
-	ice2Material_.materialData_->dissolveThreshold = ToDissolve(ice2Visibility_);
 
-	// 手と同じ位置・回転・大きさ
-	for (ModelComponent* ice : { ice1Component_.get(), ice2Component_.get() }) {
-		if (!ice) { continue; }
-		ice->worldTransform_.transform_ = handTransform;
-		ice->Update();
+	// 手と同じ位置・回転で、見え具合に合わせて大きさを変える（0から出てきて、0へ縮んで消える）
+	if (ice1Component_) {
+		ice1Component_->worldTransform_.transform_ = handTransform;
+		ice1Component_->worldTransform_.transform_.scale = handTransform.scale * BossUtility::EaseOutCubic(ice1Visibility_);
+		ice1Component_->Update();
+	}
+	if (ice2Component_) {
+		ice2Component_->worldTransform_.transform_ = handTransform;
+		ice2Component_->worldTransform_.transform_.scale = handTransform.scale * BossUtility::EaseOutCubic(ice2Visibility_);
+		ice2Component_->Update();
 	}
 
 	// -- 凍結時の氷 --
@@ -944,11 +995,22 @@ void BossHand::UpdateIce(float deltaTime) {
 			frozenIce_->worldTransform_.transform_ = handTransform;
 		}
 
-		// 消える途中なら、最後の少しの時間で溶かす
+		// 消える途中なら、最後の少しの時間で消していく
 		if (isFrozenIceLeaving_) {
 			frozenIceTimer_ -= deltaTime;
 			float visibility = (frozenIceFadeTime_ > 0.0f) ? (std::clamp)(frozenIceTimer_ / frozenIceFadeTime_, 0.0f, 1.0f) : 0.0f;
-			frozenIce_->iceMaterial_.materialData_->dissolveThreshold = ToDissolve(visibility);
+			// ゆっくり始めて最後に速く消える
+			float t = BossUtility::EaseInCubic(1.0f - visibility);
+			Transform& iceTransform = frozenIce_->worldTransform_.transform_;
+			if (isFrozenIceBroken_) {
+				// 砕けた破片は地面に沈んでいく（破片が地面で止まらないように、地面も一緒に下げる）
+				float sink = param_->shatterSinkDepth * t;
+				iceTransform.translate.y = frozenIceLeaveTransform_.translate.y - sink;
+				frozenIce_->SetGroundHeight(param_->groundHeight - sink);
+			} else {
+				// 砕かれずに解けた氷はその場で縮む
+				iceTransform.scale = frozenIceLeaveTransform_.scale * (1.0f - t);
+			}
 			if (frozenIceTimer_ <= 0.0f) {
 				isFrozenIceVisible_ = false;
 				isFrozenIceLeaving_ = false;
@@ -980,6 +1042,3 @@ void BossHand::SetupIceComponent(GameEngine::ModelComponent& component, GameEngi
 	component.SetInstanceMask(static_cast<uint32_t>(RayInstanceMask::kRayMaskIce));
 }
 
-float BossHand::ToDissolve(float visibility) const {
-	return BossUtility::Lerp(param_->dissolveHidden, param_->dissolveVisible, visibility);
-}

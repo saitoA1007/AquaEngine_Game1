@@ -4,6 +4,7 @@
 #include <random>
 #include "Animator.h"
 #include <vector>
+#include <algorithm>
 #include "IGameObject.h"
 #include "ModelComponent.h"
 #include "Collider.h"
@@ -114,6 +115,8 @@ public:
 	Vector3 GetMovieLookTarget() const;
 	// カメラに写す相手を集める（第1フェーズは動ける手、第2フェーズは本体）
 	void GetCameraTargets(std::vector<Vector3>& targets) const;
+	// 雄たけびの強さ(0~1。手が開く・カメラが引くのと同時に始まる。カメラの揺れと画面のぼかしに使う)
+	float GetRoarRate() const;
 	// 時間の速さをボスが動かしているか（その間はプレイヤーのヒットストップは触らない）
 	bool IsControllingTimeScale() const { return state_ == State::kSecondPhaseMovie && movieStep_ == MovieStep::kSlow; }
 
@@ -131,6 +134,8 @@ public:
 	float GetRushRadius() const override { return bodyRadius_; }
 	// 突進が当たったら砕ける
 	void OnRushHit() override { BreakFreeze(); }
+	// 凍結が解けるまでの残り時間の割合
+	float GetRushTimeRate() const override { return (freezeDuration_ > 0.0f) ? (std::max)(freezeTimer_ / freezeDuration_, 0.0f) : 0.0f; }
 
 private:
 	// メンバ関数
@@ -184,6 +189,9 @@ private:
 	/// 演出の段階を変える
 	/// </summary>
 	void ChangeMovieStep(MovieStep step);
+
+	// 雄たけびの時間を進める（手が開き始めてから）
+	void UpdateRoar(float deltaTime);
 
 	// 本体を見せるか（第1フェーズは見せない）
 	bool IsBodyVisible() const;
@@ -260,9 +268,6 @@ private:
 	/// 凍結の氷を描画
 	/// </summary>
 	void DrawIce();
-
-	// 見え具合(0~1)をディゾルブの値にする
-	float ToDissolve(float visibility) const;
 
 	// プレイヤーの位置（地面の高さ）
 	Vector3 GetPlayerGroundPos() const;
@@ -406,6 +411,14 @@ private:
 	float openDelay_ = 0.3f;
 	// 手が開く・カメラが引くのにかける時間
 	float openTime_ = 0.6f;
+	// 雄たけびの長さ
+	float roarTime_ = 1.2f;
+	// 雄たけびが一番強くなるまでの時間
+	float roarAttackTime_ = 0.08f;
+	// 雄たけびの経過時間
+	float roarTimer_ = 0.0f;
+	// 第2フェーズの演出中の向き（カメラの方を向く。ラジアン）
+	float movieRotateY_ = 3.14159265f;
 
 	// -- 演出 --
 	// 演出の段階
@@ -566,10 +579,10 @@ private:
 	float thawFadeTime_ = 0.5f;
 	// 段階1・2の氷が出る・消える時間
 	float stageIceFadeTime_ = 0.2f;
-	// ディゾルブの値：全部見えている時
-	float dissolveVisible_ = 0.0f;
-	// ディゾルブの値：全部消えている時
-	float dissolveHidden_ = 1.0f;
+	// 砕けた破片が消える時に地面へ沈む深さ
+	float shatterSinkDepth_ = 2.0f;
+	// 消え始めた時の氷の位置・大きさ（ここから縮む・沈む）
+	Transform frozenIceLeaveTransform_{};
 
 	// -- 死亡 --
 	// 死亡演出の時間

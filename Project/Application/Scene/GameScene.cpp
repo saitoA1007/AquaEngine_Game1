@@ -68,15 +68,23 @@ GameScene::GameScene() {
 
 	// プレイヤーに突進の相手を教える
 	player_->SetBoss(boss_);
-	player_->SetRushMarkerModels(bossModels.rangeCircle, bossModels.rangeRect);
 
 	// カメラの演出
-	cameraDirector_ = std::make_unique<CameraDirector>(player_, boss_);
+	cameraDirector_ = std::make_unique<CameraDirector>(player_, boss_, postEffectManager_);
+
+	// 登場演出のパーティクル（板ポリに丸い画像を貼る）
+	auto* particleModel = modelManager_->GetNameByModel("plane.obj");
+	bossMovieEffect_ = std::make_unique<BossMovieEffect>(boss_, gameObjectManager_, textureManager_, particleModel);
 
 	// UIを生成（白い画像に色を付けて使う）
 	uint32_t whiteGH = textureManager_->GetHandleByName("white2x2.png");
 	bossHud_ = gameObjectManager_->AddObject<BossHudUI>(boss_, whiteGH);
 	playerHp_ = gameObjectManager_->AddObject<HpContainer>("PlayerHp", whiteGH);
+
+	// 突進できる時の表示
+	uint32_t rushSpaceGH = textureManager_->GetHandleByName("RushButton_Space.png");
+	uint32_t rushRBGH = textureManager_->GetHandleByName("RushButton_RB.png");
+	rushPrompt_ = gameObjectManager_->AddObject<RushPromptUI>(player_, mainCamera_.get(), whiteGH, rushSpaceGH, rushRBGH);
 	playerHp_->SetMaxHp(player_->GetMaxHp());
 	playerHp_->SetCurrentHp(player_->GetHp());
 
@@ -114,6 +122,8 @@ void GameScene::Update() {
 	UpdateFollowCamera();
 	// 追従カメラに演出を足す
 	cameraDirector_->Update(mainCamera_.get());
+	// 登場演出のパーティクル
+	bossMovieEffect_->Update();
 
 	// 演出中はプレイヤーを動かさない
 	player_->SetCanControl(!boss_->IsMovie());

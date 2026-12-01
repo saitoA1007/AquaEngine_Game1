@@ -12,9 +12,11 @@
 
 using namespace GameEngine;
 
-CameraDirector::CameraDirector(const Player* player, const Boss* boss) {
+CameraDirector::CameraDirector(const Player* player, const Boss* boss, GameEngine::PostEffectManager* postEffectManager) {
 	player_ = player;
 	boss_ = boss;
+
+	postEffectManager_ = postEffectManager;
 
 	// 調整用の値を登録
 	RegisterParam();
@@ -39,6 +41,10 @@ void CameraDirector::Update(GameEngine::Camera* camera) {
 	if (movieWeight_ > 0.0f) {
 		pose = LerpPose(pose, CalcMoviePose(), movieWeight_);
 	}
+
+	// 雄たけび（カメラの揺れと画面のぼかし）
+	ApplyRoarShake(pose);
+	UpdateRoarBlur();
 
 	camera->transform_.translate = pose.translate;
 	camera->transform_.rotate = pose.rotate;
@@ -242,6 +248,38 @@ void CameraDirector::UpdateMovieWeight(float deltaTime) {
 	isFirstFrame_ = false;
 }
 
+void CameraDirector::ApplyRoarShake(Pose& pose) {
+	float roar = boss_->GetRoarRate();
+	if (roar <= 0.0f) { return; }
+
+	// 毎フレームばらばらにずらす
+	std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+	float amount = roarShakeAmount_ * roar;
+	pose.translate.x += dist(randomEngine_) * amount;
+	pose.translate.y += dist(randomEngine_) * amount;
+	pose.translate.z += dist(randomEngine_) * amount;
+}
+
+void CameraDirector::UpdateRoarBlur() {
+	if (!postEffectManager_) { return; }
+
+	// 画面のぼかしのノードを探す（無ければぼかさない）
+	IPostEffect* blurVertical = postEffectManager_->GetPostEffect<IPostEffect>(screenBlurVerticalName_);
+	IPostEffect* blurHorizontal = postEffectManager_->GetPostEffect<IPostEffect>(screenBlurHorizontalName_);
+	if (!blurVertical || !blurHorizontal) { return; }
+
+	float roar = boss_->GetRoarRate();
+	bool isActive = roar > 0.0f;
+	blurVertical->SetIsActive(isActive);
+	blurHorizontal->SetIsActive(isActive);
+	if (!isActive) { return; }
+
+	// ぼかしの強さ（標準偏差）を変える。エンジンに専用の関数が無いので、読み込みの関数で渡す
+	nlohmann::json params = { { "sd", roarBlurStrength_ * roar } };
+	blurVertical->LoadParams(params);
+	blurHorizontal->LoadParams(params);
+}
+
 Vector3 CameraDirector::LookAtRotate(const Vector3& from, const Vector3& to) {
 	Vector3 diff = { to.x - from.x, to.y - from.y, to.z - from.z };
 	float horizontal = std::sqrt(diff.x * diff.x + diff.z * diff.z);
@@ -300,6 +338,8 @@ void CameraDirector::RegisterParam() {
 	debugParame_.Register("CameraOffset", movieCameraOffset_, index++, subGroup);
 	debugParame_.Register("CameraOffsetOpen", movieCameraOffsetOpen_, index++, subGroup);
 	debugParame_.Register("BlendInTime", movieBlendInTime_, index++, subGroup);
+	debugParame_.Register("RoarShakeAmount", roarShakeAmount_, index++, subGroup);
+	debugParame_.Register("RoarBlurStrength", roarBlurStrength_, index++, subGroup);
 
 	debugParame_.Apply();
 }

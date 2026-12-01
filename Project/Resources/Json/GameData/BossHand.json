@@ -24,7 +24,7 @@
         "Common": {
             "ArenaMargin": 1.5,
             "AttackRadius": 1.2000000476837158,
-            "BodyRadius": 2.130000114440918,
+            "BodyRadius": 2.359999895095825,
             "BulletLifeTime": 5.0,
             "BulletScale": 0.4000000059604645,
             "FloatAmplitude": 0.30000001192092896,
@@ -37,8 +37,15 @@
                 0.0,
                 -2.0
             ],
+            "MuzzleOffset": [
+                0.0,
+                0.0,
+                3.0
+            ],
             "ReturnTime": 0.6000000238418579,
-            "Scale": 1.0,
+            "Scale": 1.399999976158142,
+            "ShotTurnSpeed": 15.0,
+            "ShotYawOffset": 0.0,
             "SwayDepth": 1.0,
             "SwaySpeed": 0.6000000238418579,
             "SwayWidth": 2.0
@@ -48,6 +55,7 @@
             "PairAttackInterval": 2.0,
             "PairAttackRate": 0.4000000059604645,
             "PairModeSoloInterval": 1.5,
+            "SideGap": 2.0,
             "SoloModeInterval": 1.0
         },
         "Freeze": {
@@ -96,6 +104,7 @@
             "FadeTime": 1.0,
             "Radius": 6.0,
             "ShowTime": 3.0,
+            "SinkDepth": 1.5,
             "StageIceFadeTime": 0.20000000298023224,
             "ThawFadeTime": 0.5
         },

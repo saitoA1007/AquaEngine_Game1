@@ -12,7 +12,6 @@
 
 #include <memory>
 #include "Application/Player/IRushTarget.h"
-#include "Application/Boss/Attack/AttackRangeIndicator.h"
 
 class Boss;
 
@@ -51,15 +50,12 @@ public:
 	/// </summary>
 	void SetAnimations(const std::map<std::string, AnimationData>* animations);
 
-	/// <summary>
-	/// 突進のマーカーに使うモデルを設定
-	/// </summary>
-	void SetRushMarkerModels(GameEngine::Model* circleModel, GameEngine::Model* rectModel);
-
 	// 突進中か
 	bool IsRushing() const { return rushState_ != RushState::kNone; }
+	// 今狙える相手（いなければnullptr）
+	const IRushTarget* GetRushTarget() const { return rushTarget_; }
 	// 無敵か（溜めと突進中、被弾後しばらくは無敵）
-	bool IsInvincible() const { return rushState_ == RushState::kWindup || rushState_ == RushState::kRush || damageInvincibleTimer_ > 0.0f; }
+	bool IsInvincible() const { return IsRushing() || damageInvincibleTimer_ > 0.0f; }
 
 	// HPを取得
 	int32_t GetHp() const { return hp_; }
@@ -188,20 +184,6 @@ private:
 	// スローの強さ（時間の速さ）
 	float slowTimeScale_ = 0.2f;
 
-	// -- 突進のマーカー --
-	// 相手の足元のリング
-	std::unique_ptr<AttackRangeIndicator> rushRingMarker_;
-	// 相手までの線
-	std::unique_ptr<AttackRangeIndicator> rushLineMarker_;
-	// リングの大きさ（相手の大きさに対する倍率）
-	float rushRingScale_ = 1.6f;
-	// 線の太さ
-	float rushLineWidth_ = 0.25f;
-	// マーカーの色
-	Vector4 rushMarkerColor_ = { 0.3f,1.0f,0.9f,0.5f };
-	// マーカーの点滅用
-	float rushMarkerTimer_ = 0.0f;
-
 
 	// -- ステージ --
 	// ステージ（円）の中心
@@ -255,8 +237,6 @@ private:
 	void UpdateRush();
 	// ヒットストップの更新
 	void UpdateHitStop();
-	// 突進のマーカーの更新
-	void UpdateRushMarker();
 
 	// ステージ（円）の外に出ないように押し戻す
 	void ClampToArena();
