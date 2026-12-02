@@ -68,6 +68,11 @@ private:
 	/// </summary>
 	void UpdateFollowCamera();
 
+	/// <summary>
+	/// 平行光源に調整用の値を入れる
+	/// </summary>
+	void ApplySceneLight();
+
 private: // シーン機能
 
 	// -- メインカメラ --
@@ -82,6 +87,15 @@ private: // シーン機能
 	bool isAutoLookAt_ = true;
 	// パラメータ機能
 	GameEngine::DebugParameter debugParame_{ "FollowCamera" };
+
+	// -- 平行光源（hierarchyの SceneLight でいじる） --
+	GameEngine::DebugParameter lightParame_{ "SceneLight" };
+	// 向き（光が進む方向）
+	Vector3 lightDirection_ = { 0.0f,-1.0f,0.0f };
+	// 強さ
+	float lightIntensity_ = 0.9f;
+	// 色
+	Vector4 lightColor_ = { 1.0f,1.0f,1.0f,1.0f };
 	// カメラの演出（突進のズーム、登場・第2フェーズ演出）
 	std::unique_ptr<CameraDirector> cameraDirector_;
 	// 登場演出のパーティクル

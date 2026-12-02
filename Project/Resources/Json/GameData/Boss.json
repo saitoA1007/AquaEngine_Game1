@@ -7,14 +7,16 @@
                 0.0
             ],
             "ArenaMargin": 3.0,
-            "ArenaRadius": 52.5,
+            "ArenaRadius": 52.70000076293945,
             "BasePos": [
                 0.0,
                 0.0,
                 10.0
             ],
-            "BodyRadius": 4.420000076293945,
-            "GroundHeight": 2.2200000286102295,
+            "BobAmplitude": 0.4000000059604645,
+            "BobSpeed": 3.950000047683716,
+            "BodyRadius": 6.050000190734863,
+            "GroundHeight": 0.0,
             "MaxHP": 1000.0,
             "Scale": 1.7999999523162842,
             "TurnSpeed": 6.0
@@ -86,7 +88,7 @@
             "CameraReturnTime": 1.0,
             "HandAppearanceHeight": 20.0,
             "HandClosedWidth": 3.359999895095825,
-            "LandHeight": 2.0,
+            "LandHeight": 5.699999809265137,
             "MovieRotateY": 3.1415927410125732,
             "OpenDelay": 0.30000001192092896,
             "OpenTime": 0.6000000238418579,

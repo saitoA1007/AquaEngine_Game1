@@ -127,6 +127,9 @@ void BossHand::Update() {
 	case State::kAppearance:
 		UpdateAppearance(deltaTime);
 		break;
+	case State::kRecover:
+		UpdateRecover(deltaTime);
+		break;
 	default:
 		break;
 	}
@@ -230,9 +233,12 @@ bool BossHand::BreakFreeze() {
 	LogManager::GetInstance().Log("BreakFreeze : HP " + std::to_string(static_cast<int>((std::max)(hp_ - param_->breakDamage, 0.0f))) + " / " + std::to_string(static_cast<int>(param_->maxHp)), (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");
 	TakeDamage(param_->breakDamage);
 
-	// HPが残っていれば氷が解けてまた動き出す
+	// HPが残っていれば、やられのアニメーションが終わってからまた動き出す
 	if (state_ != State::kStun) {
-		Thaw();
+		freezeGauge_.Reset();
+		PlayAnimation("Hit", false, true);
+		state_ = State::kRecover;
+		recoverTimer_ = (currentAnimation_ == "Hit" && currentAnimationData_) ? currentAnimationData_->duration : 0.8f;
 	}
 	return true;
 }
@@ -779,6 +785,15 @@ void BossHand::Thaw() {
 
 	// 自然に解けたらゲージは空に戻る
 	freezeGauge_.Reset();
+	// 氷が溶けきるまではその場で止まる
+	state_ = State::kRecover;
+	recoverTimer_ = param_->thawFadeTime;
+}
+
+void BossHand::UpdateRecover(float deltaTime) {
+	// 時間が来たら待機位置へ戻ってまた動き出す
+	recoverTimer_ -= deltaTime;
+	if (recoverTimer_ > 0.0f) { return; }
 	state_ = State::kAttack;
 	BeginReturn();
 }

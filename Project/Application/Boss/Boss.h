@@ -127,7 +127,7 @@ public:
 
 	// -- 突進で割られる側 --
 	// 凍っていて、まだ砕かれてなければ突進できる
-	bool CanRush() const override { return state_ == State::kFreeze && !isBreakFreeze_; }
+	bool CanRush() const override { return state_ == State::kFreeze && !isBreakFreeze_ && !isThawWaiting_; }
 	// 突進先の位置
 	Vector3 GetRushPosition() const override { return GetPos(); }
 	// 体の大きさ
@@ -228,6 +228,11 @@ private:
 	/// 凍結する
 	/// </summary>
 	void EnterFreeze();
+
+	/// <summary>
+	/// 凍結を終えて待機に戻る
+	/// </summary>
+	void EndFreeze();
 
 	/// <summary>
 	/// 何かに当たった
@@ -405,6 +410,12 @@ private:
 	Vector3 movieStartPos_ = { 0.0f,0.0f,0.0f };
 	// 第2フェーズで本体がいる高さ（地面から）
 	float landHeight_ = 2.0f;
+	// 第2フェーズでふわふわする揺れ幅
+	float bobAmplitude_ = 0.3f;
+	// 第2フェーズでふわふわする速さ
+	float bobSpeed_ = 1.5f;
+	// ふわふわ用の時間（凍っている間は進めない）
+	float bobTimer_ = 0.0f;
 	// 登場で降りてくる時の手の開き具合（真ん中から片手までの距離）
 	float handClosedWidth_ = 1.5f;
 	// 降りきってから、手が開く・カメラが引くまでの時間
@@ -540,6 +551,14 @@ private:
 	FreezeGauge::Param freezeParam_;
 	// 凍結の残り時間
 	float freezeTimer_ = 0.0f;
+	// 自然に解けた後、氷が溶けきるのを待っているか（その間は動かない）
+	bool isThawWaiting_ = false;
+	// 溶けきるまでの残り時間
+	float thawWaitTimer_ = 0.0f;
+	// やられのアニメーションを再生中か
+	bool isHitAnimation_ = false;
+	// やられのアニメーションの再生時間
+	float hitAnimationTime_ = 0.0f;
 	// 凍結が解けた後の間隔
 	float afterFreezeInterval_ = 1.0f;
 	// 弾1発のダメージ

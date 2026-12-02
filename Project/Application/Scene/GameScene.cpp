@@ -16,7 +16,7 @@ GameScene::GameScene() {
 	InputRegisterCommand();
 
 	// 背景を設定
-	uint32_t skyboxGH = textureManager_->GetHandleByName("qwantani_moon_noon_puresky_1k.dds");
+	uint32_t skyboxGH = textureManager_->GetHandleByName("night_sky_1k.dds");
 	renderQueue_->SetSkyboxTexture(skyboxGH);
 
 	// メインカメラの初期化
@@ -25,9 +25,13 @@ GameScene::GameScene() {
 	// 描画に使用するカメラを設定
 	renderQueue_->SetCamera(mainCamera_.get());
 
-	// ライトを設定
-	auto* light = renderQueue_->GetLightManager();
-	light->directionalLight_->directionalLightData_.intensity = 0.9f;
+	// ライトを設定（値は SceneLight グループで調整する）
+	int lightIndex = 0;
+	lightParame_.Register("Direction", lightDirection_, lightIndex++);
+	lightParame_.Register("Intensity", lightIntensity_, lightIndex++);
+	lightParame_.Register("Color", lightColor_, lightIndex++);
+	lightParame_.Apply();
+	ApplySceneLight();
 
 
 	// プレイヤーを生成
@@ -118,6 +122,9 @@ void GameScene::Update() {
 
 	// エディタで値が変更されたときだけ反映する
 	debugParame_.ApplyIfDirty();
+	// 平行光源も、変えたらすぐ反映する
+	lightParame_.ApplyIfDirty();
+	ApplySceneLight();
 	// 追従カメラ更新
 	UpdateFollowCamera();
 	// 追従カメラに演出を足す
@@ -177,9 +184,26 @@ void GameScene::InputRegisterCommand() {
 
 
 	// 弾を撃つ
-	inputCommand_->RegisterCommand("Shoot", { KeyBinding{ DIK_SPACE, PressType::kPush }, PadButtonBinding{ XINPUT_GAMEPAD_RIGHT_SHOULDER, PressType::kPush } });
+	inputCommand_->RegisterCommand("Shoot", { KeyBinding{ DIK_SPACE, PressType::kPush }, PadButtonBinding{ XINPUT_GAMEPAD_RIGHT_SHOULDER, PressType::kPush }, PadTriggerBinding{ PadSide::kRight, PressType::kPush } });
 	// 凍った相手に突進（押した瞬間だけ。撃ちながら押し直すと突進）
-	inputCommand_->RegisterCommand("Rush", { KeyBinding{ DIK_SPACE, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_RIGHT_SHOULDER, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kTrigger } });
+	inputCommand_->RegisterCommand("Rush", { KeyBinding{ DIK_SPACE, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_RIGHT_SHOULDER, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kTrigger }, PadTriggerBinding{ PadSide::kRight, PressType::kTrigger } });
+}
+
+void GameScene::ApplySceneLight() {
+	auto* light = renderQueue_->GetLightManager();
+
+	// 向きは長さ1にする（0なら真下）
+	Vector3 direction = lightDirection_;
+	float length = std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+	if (length > 0.0001f) {
+		direction = { direction.x / length, direction.y / length, direction.z / length };
+	} else {
+		direction = { 0.0f,-1.0f,0.0f };
+	}
+
+	light->SetDirectionalDirction(direction);
+	light->SetDirectionalIntensity(lightIntensity_);
+	light->SetDirectionalColor(lightColor_);
 }
 
 void GameScene::UpdateFollowCamera() {

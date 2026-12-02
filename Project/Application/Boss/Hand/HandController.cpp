@@ -58,7 +58,7 @@ void HandController::Update(const Vector3& bossPos, bool canAttack) {
 
 void HandController::DrawDebugGui() {
 #ifdef USE_IMGUI
-	const char* stateNames[] = { "Idle", "Attack", "Freeze", "Stun", "Appearance" };
+	const char* stateNames[] = { "Idle", "Attack", "Freeze", "Stun", "Appearance", "Recover" };
 
 	ImGui::Separator();
 	ImGui::Text("Hands");
@@ -142,7 +142,7 @@ void HandController::SelectAttack(float deltaTime) {
 	// 動ける手（凍結中・気絶中じゃない手）を集める
 	std::vector<BossHand*> movableHands;
 	for (BossHand* hand : hands_) {
-		if (!hand->IsFreeze() && !hand->IsStun()) {
+		if (!hand->IsFreeze() && !hand->IsStun() && !hand->IsRecovering()) {
 			movableHands.push_back(hand);
 		}
 	}

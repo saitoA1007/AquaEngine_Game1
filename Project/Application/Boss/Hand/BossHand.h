@@ -237,6 +237,7 @@ public:
 		kFreeze, // 凍結中（突進待ち）
 		kStun,   // 気絶（倒れたまま）
 		kAppearance, // 登場（上から降りてくる）
+		kRecover,    // 立ち直り（やられた後・解けた後、少しの間動かない）
 
 		kCount,
 	};
@@ -301,6 +302,8 @@ public:
 	bool IsStun() const { return state_ == State::kStun; }
 	// 登場中か
 	bool IsAppearance() const { return state_ == State::kAppearance; }
+	// 立ち直り中か
+	bool IsRecovering() const { return state_ == State::kRecover; }
 	// 攻撃の後に待機位置へ戻っているところか
 	bool IsReturning() const { return state_ == State::kAttack && step_ == AttackStep::kReturn; }
 	// 位置を取得
@@ -454,6 +457,8 @@ private:
 	// -- 凍結に関する変数 --
 	// 凍結が解けるまでの時間
 	float freezeTimer_ = 0.0f;
+	// 立ち直るまでの残り時間
+	float recoverTimer_ = 0.0f;
 
 private:
 
@@ -467,6 +472,8 @@ private:
 	void UpdateStun(float deltaTime);
 	// 登場
 	void UpdateAppearance(float deltaTime);
+	// 立ち直り
+	void UpdateRecover(float deltaTime);
 
 	// 射撃（指鉄砲）の攻撃か
 	bool IsShotAction() const;

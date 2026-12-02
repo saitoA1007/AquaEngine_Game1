@@ -164,7 +164,12 @@ void Boss::Update() {
 
 	// 第2フェーズはずっと同じ高さにいる（エディタで変えてもすぐ反映される）
 	if (phase_ == Phase::kSecond && state_ != State::kDestroy) {
-		modelComponent_.worldTransform_.transform_.translate.y = groundHeight_ + landHeight_;
+		// 凍っている間は止める（時間を進めないので、解けたら続きから揺れる）
+		if (state_ != State::kFreeze) {
+			bobTimer_ += FpsCounter::GetGameDeltaTime();
+		}
+		float bob = std::sin(bobTimer_ * bobSpeed_) * bobAmplitude_;
+		modelComponent_.worldTransform_.transform_.translate.y = groundHeight_ + landHeight_ + bob;
 	}
 
 	// 当たり判定を体に合わせる
@@ -181,8 +186,14 @@ void Boss::Update() {
 	UpdateColor();
 
 	// アニメーションを進める（凍っている間は止めて、輪も止める）
-	if (animator_ && state_ != State::kFreeze && !GamePause::IsPaused()) {
-		animator_->ComputeUpdate();
+	if (animator_ && !GamePause::IsPaused()) {
+		if (isHitAnimation_) {
+			// やられは最後まで再生して、最後の形で止める
+			hitAnimationTime_ = (std::min)(hitAnimationTime_ + FpsCounter::GetGameDeltaTime(), animator_->GetMaxTime());
+			animator_->ComputeUpdate(hitAnimationTime_);
+		} else if (state_ != State::kFreeze) {
+			animator_->ComputeUpdate();
+		}
 	}
 
 	// デバッグ表示
@@ -225,6 +236,14 @@ void Boss::BreakFreeze() {
 		frozenIceTimer_ = shatterShowTime_;
 		frozenIceFadeTime_ = shatterFadeTime_;
 		frozenIceLeaveTransform_ = frozenIce_->worldTransform_.transform_;
+	}
+
+	// やられのアニメーション
+	if (animator_ && models_.bossAnimations && models_.bossAnimations->count("Hit")) {
+		animator_->SetAnimationData(&models_.bossAnimations->at("Hit"));
+		animator_->SetIsLoop(false);
+		isHitAnimation_ = true;
+		hitAnimationTime_ = 0.0f;
 	}
 
 	// 大ダメージ
@@ -303,6 +322,15 @@ void Boss::Move() {
 }
 
 void Boss::Freeze() {
+	// 溶けきるのを待っている間は動かない
+	if (isThawWaiting_) {
+		thawWaitTimer_ -= FpsCounter::GetGameDeltaTime();
+		if (thawWaitTimer_ > 0.0f) { return; }
+		isThawWaiting_ = false;
+		EndFreeze();
+		return;
+	}
+
 	freezeTimer_ -= FpsCounter::GetGameDeltaTime();
 	if (freezeTimer_ > 0.0f) { return; }
 
@@ -315,7 +343,22 @@ void Boss::Freeze() {
 		frozenIceTimer_ = thawFadeTime_;
 		frozenIceFadeTime_ = thawFadeTime_;
 		frozenIceLeaveTransform_ = frozenIce_->worldTransform_.transform_;
+		// 溶けきるまでその場で待つ
+		isThawWaiting_ = true;
+		thawWaitTimer_ = thawFadeTime_;
+		return;
 	}
+	EndFreeze();
+}
+
+void Boss::EndFreeze() {
+	// やられのアニメーションから待機に戻す
+	if (isHitAnimation_ && animator_ && models_.bossAnimations && models_.bossAnimations->count("Idle")) {
+		animator_->SetAnimationData(&models_.bossAnimations->at("Idle"));
+		animator_->SetIsLoop(true);
+	}
+	isHitAnimation_ = false;
+
 	isBreakFreeze_ = false;
 	freezeGauge_.Reset();
 	attackInterval_ = afterFreezeInterval_;
@@ -1017,6 +1060,7 @@ void Boss::StartSecondPhase() {
 void Boss::EnterFreeze() {
 	// 攻撃中でもその場で止まる
 	isBreakFreeze_ = false;
+	isThawWaiting_ = false;
 	freezeTimer_ = freezeDuration_;
 	ChangeState(State::kFreeze);
 	LogManager::GetInstance().Log("Freeze", "Boss");
@@ -1161,6 +1205,8 @@ void Boss::RegisterParam() {
 	debugParame_.Register("ArenaRadius", arenaRadius_, index++, subGroup);
 	debugParame_.Register("ArenaMargin", arenaMargin_, index++, subGroup);
 	debugParame_.Register("TurnSpeed", turnSpeed_, index++, subGroup);
+	debugParame_.Register("BobAmplitude", bobAmplitude_, index++, subGroup);
+	debugParame_.Register("BobSpeed", bobSpeed_, index++, subGroup);
 
 	// -- 第1フェーズ・演出 --
 	subGroup = "Phase";
