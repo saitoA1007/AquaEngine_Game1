@@ -44,9 +44,9 @@ public:
 
 public:
 	// 範囲の色
-	Vector4 areaColor_ = { 1.0f,0.15f,0.15f,0.35f };
+	Vector4 areaColor_ = { 1.0f,0.24f,0.94f,0.35f };
 	// 溜まっていく部分の色
-	Vector4 fillColor_ = { 1.0f,0.45f,0.1f,0.7f };
+	Vector4 fillColor_ = { 1.0f,0.55f,0.97f,0.7f };
 	// 地面の高さ
 	float groundHeight_ = 0.0f;
 	// 地面から浮かせる量（地面とのちらつき防止）

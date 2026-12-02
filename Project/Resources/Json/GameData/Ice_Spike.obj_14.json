@@ -24,9 +24,9 @@
         "IsActiveCollider": false,
         "Material": {
             "Color": [
-                0.7,
-                0.9,
-                1.0,
+                0.42,
+                0.43,
+                0.47,
                 1.0
             ],
             "Metalic": 0.0,

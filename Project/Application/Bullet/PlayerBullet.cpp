@@ -18,6 +18,7 @@ PlayerBullet::PlayerBullet(GameEngine::Model* model, const Vector3& position, co
 
 	// 大きさ・回転・位置
 	modelComponent_.worldTransform_.Initialize({ {scale,scale,scale},{0.0f,rotateY,0.0f},position });
+	modelComponent_.materialData_->color = color_;
 
 	// 当たり判定（敵にだけ当たる）
 	collider_.SetRadius(scale);

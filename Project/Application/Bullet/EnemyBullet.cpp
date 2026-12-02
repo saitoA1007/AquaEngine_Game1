@@ -19,7 +19,7 @@ EnemyBullet::EnemyBullet(GameEngine::Model* model, const Player* target, const D
 	// 大きさ・回転・位置
 	float rotateY = BossUtility::DirectionToRotateY(direction_);
 	modelComponent_.worldTransform_.Initialize({ {desc.scale,desc.scale,desc.scale},{0.0f,rotateY,0.0f},desc.position });
-	modelComponent_.materialData_->color = { 1.0f,0.3f,0.6f,1.0f };
+	modelComponent_.materialData_->color = { 1.0f,0.24f,0.94f,1.0f };
 
 	// 当たり判定（プレイヤーにだけ当たる）
 	collider_.SetRadius(desc.scale);

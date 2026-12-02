@@ -5543,10 +5543,10 @@
       "name": "Armor",
       "pbrMetallicRoughness": {
         "baseColorFactor": [
-          0.1599999964237213,
-          0.14000000059604645,
-          0.2199999988079071,
-          1
+          0.23,
+          0.09,
+          0.31,
+          1.0
         ],
         "metallicFactor": 0.699999988079071,
         "roughnessFactor": 0.3799999952316284
@@ -5557,10 +5557,10 @@
       "name": "DarkMetal",
       "pbrMetallicRoughness": {
         "baseColorFactor": [
-          0.05000000074505806,
-          0.04500000178813934,
-          0.07000000029802322,
-          1
+          0.08,
+          0.03,
+          0.12,
+          1.0
         ],
         "metallicFactor": 0.8500000238418579,
         "roughnessFactor": 0.3199999928474426
@@ -5569,9 +5569,9 @@
     {
       "doubleSided": true,
       "emissiveFactor": [
-        0.6000000238418579,
-        0.30000001192092896,
-        1
+        1.0,
+        0.24,
+        0.94
       ],
       "extensions": {
         "KHR_materials_emissive_strength": {
@@ -5581,10 +5581,10 @@
       "name": "Glow",
       "pbrMetallicRoughness": {
         "baseColorFactor": [
-          0.6000000238418579,
-          0.30000001192092896,
-          1,
-          1
+          1.0,
+          0.24,
+          0.94,
+          1.0
         ],
         "metallicFactor": 0,
         "roughnessFactor": 0.5

@@ -84,11 +84,11 @@ private:
 	Vector3 startPosition_ = { 0.0f,0.0f,0.0f };
 
 	// 作動中の色
-	Vector4 armedColor_ = { 1.0f,0.2f,0.2f,1.0f };
+	Vector4 armedColor_ = { 1.0f,0.24f,0.94f,1.0f };
 	// 作動前の色
 	Vector4 armingColor_ = { 0.4f,0.4f,0.4f,1.0f };
 	// 爆発の色
-	Vector4 explosionColor_ = { 1.0f,0.6f,0.2f,1.0f };
+	Vector4 explosionColor_ = { 1.0f,0.6f,0.95f,1.0f };
 
 private:
 
