@@ -10,6 +10,7 @@ enum class BossAttackType {
 	kShockWave,       // ボスが中央z軸奥のほうで衝撃波を出す（どういう感じかは要検討）
 	kThreeExplosion,  // ステージのランダム箇所に3発同時爆発
 	kMine,            // 2つ地雷設置
+	kPillarRain,      // 浮き上がって沈むと同時に柱を降らせる（第2フェーズの最初と、砕かれた後だけ。抽選には入れない）
 
 	kCount,
 };

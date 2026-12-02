@@ -8,6 +8,7 @@
             "Margin": 7.449999809265137,
             "MaxDistance": 150.0,
             "MinDistance": 15.0,
+            "PillarBoxSize": 2.0,
             "PlayerBoxSize": 2.0,
             "Speed": 3.0
         },
@@ -22,9 +23,23 @@
                 0.0,
                 7.840000152587891,
                 -25.0
-            ]
+            ],
+            "RoarBlurStrength": 4.0,
+            "RoarShakeAmount": 0.25
         },
         "Rush": {
+            "BreakZoomTime": 0.4000000059604645,
+            "ChainBlendSpeed": 10.0,
+            "ChainDistance": 42.75,
+            "ChainFollowSpeed": 7.5,
+            "FinalAngleBlendTime": 0.10000000149011612,
+            "FinalFrameMargin": 1.5,
+            "FinalMinDistance": 14.800000190734863,
+            "FinalPitch": 18.649999618530273,
+            "FinalPullBackScale": 1.399999976158142,
+            "FinalPullSpeed": 15.0,
+            "FinalReturnSpeed": 6.0,
+            "FinalYawAngle": 65.3499984741211,
             "FocusRatio": 0.5,
             "PullBackScale": 1.2999999523162842,
             "PullBackSpeed": 15.0,

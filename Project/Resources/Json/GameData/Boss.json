@@ -50,8 +50,8 @@
             "FreezeDuration": 4.0,
             "Gauge": {
                 "DecayDelay": 4.0,
-                "DecaySpeed": 12.0,
-                "HitAmount": 3.5,
+                "DecaySpeed": 8.5,
+                "HitAmount": 5.0,
                 "Max": 100.0,
                 "Stage1Ratio": 0.33000001311302185,
                 "Stage2Ratio": 0.6600000262260437
@@ -136,6 +136,24 @@
             "WanderDistance": 10.0,
             "WanderInterval": 3.0,
             "WanderSpeed": 2.0
+        },
+        "PillarRain": {
+            "ArcHeight": 6.0,
+            "ArmTime": 1.0,
+            "Cooldown": 1.5,
+            "ExplosionActiveTime": 0.30000001192092896,
+            "ExplosionRadius": 3.5,
+            "FlightTime": 0.800000011920929,
+            "FuseTime": 0.6000000238418579,
+            "LandingMarkerRatio": 0.4000000059604645,
+            "LifeTime": 10.0,
+            "RaiseHeight": 3.0,
+            "RecoveryTime": 1.0,
+            "Scale": 0.6000000238418579,
+            "SpinSpeed": 12.0,
+            "SwingTime": 0.15000000596046448,
+            "TriggerRadius": 1.5,
+            "WindupTime": 0.800000011920929
         },
         "SceneName": "Game",
         "Shatter": {

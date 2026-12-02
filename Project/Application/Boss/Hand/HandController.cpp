@@ -3,6 +3,7 @@
 #include "FPSCounter.h"
 #include "ImguiManager.h"
 #include "Application/Player/Player.h"
+#include "Application/Boss/Pillar/PillarManager.h"
 
 #include <vector>
 #include <algorithm>
@@ -46,6 +47,16 @@ void HandController::Update(const Vector3& bossPos, bool canAttack) {
 	for (int i = 0; i < 2; i++) {
 		hands_[i]->SetHomePosition(homes[i]);
 	}
+
+	// 手が砕かれたら、次の攻撃は柱落としにする（片手になっていても）
+	for (BossHand* hand : hands_) {
+		if (hand->ConsumeBroken()) {
+			isPillarAttackPending_ = true;
+		}
+	}
+
+	// 柱落としの柱を落とす
+	UpdatePillarDrop();
 
 	// 攻撃してはいけない時は待つだけ
 	if (!canAttack) {
@@ -97,12 +108,20 @@ void HandController::DrawDebugGui() {
 			hands_[1]->StartAction(HandActionType::kPairShot, handParam_.pairShotInterval * 0.5f);
 		}
 	}
+	if (ImGui::Button("PillarAttack")) { StartPillarAttack(); }
 #endif
 }
 
 void HandController::SetArena(const Vector3& center, float radius) {
 	for (BossHand* hand : hands_) {
 		hand->SetArena(center, radius);
+	}
+}
+
+void HandController::SetPillarManager(PillarManager* pillarManager) {
+	pillarManager_ = pillarManager;
+	for (BossHand* hand : hands_) {
+		hand->SetPillarManager(pillarManager);
 	}
 }
 
@@ -168,6 +187,14 @@ void HandController::SelectAttack(float deltaTime) {
 	// 攻撃の間隔を待つ
 	attackTimer_ -= deltaTime;
 	if (attackTimer_ > 0.0f) {
+		return;
+	}
+
+	// 登場明けと手が砕かれた後は、動ける手で柱を落とす
+	if (isPillarAttackPending_) {
+		isPillarAttackPending_ = false;
+		StartPillarAttack();
+		attackTimer_ = IsPairMode() ? pairAttackInterval_ : soloModeInterval_;
 		return;
 	}
 
@@ -285,6 +312,27 @@ void HandController::StartPairAttack() {
 	}
 }
 
+void HandController::StartPillarAttack() {
+	for (BossHand* hand : hands_) {
+		hand->StartAction(HandActionType::kPillarDrop);
+	}
+	// 手を掲げ終わったら落とす
+	isPillarDropWaiting_ = true;
+	pillarDropTimer_ = handParam_.pillarWindupTime;
+}
+
+void HandController::UpdatePillarDrop() {
+	if (!isPillarDropWaiting_) { return; }
+
+	pillarDropTimer_ -= FpsCounter::GetGameDeltaTime();
+	if (pillarDropTimer_ > 0.0f) { return; }
+
+	isPillarDropWaiting_ = false;
+	if (pillarManager_) {
+		pillarManager_->StartRain();
+	}
+}
+
 float HandController::Random01() {
 	std::uniform_real_distribution<float> dist(0.0f, 1.0f);
 	return dist(randomEngine_);
@@ -382,7 +430,8 @@ void HandController::RegisterParam() {
 	debugParame_.Register("Distance", p.pincerDistance, index++, subGroup);
 	debugParame_.Register("Height", p.pincerHeight, index++, subGroup);
 	debugParame_.Register("WindupTime", p.pincerWindupTime, index++, subGroup);
-	debugParame_.Register("Speed", p.pincerSpeed, index++, subGroup);
+	debugParame_.Register("ActionTime", p.pincerActionTime, index++, subGroup);
+	debugParame_.Register("ContactGap", p.pincerContactGap, index++, subGroup);
 	debugParame_.Register("RecoveryTime", p.pincerRecoveryTime, index++, subGroup);
 
 	// -- 交互射撃 --
@@ -393,6 +442,14 @@ void HandController::RegisterParam() {
 	debugParame_.Register("Interval", p.pairShotInterval, index++, subGroup);
 	debugParame_.Register("Speed", p.pairShotSpeed, index++, subGroup);
 	debugParame_.Register("RecoveryTime", p.pairShotRecoveryTime, index++, subGroup);
+
+	// -- 柱落とし --
+	subGroup = "PillarAttack";
+	index = 0;
+	debugParame_.Register("RaiseHeight", p.pillarRaiseHeight, index++, subGroup);
+	debugParame_.Register("WindupTime", p.pillarWindupTime, index++, subGroup);
+	debugParame_.Register("SwingTime", p.pillarSwingTime, index++, subGroup);
+	debugParame_.Register("RecoveryTime", p.pillarRecoveryTime, index++, subGroup);
 
 	// -- 体力 --
 	subGroup = "Health";

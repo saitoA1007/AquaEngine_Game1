@@ -10,11 +10,19 @@
             "Radius": 52.5
         },
         "Bullet": {
-            "LifeTime": 2.0,
+            "LifeTime": 10.0,
             "Scale": 0.30000001192092896,
             "ShootInterval": 0.20000000298023224,
             "ShootOffset": 1.0,
             "Speed": 20.0
+        },
+        "Chain": {
+            "ChainDamageRate": 0.25,
+            "ChainDashTime": 0.15000000596046448,
+            "ChainSearchDistance": 100.0,
+            "DirectDashTimeScale": 0.699999988079071,
+            "DoubleBreakBonus": 1.5,
+            "FinalDashTimeScale": 0.3499999940395355
         },
         "Health": {
             "BlinkSpeed": 15.0,
@@ -38,12 +46,12 @@
             "RingScale": 1.600000023841858,
             "RiseHeight": 2.0,
             "RushTime": 0.11999999731779099,
-            "SlowHoldTime": 0.15000000596046448,
-            "SlowTime": 0.4000000059604645,
-            "SlowTimeScale": 0.20000000298023224,
+            "SlowHoldTime": 0.3499999940395355,
+            "SlowTime": 0.5,
+            "SlowTimeScale": 0.10999999940395355,
             "StopOffset": 0.5,
             "WindupDistance": 7.0,
-            "WindupTime": 0.4000000059604645
+            "WindupTime": 0.6499999761581421
         },
         "SceneName": "Game",
         "StickDeadZone": 0.25,

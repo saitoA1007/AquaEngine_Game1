@@ -1,0 +1,41 @@
+{
+    "IcePillar": {
+        "Body": {
+            "BreakTime": 0.15000000596046448,
+            "CenterHeight": 2.4200000762939453,
+            "ColliderHeight": 1.1799999475479126,
+            "ColliderRadius": 1.3300000429153442,
+            "HeightScale": 1.5,
+            "IceScale": 1.309999942779541,
+            "ModelHeight": 5.599999904632568,
+            "Scale": 1.399999976158142,
+            "WidthScale": 0.9200000166893005
+        },
+        "Drop": {
+            "DropHeight": 30.0,
+            "DropSpeed": 100.0,
+            "GroundHeight": 0.0,
+            "LandingHitTime": 0.10000000149011612,
+            "LandingRadius": 1.600000023841858,
+            "WarningTime": 0.800000011920929
+        },
+        "Freeze": {
+            "HitsToFreeze": 2,
+            "ThawTime": 25.0
+        },
+        "Manager": {
+            "ArenaCenter": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "ArenaRadius": 50.0,
+            "AvoidRadius": 6.0,
+            "CandidateCount": 10,
+            "DelaySpread": 0.0,
+            "MaxCount": 20,
+            "RainCount": 20
+        },
+        "SceneName": "Game"
+    }
+}

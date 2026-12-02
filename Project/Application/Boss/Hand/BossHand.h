@@ -19,6 +19,7 @@
 #include "Application/Player/IRushTarget.h"
 
 class Player;
+class PillarManager;
 
 // 左右どっちの手か
 enum class HandSide {
@@ -34,6 +35,7 @@ enum class HandActionType {
 	kShot,       // 5連時間差射撃
 	kPincer,     // 挟み撃ち（片手分）
 	kPairShot,   // 交互射撃（片手分）
+	kPillarDrop, // 柱落とし（片手分。手を掲げて振り下ろす）
 
 	kCount,
 };
@@ -149,8 +151,10 @@ struct HandParam {
 	float pincerHeight = 1.0f;
 	// 予兆の時間
 	float pincerWindupTime = 1.0f;
-	// 挟む速さ
-	float pincerSpeed = 30.0f;
+	// 挟む時間（構えてから真ん中でぶつかるまで）
+	float pincerActionTime = 0.25f;
+	// ぶつかった時の、真ん中から手の中心までの距離（見た目で隙間が消えるように合わせる）
+	float pincerContactGap = 1.0f;
 	// 硬直
 	float pincerRecoveryTime = 0.8f;
 
@@ -165,6 +169,16 @@ struct HandParam {
 	float pairShotSpeed = 12.0f;
 	// 硬直
 	float pairShotRecoveryTime = 0.5f;
+
+	// -- 柱落とし --
+	// 手を掲げる高さ
+	float pillarRaiseHeight = 4.0f;
+	// 手を掲げる時間（終わったら柱が落ち始める）
+	float pillarWindupTime = 0.8f;
+	// 振り下ろす時間
+	float pillarSwingTime = 0.15f;
+	// 硬直
+	float pillarRecoveryTime = 1.0f;
 
 	// -- 弾共通 --
 	// 弾の大きさ
@@ -304,6 +318,8 @@ public:
 	bool IsAppearance() const { return state_ == State::kAppearance; }
 	// 立ち直り中か
 	bool IsRecovering() const { return state_ == State::kRecover; }
+	// 砕かれたか（1回聞いたら元に戻る。HandControllerが柱攻撃を出すのに使う）
+	bool ConsumeBroken();
 	// 攻撃の後に待機位置へ戻っているところか
 	bool IsReturning() const { return state_ == State::kAttack && step_ == AttackStep::kReturn; }
 	// 位置を取得
@@ -326,6 +342,11 @@ public:
 	float GetRushRadius() const override { return param_->bodyRadius; }
 	// 突進が当たったら砕ける
 	void OnRushHit() override { BreakFreeze(); }
+	// 次の突進のダメージの倍率
+	void SetRushBonusRate(float rate) override { rushBonusRate_ = rate; }
+
+	// 柱の管理を設定（砕かれた後に柱を落とす）
+	void SetPillarManager(PillarManager* pillarManager) { pillarManager_ = pillarManager; }
 	// 凍結が解けるまでの残り時間の割合
 	float GetRushTimeRate() const override { return (param_->freezeDuration > 0.0f) ? (std::max)(freezeTimer_ / param_->freezeDuration, 0.0f) : 0.0f; }
 
@@ -459,6 +480,12 @@ private:
 	float freezeTimer_ = 0.0f;
 	// 立ち直るまでの残り時間
 	float recoverTimer_ = 0.0f;
+	// 砕かれたことをまだHandControllerに知らせていないか
+	bool isBrokenNotice_ = false;
+	// 柱の管理
+	PillarManager* pillarManager_ = nullptr;
+	// 次の突進のダメージの倍率（使ったら1に戻す）
+	float rushBonusRate_ = 1.0f;
 
 private:
 
@@ -487,6 +514,7 @@ private:
 	void UpdateShot(float deltaTime);
 	void UpdatePincer(float deltaTime);
 	void UpdatePairShot(float deltaTime);
+	void UpdatePillarDrop(float deltaTime);
 	// 待機位置へ戻る
 	void UpdateReturn(float deltaTime);
 
@@ -512,6 +540,8 @@ private:
 	bool IsInArena(const Vector3& pos) const;
 	// ステージの外に出ないように押し戻す
 	void ClampToArena(Vector3& pos) const;
+	// 挟み撃ちの真ん中を、両手の構えがステージに入る所まで内側に寄せる
+	void ClampPincerCenter(Vector3& center) const;
 
 	// 弾を撃つ
 	void FireBullet(const Vector3& position, const Vector3& direction, float speed, float waitTime, bool isAimOnRelease, float homingTurnSpeed, float homingTime);

@@ -28,4 +28,5 @@ enum class CollisionTypeID : uint32_t {
 	kBossHand,     // ボスの手
 	kBossAttack,   // ボスの攻撃（近接・爆発・衝撃波）
 	kMine,         // 地雷の感知範囲
+	kIcePillar,    // 凍らせられる柱
 };

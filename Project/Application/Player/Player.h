@@ -14,6 +14,8 @@
 #include "Application/Player/IRushTarget.h"
 
 class Boss;
+class PillarManager;
+class IcePillar;
 
 class Player : public GameEngine::IGameObject {
 public:
@@ -44,6 +46,27 @@ public:
 	/// 突進の相手を探すボスを設定
 	/// </summary>
 	void SetBoss(Boss* boss) { boss_ = boss; }
+
+	/// <summary>
+	/// 突進で連鎖する柱の管理を設定
+	/// </summary>
+	void SetPillarManager(PillarManager* pillarManager) { pillarManager_ = pillarManager; }
+
+	// 最後の相手（手かボス）へ飛んでいるところか、当たった後のスロー中か（カメラが寄る）
+	// （柱を連鎖した時だけ。柱を使わずに直行した時はfalse）
+	bool IsFinalFocus() const { return isChainFinish_ && (isFinalDash_ || (IsRushing() && hitStopState_ != HitStopState::kNone)); }
+	// 柱を連鎖してから最後の相手へ飛んでいるところか（カメラが少し引く）
+	bool IsChainFinalDash() const { return isChainFinish_ && isFinalDash_; }
+	// 柱を連鎖して最後の相手を砕いた後のスロー中か（カメラがアングルを変えて寄る）
+	bool IsBreakFocus() const { return isChainFinish_ && hitStopState_ != HitStopState::kNone; }
+	// 柱から柱へ飛んでいるところか
+	bool IsChainDash() const { return rushState_ == RushState::kRush && currentPillar_ != nullptr; }
+	// 最後の相手へ飛んだ回数（カメラが新しいカットに切り替えるのに使う）
+	uint32_t GetFinalDashCount() const { return finalDashCount_; }
+	// 最後の相手へ飛ぶ進み具合(0~1。当たった後は1)
+	float GetFinalDashProgress() const;
+	// 突進の相手の今の位置（相手がいなければ突進の相手の位置）
+	Vector3 GetRushTargetPos() const;
 
 	/// <summary>
 	/// アニメーションを設定（待機をループ再生する）
@@ -93,6 +116,10 @@ private:
 
 	// 移動速度
 	float moveSpeed_ = 5.0f;
+	// 押した方向へ回る速さ（1秒に何ラジアン回るか）
+	float turnSpeed_ = 10.0f;
+	// 今のフレームに移動の入力があったか（押している間だけ回る）
+	bool isMoveInput_ = false;
 	// 向きたい角度
 	float targetRotateY_ = 0.0f;
 	// スティックが反応しない範囲（0~1）
@@ -172,6 +199,36 @@ private:
 	// 跳ね返りの時間
 	float knockbackTime_ = 0.35f;
 
+	// -- 柱の連鎖 --
+	// 柱の管理
+	PillarManager* pillarManager_ = nullptr;
+	// 今飛んでいる先の柱（最後の相手へ飛んでいる時はnullptr）
+	IcePillar* currentPillar_ = nullptr;
+	// 最後の相手へ飛んでいるか
+	bool isFinalDash_ = false;
+	// 今の1回の突っ込みにかける時間
+	float currentDashTime_ = 0.12f;
+	// 連鎖した柱の数
+	int32_t chainCount_ = 0;
+	// 2体目へ続けて突っ込んだか（両手を同時に割る）
+	bool isDoubleBreak_ = false;
+	// 柱を連鎖してから最後の相手へ飛んだか（直行の時はfalse）
+	bool isChainFinish_ = false;
+	// 最後の相手へ飛んだ回数
+	uint32_t finalDashCount_ = 0;
+	// 柱から柱へ飛ぶ時間（距離に関係なく一定）
+	float chainDashTime_ = 0.08f;
+	// 連鎖する柱を探す距離
+	float chainSearchDistance_ = 40.0f;
+	// 柱1本ごとに上がるダメージの割合
+	float chainDamageRate_ = 0.25f;
+	// 最後の相手へ飛ぶ時のスローの強さ（時間の速さ）
+	float finalDashTimeScale_ = 0.35f;
+	// 柱を使わずに直行する時のスローの強さ（連鎖の時より控えめ）
+	float directDashTimeScale_ = 0.7f;
+	// 両手を続けて割った時の、2体目のダメージの倍率
+	float doubleBreakBonus_ = 1.5f;
+
 	// -- ヒットストップ --
 	// ヒットストップの状態
 	HitStopState hitStopState_ = HitStopState::kNone;
@@ -235,6 +292,10 @@ private:
 	void StartRush();
 	// 突進の更新
 	void UpdateRush();
+	// 次の行き先を決めて飛び始める（柱があれば柱、無ければ最後の相手）
+	void BeginNextDash(bool canUsePillar);
+	// 最後の相手を割った後、続けて割れるもう1体を探す（無ければnullptr）
+	IRushTarget* FindOtherFrozenTarget() const;
 	// ヒットストップの更新
 	void UpdateHitStop();
 

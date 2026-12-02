@@ -5,6 +5,8 @@
 #include "Application/Player/Player.h"
 #include "Application/Boss/Boss.h"
 #include "Application/Boss/BossUtility.h"
+#include "Application/Boss/Pillar/PillarManager.h"
+#include "Application/Common/GamePause.h"
 
 #include <cmath>
 #include <algorithm>
@@ -82,6 +84,18 @@ void CameraDirector::UpdateFraming(float deltaTime, const Vector3& rotate) {
 		maxZ = (std::max)(maxZ, enemyMaxZ);
 	}
 
+	// 凍った柱も写す（凍っていない柱は入れない。突進中は入れない）
+	if (pillarManager_ && !player_->IsRushing()) {
+		for (const IcePillar* pillar : pillarManager_->GetPillars()) {
+			if (!pillar->IsFrozen()) { continue; }
+			const Vector3& pillarPos = pillar->GetGroundPos();
+			minX = (std::min)(minX, pillarPos.x - pillarBoxSize_);
+			maxX = (std::max)(maxX, pillarPos.x + pillarBoxSize_);
+			minZ = (std::min)(minZ, pillarPos.z - pillarBoxSize_);
+			maxZ = (std::max)(maxZ, pillarPos.z + pillarBoxSize_);
+		}
+	}
+
 	// 余白を足す
 	minX -= frameMargin_;
 	maxX += frameMargin_;
@@ -92,6 +106,25 @@ void CameraDirector::UpdateFraming(float deltaTime, const Vector3& rotate) {
 	Vector3 center = { (minX + maxX) * 0.5f, playerPos.y, (minZ + maxZ) * 0.5f };
 
 	// -- 箱の角が全部画面に入る距離を求める --
+	float bottom = playerPos.y;
+	float top = playerPos.y + frameBoxHeight_;
+	float distance = CalcFitDistance(center, minX, maxX, minZ, maxZ, bottom, top, rotate);
+	distance = (std::max)(distance, frameMinDistance_);
+	distance = (std::min)(distance, frameMaxDistance_);
+
+	// 最初はそのまま、あとはだんだん追いつく
+	if (isFirstFrame_) {
+		frameCenter_ = center;
+		frameDistance_ = distance;
+		return;
+	}
+	frameCenter_.x = Approach(frameCenter_.x, center.x, frameSpeed_, deltaTime);
+	frameCenter_.y = Approach(frameCenter_.y, center.y, frameSpeed_, deltaTime);
+	frameCenter_.z = Approach(frameCenter_.z, center.z, frameSpeed_, deltaTime);
+	frameDistance_ = Approach(frameDistance_, distance, frameSpeed_, deltaTime);
+}
+
+float CameraDirector::CalcFitDistance(const Vector3& center, float minX, float maxX, float minZ, float maxZ, float bottom, float top, const Vector3& rotate) const {
 	Vector3 forward;
 	Vector3 right;
 	Vector3 up;
@@ -101,14 +134,12 @@ void CameraDirector::UpdateFraming(float deltaTime, const Vector3& rotate) {
 	float tanX = tanY * aspectRatio_;
 
 	// 箱の角（下の4つと上の4つ）
-	float bottom = playerPos.y;
-	float top = playerPos.y + frameBoxHeight_;
 	Vector3 corners[8] = {
 		{ minX, bottom, minZ }, { maxX, bottom, minZ }, { minX, bottom, maxZ }, { maxX, bottom, maxZ },
 		{ minX, top, minZ },    { maxX, top, minZ },    { minX, top, maxZ },    { maxX, top, maxZ },
 	};
 
-	float distance = frameMinDistance_;
+	float distance = 0.0f;
 	for (const Vector3& corner : corners) {
 		// 注視点から見た角の位置
 		Vector3 diff = { corner.x - center.x, corner.y - center.y, corner.z - center.z };
@@ -126,18 +157,7 @@ void CameraDirector::UpdateFraming(float deltaTime, const Vector3& rotate) {
 		distance = (std::max)(distance, needX);
 		distance = (std::max)(distance, needY);
 	}
-	distance = (std::min)(distance, frameMaxDistance_);
-
-	// 最初はそのまま、あとはだんだん追いつく
-	if (isFirstFrame_) {
-		frameCenter_ = center;
-		frameDistance_ = distance;
-		return;
-	}
-	frameCenter_.x = Approach(frameCenter_.x, center.x, frameSpeed_, deltaTime);
-	frameCenter_.y = Approach(frameCenter_.y, center.y, frameSpeed_, deltaTime);
-	frameCenter_.z = Approach(frameCenter_.z, center.z, frameSpeed_, deltaTime);
-	frameDistance_ = Approach(frameDistance_, distance, frameSpeed_, deltaTime);
+	return distance;
 }
 
 void CameraDirector::CalcAxes(const Vector3& rotate, Vector3& forward, Vector3& right, Vector3& up) {
@@ -183,20 +203,128 @@ CameraDirector::Pose CameraDirector::ApplyRush(const Pose& follow, float deltaTi
 	// 全員を写す距離に、突進の伸び縮みを掛ける
 	float distance = frameDistance_ * rushDistanceScale_;
 
-	// カメラの向き（追従カメラの回転のまま）
+	// -- 柱から柱へ飛んでいる間は、プレイヤーに寄ってなめらかに追いかける --
+	bool isChainDash = player_->IsChainDash();
+	if (isChainDash && chainShotWeight_ <= 0.001f) {
+		// 今見ている位置から追いかけ始める
+		chainFocus_ = focus;
+	}
+	if (isChainDash) {
+		chainFocus_.x = Approach(chainFocus_.x, playerPos.x, chainFollowSpeed_, deltaTime);
+		chainFocus_.y = Approach(chainFocus_.y, playerPos.y, chainFollowSpeed_, deltaTime);
+		chainFocus_.z = Approach(chainFocus_.z, playerPos.z, chainFollowSpeed_, deltaTime);
+	}
+	chainShotWeight_ = Approach(chainShotWeight_, isChainDash ? 1.0f : 0.0f, chainBlendSpeed_, deltaTime);
+	if (chainShotWeight_ > 0.001f) {
+		focus = BossUtility::Lerp(focus, chainFocus_, chainShotWeight_);
+		distance = BossUtility::Lerp(distance, chainDistance_, chainShotWeight_);
+	}
+
+	// -- 最後の相手へ飛ぶ間は、普段のアングルのままプレイヤーと相手が入るまで少し引く --
+	bool isFinalDash = player_->IsChainFinalDash();
+	if (isFinalDash && player_->GetFinalDashCount() != latchedFinalDashCount_) {
+		// 飛び始めた瞬間に引く画角を決める
+		latchedFinalDashCount_ = player_->GetFinalDashCount();
+		LatchFinalPull(follow.rotate);
+	}
+	finalPullWeight_ = Approach(finalPullWeight_, isFinalDash ? 1.0f : 0.0f, finalPullSpeed_, deltaTime);
+	if (finalPullWeight_ > 0.001f) {
+		focus = BossUtility::Lerp(focus, finalPullCenter_, finalPullWeight_);
+		distance = BossUtility::Lerp(distance, finalPullDistance_, finalPullWeight_);
+	}
+
+	// -- 砕いた瞬間からは、斜め横のアングルに切り替えて相手へ寄る --
+	Vector3 rotate = follow.rotate;
+	bool isBreakFocus = player_->IsBreakFocus();
+	if (isBreakFocus && !wasBreakFocus_) {
+		// 砕いた瞬間にカットを決める
+		LatchBreakShot(follow.rotate, distance);
+		breakTimer_ = 0.0f;
+	}
+	wasBreakFocus_ = isBreakFocus;
+	if (isBreakFocus) {
+		// 決めた時間でカットに切り替える（一時停止中は止めて、角度を見比べられるようにする）
+		if (!GamePause::IsPaused()) {
+			breakTimer_ += deltaTime;
+			float blendTime = (std::max)(finalAngleBlendTime_, 0.001f);
+			finalFocusWeight_ = (std::min)(finalFocusWeight_ + deltaTime / blendTime, 1.0f);
+		}
+	} else {
+		// 終わったら元のカメラへ戻る
+		finalFocusWeight_ = Approach(finalFocusWeight_, 0.0f, finalReturnSpeed_, deltaTime);
+	}
+	if (finalFocusWeight_ > 0.001f) {
+		// 最初に一気に寄って、最後はゆっくり止まる
+		float zoomTime = (std::max)(breakZoomTime_, 0.001f);
+		float zoom = BossUtility::EaseOutCubic(BossUtility::Clamp01(breakTimer_ / zoomTime));
+		float breakDistance = BossUtility::Lerp(breakStartDistance_, finalMinDistance_, zoom);
+
+		focus = BossUtility::Lerp(focus, finalShotTargetPos_, finalFocusWeight_);
+		distance = BossUtility::Lerp(distance, breakDistance, finalFocusWeight_);
+		// 角度は毎フレーム今の値から求める（エディタで変えるとすぐ反映される）
+		Vector3 breakRotate = CalcBreakRotate(follow.rotate);
+		// 角度は近い方から回す
+		rotate.x = follow.rotate.x + BossUtility::WrapAngle(breakRotate.x - follow.rotate.x) * finalFocusWeight_;
+		rotate.y = follow.rotate.y + BossUtility::WrapAngle(breakRotate.y - follow.rotate.y) * finalFocusWeight_;
+	}
+
+	// カメラの向き
 	Vector3 forward;
 	Vector3 right;
 	Vector3 up;
-	CalcAxes(follow.rotate, forward, right, up);
+	CalcAxes(rotate, forward, right, up);
 
 	// 視線がちょうど注視点を通るように、注視点から視線の逆へ下がった位置に置く
 	Pose result = follow;
+	result.rotate = rotate;
 	result.translate = {
 		focus.x - forward.x * distance,
 		focus.y - forward.y * distance,
 		focus.z - forward.z * distance
 	};
 	return result;
+}
+
+void CameraDirector::LatchFinalPull(const Vector3& rotate) {
+	const Vector3& playerPos = player_->GetPos();
+	const Vector3& targetPos = player_->GetRushFocusPos();
+
+	// 飛ぶ方向（砕いた時のアングルに使う）
+	finalDashDir_ = BossUtility::DirectionXZ(playerPos, targetPos);
+
+	// プレイヤーと相手が入る箱
+	float minX = (std::min)(playerPos.x, targetPos.x) - finalFrameMargin_;
+	float maxX = (std::max)(playerPos.x, targetPos.x) + finalFrameMargin_;
+	float minZ = (std::min)(playerPos.z, targetPos.z) - finalFrameMargin_;
+	float maxZ = (std::max)(playerPos.z, targetPos.z) + finalFrameMargin_;
+	float bottom = (std::min)(playerPos.y, targetPos.y) - finalFrameMargin_;
+	float top = (std::max)(playerPos.y, targetPos.y) + finalFrameMargin_;
+	finalPullCenter_ = { (minX + maxX) * 0.5f, (bottom + top) * 0.5f, (minZ + maxZ) * 0.5f };
+	float fitDistance = CalcFitDistance(finalPullCenter_, minX, maxX, minZ, maxZ, bottom, top, rotate);
+	finalPullDistance_ = fitDistance * finalPullBackScale_;
+}
+
+Vector3 CameraDirector::CalcBreakRotate(const Vector3& followRotate) const {
+	float degToRad = BossUtility::Pi() / 180.0f;
+	float dashYaw = BossUtility::DirectionToRotateY(finalDashDir_);
+	// 決めた側へ、今の角度だけ回す（追従カメラの向きの近くに合わせる）
+	float yaw = followRotate.y + BossUtility::WrapAngle(dashYaw + finalYawSide_ * finalYawAngle_ * degToRad - followRotate.y);
+	return { finalPitch_ * degToRad, yaw, followRotate.z };
+}
+
+void CameraDirector::LatchBreakShot(const Vector3& rotate, float currentDistance) {
+	// -- アングル（飛んできた方向を斜め横から見る） --
+	float degToRad = BossUtility::Pi() / 180.0f;
+	float dashYaw = BossUtility::DirectionToRotateY(finalDashDir_);
+	// 飛ぶ方向から左右どちらかへ回した向きのうち、今のカメラに近い方を使う（大回りしないように）
+	// 左右だけここで決めて、角度は毎フレーム CalcBreakRotate で求める
+	float yawA = BossUtility::WrapAngle(dashYaw + finalYawAngle_ * degToRad - rotate.y);
+	float yawB = BossUtility::WrapAngle(dashYaw - finalYawAngle_ * degToRad - rotate.y);
+	finalYawSide_ = (std::abs(yawA) <= std::abs(yawB)) ? 1.0f : -1.0f;
+
+	// 砕いた相手を見て、今の距離から寄っていく
+	finalShotTargetPos_ = player_->GetRushFocusPos();
+	breakStartDistance_ = currentDistance;
 }
 
 CameraDirector::Pose CameraDirector::CalcMoviePose() const {
@@ -318,6 +446,18 @@ void CameraDirector::RegisterParam() {
 	debugParame_.Register("PullBackSpeed", rushPullBackSpeed_, index++, subGroup);
 	debugParame_.Register("ZoomSpeed", rushZoomSpeed_, index++, subGroup);
 	debugParame_.Register("ReturnSpeed", rushReturnSpeed_, index++, subGroup);
+	debugParame_.Register("FinalFrameMargin", finalFrameMargin_, index++, subGroup);
+	debugParame_.Register("FinalMinDistance", finalMinDistance_, index++, subGroup);
+	debugParame_.Register("FinalReturnSpeed", finalReturnSpeed_, index++, subGroup);
+	debugParame_.Register("FinalYawAngle", finalYawAngle_, index++, subGroup);
+	debugParame_.Register("FinalPitch", finalPitch_, index++, subGroup);
+	debugParame_.Register("FinalPullBackScale", finalPullBackScale_, index++, subGroup);
+	debugParame_.Register("FinalAngleBlendTime", finalAngleBlendTime_, index++, subGroup);
+	debugParame_.Register("FinalPullSpeed", finalPullSpeed_, index++, subGroup);
+	debugParame_.Register("BreakZoomTime", breakZoomTime_, index++, subGroup);
+	debugParame_.Register("ChainDistance", chainDistance_, index++, subGroup);
+	debugParame_.Register("ChainFollowSpeed", chainFollowSpeed_, index++, subGroup);
+	debugParame_.Register("ChainBlendSpeed", chainBlendSpeed_, index++, subGroup);
 
 	// -- 全員を写す --
 	subGroup = "Framing";
@@ -325,6 +465,7 @@ void CameraDirector::RegisterParam() {
 	debugParame_.Register("Margin", frameMargin_, index++, subGroup);
 	debugParame_.Register("PlayerBoxSize", playerBoxSize_, index++, subGroup);
 	debugParame_.Register("EnemyBoxSize", enemyBoxSize_, index++, subGroup);
+	debugParame_.Register("PillarBoxSize", pillarBoxSize_, index++, subGroup);
 	debugParame_.Register("BoxHeight", frameBoxHeight_, index++, subGroup);
 	debugParame_.Register("MinDistance", frameMinDistance_, index++, subGroup);
 	debugParame_.Register("MaxDistance", frameMaxDistance_, index++, subGroup);

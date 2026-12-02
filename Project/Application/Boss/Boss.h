@@ -22,6 +22,7 @@
 #include "Application/Player/IRushTarget.h"
 
 class Player;
+class PillarManager;
 
 class Boss : public GameEngine::IGameObject, public IRushTarget {
 public:
@@ -95,6 +96,8 @@ public:
 	float GetMaxHp() const { return maxHp_; }
 	// 凍結ゲージを取得
 	const FreezeGauge& GetFreezeGauge() const { return freezeGauge_; }
+	// 柱の管理を設定（砕かれた後に柱を落とす）
+	void SetPillarManager(PillarManager* pillarManager);
 	// 手の指揮役を取得（突進の対象を探す時に使う）
 	HandController* GetHandController() { return handController_.get(); }
 	// 地面の高さを取得
@@ -134,6 +137,8 @@ public:
 	float GetRushRadius() const override { return bodyRadius_; }
 	// 突進が当たったら砕ける
 	void OnRushHit() override { BreakFreeze(); }
+	// 次の突進のダメージの倍率
+	void SetRushBonusRate(float rate) override { rushBonusRate_ = rate; }
 	// 凍結が解けるまでの残り時間の割合
 	float GetRushTimeRate() const override { return (freezeDuration_ > 0.0f) ? (std::max)(freezeTimer_ / freezeDuration_, 0.0f) : 0.0f; }
 
@@ -213,6 +218,7 @@ private:
 	void UpdateShockWave();
 	void UpdateThreeExplosion();
 	void UpdateMine();
+	void UpdatePillarRain();
 
 	/// <summary>
 	/// 攻撃を終える（次の攻撃までの間隔を入れて待機へ）
@@ -542,6 +548,15 @@ private:
 	float mineCooldown_ = 1.5f;         // 次の攻撃まで
 	float mineThrowInterval_ = 0.2f;    // 1個ずつ投げる間隔
 	float mineThrowHeight_ = 2.0f;      // ボスの位置からどれだけ上から投げるか
+
+	// -- 柱落とし(kPillarRain) --
+	float pillarRaiseHeight_ = 3.0f;     // 浮き上がる高さ
+	float pillarWindupTime_ = 0.8f;      // 溜め（浮き上がる時間）
+	float pillarSwingTime_ = 0.15f;      // 沈む時間（沈み始めと同時に柱が降る）
+	float pillarRecoveryTime_ = 1.0f;    // 硬直
+	float pillarCooldown_ = 1.5f;        // 次の攻撃まで
+	float attackOffsetY_ = 0.0f;         // 攻撃中の高さのずれ（普段の高さに足す）
+	bool isPillarAttackPending_ = false; // 次の攻撃で柱を落とすか（第2フェーズの最初と、砕かれた後）
 	Mine::Param mineParam_;             // 地雷の調整用の値
 
 	// -- 凍結 --
@@ -557,6 +572,10 @@ private:
 	float thawWaitTimer_ = 0.0f;
 	// やられのアニメーションを再生中か
 	bool isHitAnimation_ = false;
+	// 柱の管理
+	PillarManager* pillarManager_ = nullptr;
+	// 次の突進のダメージの倍率（使ったら1に戻す）
+	float rushBonusRate_ = 1.0f;
 	// やられのアニメーションの再生時間
 	float hitAnimationTime_ = 0.0f;
 	// 凍結が解けた後の間隔

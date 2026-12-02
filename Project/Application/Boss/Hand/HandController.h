@@ -9,6 +9,7 @@
 #include "Application/Boss/BossAttackType.h"
 
 class Player;
+class PillarManager;
 
 /// <summary>
 /// 両手をまとめる指揮役（どの手に何をさせるかを決める）
@@ -30,6 +31,11 @@ public:
 	/// ステージ（円）の範囲を両手に渡す
 	/// </summary>
 	void SetArena(const Vector3& center, float radius);
+
+	/// <summary>
+	/// 柱の管理を両手に渡す
+	/// </summary>
+	void SetPillarManager(PillarManager* pillarManager);
 
 	/// <summary>
 	/// デバッグ表示
@@ -95,6 +101,16 @@ private:
 	// 攻撃し始めたか（最初の待ち時間用）
 	bool isStarted_ = false;
 
+	// -- 柱落とし --
+	// 柱の管理
+	PillarManager* pillarManager_ = nullptr;
+	// 次の攻撃で柱を落とすか（登場明けと、手が砕かれた後）
+	bool isPillarAttackPending_ = true;
+	// 柱を落とすのを待っているか
+	bool isPillarDropWaiting_ = false;
+	// 柱を落とすまでの時間（手を掲げ終わるまで）
+	float pillarDropTimer_ = 0.0f;
+
 	// 両手が並んでいる時に空ける間隔（左右が入れ替わらないように）
 	float sideGap_ = 2.0f;
 
@@ -135,6 +151,11 @@ private:
 
 	// 同時攻撃を始める
 	void StartPairAttack();
+
+	// 両手で柱を落とす攻撃を始める
+	void StartPillarAttack();
+	// 手を掲げ終わったら柱を落とす
+	void UpdatePillarDrop();
 
 	// 0~1の乱数
 	float Random01();

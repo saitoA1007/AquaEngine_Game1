@@ -73,8 +73,16 @@ GameScene::GameScene() {
 	// プレイヤーに突進の相手を教える
 	player_->SetBoss(boss_);
 
+	// 凍らせられる柱（手やボスが砕かれた後に落としてくる）
+	auto* pillarModel = modelManager_->GetNameByModel("IcePillar.obj");
+	pillarManager_ = std::make_unique<PillarManager>(gameObjectManager_, pillarModel, bossModels.rangeCircle, bossModels.rangeRect, player_);
+	boss_->SetPillarManager(pillarManager_.get());
+	player_->SetPillarManager(pillarManager_.get());
+	pillarManager_->SetBoss(boss_);
+
 	// カメラの演出
 	cameraDirector_ = std::make_unique<CameraDirector>(player_, boss_, postEffectManager_);
+	cameraDirector_->SetPillarManager(pillarManager_.get());
 
 	// 登場演出のパーティクル（板ポリに丸い画像を貼る）
 	auto* particleModel = modelManager_->GetNameByModel("plane.obj");
@@ -89,6 +97,9 @@ GameScene::GameScene() {
 	uint32_t rushSpaceGH = textureManager_->GetHandleByName("RushButton_Space.png");
 	uint32_t rushRBGH = textureManager_->GetHandleByName("RushButton_RB.png");
 	rushPrompt_ = gameObjectManager_->AddObject<RushPromptUI>(player_, mainCamera_.get(), whiteGH, rushSpaceGH, rushRBGH);
+
+	// 柱の凍結ゲージ
+	pillarGauge_ = gameObjectManager_->AddObject<PillarGaugeUI>(pillarManager_.get(), mainCamera_.get(), textureManager_->GetHandleByName("PillarRingGauge.png"));
 	playerHp_->SetMaxHp(player_->GetMaxHp());
 	playerHp_->SetCurrentHp(player_->GetHp());
 
@@ -131,6 +142,8 @@ void GameScene::Update() {
 	cameraDirector_->Update(mainCamera_.get());
 	// 登場演出のパーティクル
 	bossMovieEffect_->Update();
+	// 柱を落とす
+	pillarManager_->Update();
 
 	// 演出中はプレイヤーを動かさない
 	player_->SetCanControl(!boss_->IsMovie());

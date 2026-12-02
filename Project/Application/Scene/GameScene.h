@@ -13,6 +13,8 @@
 #include "Application/UI/Widgets/RushPromptUI.h"
 #include "Application/Camera/CameraDirector.h"
 #include "Application/Effect/BossMovieEffect.h"
+#include "Application/Boss/Pillar/PillarManager.h"
+#include "Application/UI/Widgets/PillarGaugeUI.h"
 #include "Animator.h"
 
 #include <map>
@@ -100,6 +102,10 @@ private: // シーン機能
 	std::unique_ptr<CameraDirector> cameraDirector_;
 	// 登場演出のパーティクル
 	std::unique_ptr<BossMovieEffect> bossMovieEffect_;
+	// 凍らせられる柱の管理
+	std::unique_ptr<PillarManager> pillarManager_;
+	// 柱の凍結ゲージの表示
+	PillarGaugeUI* pillarGauge_ = nullptr;
 
 	// プレイヤー
 	Player* player_ = nullptr;

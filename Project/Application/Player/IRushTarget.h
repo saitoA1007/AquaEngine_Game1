@@ -22,4 +22,7 @@ public:
 
 	// 突進できる残り時間の割合（1で凍ったばかり、0で解ける。表示に使う）
 	virtual float GetRushTimeRate() const { return 1.0f; }
+
+	// 次の突進のダメージの倍率を設定（柱を連鎖した数などで上がる。OnRushHitの前に呼ぶ）
+	virtual void SetRushBonusRate([[maybe_unused]] float rate) {}
 };

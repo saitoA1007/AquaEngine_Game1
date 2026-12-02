@@ -246,6 +246,9 @@
     <Filter Include="Application\Effect">
       <UniqueIdentifier>{6a521a97-afa4-41df-933f-2e172964ad8e}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Application\Boss\Piller">
+      <UniqueIdentifier>{6c6cd1cb-686e-4440-a11e-5278180ab196}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -819,6 +822,15 @@
     </ClCompile>
     <ClCompile Include="Application\Effect\BossMovieEffect.cpp">
       <Filter>Application\Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Boss\Pillar\IcePillar.cpp">
+      <Filter>Application\Boss\Piller</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Boss\Pillar\PillarManager.cpp">
+      <Filter>Application\Boss\Piller</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\UI\Widgets\PillarGaugeUI.cpp">
+      <Filter>Application\UI\Widgets</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1566,6 +1578,15 @@
     </ClInclude>
     <ClInclude Include="Application\Effect\BossMovieEffect.h">
       <Filter>Application\Effect</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Boss\Pillar\IcePillar.h">
+      <Filter>Application\Boss\Piller</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Boss\Pillar\PillarManager.h">
+      <Filter>Application\Boss\Piller</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\UI\Widgets\PillarGaugeUI.h">
+      <Filter>Application\UI\Widgets</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

@@ -61,9 +61,9 @@
         "Freeze": {
             "FreezeDuration": 10.0,
             "Gauge": {
-                "DecayDelay": 4.0,
-                "DecaySpeed": 12.0,
-                "HitAmount": 7.0,
+                "DecayDelay": 5.0,
+                "DecaySpeed": 8.5,
+                "HitAmount": 5.0,
                 "Max": 100.0,
                 "Stage1Ratio": 0.33000001311302185,
                 "Stage2Ratio": 0.6600000262260437
@@ -81,7 +81,15 @@
             "Speed": 25.0,
             "WindupTime": 0.30000001192092896
         },
+        "PillarAttack": {
+            "RaiseHeight": 4.0,
+            "RecoveryTime": 1.0,
+            "SwingTime": 0.15000000596046448,
+            "WindupTime": 0.800000011920929
+        },
         "Pincer": {
+            "ActionTime": 0.25,
+            "ContactGap": -0.75,
             "Distance": 10.0,
             "Height": 1.0,
             "RecoveryTime": 0.800000011920929,

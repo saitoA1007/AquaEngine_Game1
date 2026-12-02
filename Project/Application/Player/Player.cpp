@@ -11,6 +11,7 @@
 #include "Application/CollisionConfig.h"
 #include "LogManager.h"
 #include "Application/Common/GamePause.h"
+#include "Application/Boss/Pillar/PillarManager.h"
 
 #include <vector>
 #include <algorithm>
@@ -35,6 +36,7 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	// パラメータ機能
 	debugParame_.Register("MoveSpeed", moveSpeed_);
 	debugParame_.Register("StickDeadZone", stickDeadZone_);
+	debugParame_.Register("TurnSpeed", turnSpeed_);
 	debugParame_.RegisterWorld("", modelComponent_.worldTransform_);
 
 	int index = 0;
@@ -50,6 +52,13 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	debugParame_.Register("RushTime", rushTime_, index++, "Rush");
 	debugParame_.Register("StopOffset", rushStopOffset_, index++, "Rush");
 	debugParame_.Register("RiseHeight", rushRiseHeight_, index++, "Rush");
+	index = 0;
+	debugParame_.Register("ChainDashTime", chainDashTime_, index++, "Chain");
+	debugParame_.Register("ChainSearchDistance", chainSearchDistance_, index++, "Chain");
+	debugParame_.Register("ChainDamageRate", chainDamageRate_, index++, "Chain");
+	debugParame_.Register("FinalDashTimeScale", finalDashTimeScale_, index++, "Chain");
+	debugParame_.Register("DirectDashTimeScale", directDashTimeScale_, index++, "Chain");
+	debugParame_.Register("DoubleBreakBonus", doubleBreakBonus_, index++, "Chain");
 	debugParame_.Register("MaxDistance", rushMaxDistance_, index++, "Rush");
 	debugParame_.Register("KnockbackDistance", knockbackDistance_, index++, "Rush");
 	debugParame_.Register("KnockbackTime", knockbackTime_, index++, "Rush");
@@ -149,6 +158,7 @@ void Player::Draw() {
 }
 
 void Player::Move() {
+	isMoveInput_ = false;
 
 	Vector3 dir = { 0.0f,0.0f,0.0f };
 	// 速さの割合（スティックの倒し具合）
@@ -179,6 +189,7 @@ void Player::Move() {
 
 	// 移動方向を向きたい角度にする
 	targetRotateY_ = std::atan2(dir.x, dir.z);
+	isMoveInput_ = true;
 
 	// 位置を更新
 	modelComponent_.worldTransform_.transform_.translate += dir * (moveSpeed_ * speedRate * FpsCounter::GetGameDeltaTime());
@@ -206,8 +217,20 @@ Vector2 Player::GetLeftStick() const {
 }
 
 void Player::Rotate() {
-	// 倒した方向へその瞬間に向く
-	modelComponent_.worldTransform_.transform_.rotate.y = targetRotateY_;
+	// 離したらその角度で止まる
+	if (!isMoveInput_) { return; }
+
+	// 押した方向へ、決まった速さで回る（少しずつ向きを合わせられるように）
+	float& rotateY = modelComponent_.worldTransform_.transform_.rotate.y;
+	float diff = BossUtility::WrapAngle(targetRotateY_ - rotateY);
+	float maxTurn = turnSpeed_ * FpsCounter::GetGameDeltaTime();
+	if (std::abs(diff) <= maxTurn) {
+		rotateY = targetRotateY_;
+	} else if (diff > 0.0f) {
+		rotateY += maxTurn;
+	} else {
+		rotateY -= maxTurn;
+	}
 }
 
 Vector3 Player::GetForward() const {
@@ -279,6 +302,13 @@ void Player::StartRush() {
 	rushState_ = RushState::kWindup;
 	rushTimer_ = 0.0f;
 
+	// 連鎖をはじめから
+	currentPillar_ = nullptr;
+	isFinalDash_ = false;
+	chainCount_ = 0;
+	isDoubleBreak_ = false;
+	isChainFinish_ = false;
+
 	// 誰に突進したか
 	std::string targetName = "Boss";
 	if (boss_) {
@@ -287,6 +317,78 @@ void Player::StartRush() {
 		if (rushTarget_ == hands->GetHand(HandSide::kRight)) { targetName = "RightHand"; }
 	}
 	LogManager::GetInstance().Log("Rush : " + targetName, "Player");
+}
+
+void Player::BeginNextDash(bool canUsePillar) {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	// 凍った柱があれば、今いる場所から一番近い柱へ
+	IcePillar* pillar = (canUsePillar && pillarManager_) ? pillarManager_->FindNearestFrozen(pos, chainSearchDistance_) : nullptr;
+	Vector3 targetPos;
+	if (pillar) {
+		currentPillar_ = pillar;
+		isFinalDash_ = false;
+		targetPos = pillar->GetCenter();
+		currentDashTime_ = chainDashTime_;
+
+		// 柱の真ん中を通り抜ける（浮いた高さのまま）
+		rushDir_ = BossUtility::DirectionXZ(pos, targetPos, rushDir_);
+		rushStartPos_ = pos;
+		rushEndPos_ = { targetPos.x, rushGroundY_ + rushRiseHeight_, targetPos.z };
+	} else {
+		// 柱が無ければ最後の相手へ。スローにしてカメラも寄せる
+		currentPillar_ = nullptr;
+		isFinalDash_ = true;
+		targetPos = rushTarget_ ? rushTarget_->GetRushPosition() : pos + rushDir_;
+		currentDashTime_ = rushTime_;
+		finalDashCount_++;
+		// 柱を連鎖した時は強いスロー、直行の時は控えめなスロー（2体目へ続ける時は1体目に合わせる）
+		if (chainCount_ > 0) {
+			isChainFinish_ = true;
+		}
+		FpsCounter::SetTimeScale(isChainFinish_ ? finalDashTimeScale_ : directDashTimeScale_);
+
+		rushDir_ = BossUtility::DirectionXZ(pos, targetPos, rushDir_);
+		float distance = BossUtility::DistanceXZ(pos, targetPos);
+		float radius = rushTarget_ ? rushTarget_->GetRushRadius() : 0.0f;
+		float stopDistance = (std::max)(distance - radius - rushStopOffset_, 0.0f);
+		rushStartPos_ = pos;
+		rushEndPos_ = pos + rushDir_ * stopDistance;
+		// 斜め上から、体の真ん中が相手の真ん中に来る高さへ突っ込む（地面より下には行かない）
+		rushEndPos_.y = (std::max)(targetPos.y - bodyOffsetY_, rushGroundY_);
+	}
+	rushFocusPos_ = targetPos;
+
+	targetRotateY_ = BossUtility::DirectionToRotateY(rushDir_);
+	modelComponent_.worldTransform_.transform_.rotate.y = targetRotateY_;
+
+	rushState_ = RushState::kRush;
+	rushTimer_ = 0.0f;
+}
+
+float Player::GetFinalDashProgress() const {
+	if (!isFinalDash_) { return 1.0f; }
+	if (currentDashTime_ <= 0.0f) { return 1.0f; }
+	return BossUtility::Clamp01(rushTimer_ / currentDashTime_);
+}
+
+Vector3 Player::GetRushTargetPos() const {
+	if (rushTarget_) {
+		return rushTarget_->GetRushPosition();
+	}
+	return rushFocusPos_;
+}
+
+IRushTarget* Player::FindOtherFrozenTarget() const {
+	if (!boss_) { return nullptr; }
+	std::vector<IRushTarget*> targets;
+	boss_->GetRushTargets(targets);
+	for (IRushTarget* target : targets) {
+		if (target && target != rushTarget_ && target->CanRush()) {
+			return target;
+		}
+	}
+	return nullptr;
 }
 
 void Player::UpdateRush() {
@@ -305,24 +407,8 @@ void Player::UpdateRush() {
 
 		// 相手が溜め中に動いても追えるように、下がりきってから行き先を決める
 		if (t >= 1.0f) {
-			Vector3 targetPos = rushTarget_ ? rushTarget_->GetRushPosition() : pos + rushDir_;
-			rushFocusPos_ = targetPos;
-			rushDir_ = BossUtility::DirectionXZ(pos, targetPos, rushDir_);
-			float distance = BossUtility::DistanceXZ(pos, targetPos);
-			float radius = rushTarget_ ? rushTarget_->GetRushRadius() : 0.0f;
-			float stopDistance = (std::max)(distance - radius - rushStopOffset_, 0.0f);
-
-			rushStartPos_ = pos;
-			rushEndPos_ = pos + rushDir_ * stopDistance;
-			// 斜め上から、体の真ん中が相手の真ん中に来る高さへ突っ込む（地面より下には行かない）
-			rushEndPos_.y = (std::max)(targetPos.y - bodyOffsetY_, rushGroundY_);
-
-			targetRotateY_ = BossUtility::DirectionToRotateY(rushDir_);
-			modelComponent_.worldTransform_.transform_.rotate.y = targetRotateY_;
-
-			// ぴゅーん
-			rushState_ = RushState::kRush;
-			rushTimer_ = 0.0f;
+			// ぴゅーん（凍った柱があれば、まずは一番近い柱へ）
+			BeginNextDash(true);
 		}
 		break;
 	}
@@ -330,13 +416,41 @@ void Player::UpdateRush() {
 	case RushState::kRush:
 	{
 		// 一瞬で突っ込む
-		float t = (rushTime_ > 0.0f) ? rushTimer_ / rushTime_ : 1.0f;
+		float t = (currentDashTime_ > 0.0f) ? rushTimer_ / currentDashTime_ : 1.0f;
 		pos = BossUtility::Lerp(rushStartPos_, rushEndPos_, BossUtility::Clamp01(t));
 
 		if (t >= 1.0f) {
-			// 着いた時にまだ凍っていれば割る
+			// 柱に着いたら砕いて、次の行き先へ
+			if (currentPillar_) {
+				currentPillar_->Break();
+				currentPillar_ = nullptr;
+				chainCount_++;
+				BeginNextDash(true);
+				break;
+			}
+
+			// 最後の相手に着いた。スローはここで終わり
+			isFinalDash_ = false;
+			FpsCounter::SetTimeScale(1.0f);
+
+			// 着いた時にまだ凍っていれば割る（連鎖した柱の数だけダメージが上がる）
 			if (rushTarget_ && rushTarget_->CanRush()) {
+				float bonus = 1.0f + chainDamageRate_ * static_cast<float>(chainCount_);
+				if (isDoubleBreak_) {
+					bonus *= doubleBreakBonus_;
+				}
+				rushTarget_->SetRushBonusRate(bonus);
 				rushTarget_->OnRushHit();
+				LogManager::GetInstance().Log("RushHit : Chain " + std::to_string(chainCount_) + (isDoubleBreak_ ? " (Double)" : ""), "Player");
+
+				// もう1体凍っていれば、続けてそっちも割りに行く（両手を同時に凍らせた時）
+				IRushTarget* other = isDoubleBreak_ ? nullptr : FindOtherFrozenTarget();
+				if (other) {
+					rushTarget_ = other;
+					isDoubleBreak_ = true;
+					BeginNextDash(false);
+					break;
+				}
 
 				// 当たった瞬間からスロー
 				hitStopState_ = HitStopState::kHold;

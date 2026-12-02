@@ -5,6 +5,7 @@
 #include "Application/Player/Player.h"
 #include "Application/Bullet/EnemyBullet.h"
 #include "Application/Boss/BossUtility.h"
+#include "Application/Boss/Pillar/PillarManager.h"
 #include "LogManager.h"
 #include <cmath>
 #include <algorithm>
@@ -180,7 +181,7 @@ void BossHand::StartAction(HandActionType type, float startDelay) {
 	if (state_ != State::kIdle) { return; }
 
 	// 選択された攻撃に応じて手ごとにグループを分けてログ
-	const char* actionNames[] = { "Slam", "Punch", "ShotHoming", "Shot", "Pincer", "PairShot" };
+	const char* actionNames[] = { "Slam", "Punch", "ShotHoming", "Shot", "Pincer", "PairShot", "PillarDrop" };
 	std::string handName = (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand";
 	LogManager::GetInstance().Log(std::string("Action : ") + actionNames[static_cast<int>(type)], handName);
 
@@ -203,6 +204,10 @@ void BossHand::StartAction(HandActionType type, float startDelay) {
 	case HandActionType::kPincer:
 		PlayAnimation("Pincer", false, true);
 		break;
+	case HandActionType::kPillarDrop:
+		// 手を開いたまま掲げる
+		PlayAnimation("Idle", true);
+		break;
 	default:
 		// 射撃は全部指鉄砲
 		PlayAnimation("Shot", false, true);
@@ -210,6 +215,12 @@ void BossHand::StartAction(HandActionType type, float startDelay) {
 	}
 
 	ChangeStep(AttackStep::kWait);
+}
+
+bool BossHand::ConsumeBroken() {
+	bool isBroken = isBrokenNotice_;
+	isBrokenNotice_ = false;
+	return isBroken;
 }
 
 bool BossHand::BreakFreeze() {
@@ -229,9 +240,18 @@ bool BossHand::BreakFreeze() {
 		frozenIceLeaveTransform_ = frozenIce_->worldTransform_.transform_;
 	}
 
+	// 氷が砕けたら、残っている柱も全部砕ける
+	if (pillarManager_) {
+		pillarManager_->BreakAll();
+	}
+	// 次の攻撃で柱を落とすように、HandControllerに知らせる
+	isBrokenNotice_ = true;
+
 	// 大ダメージ（気絶のログより先に出す）
-	LogManager::GetInstance().Log("BreakFreeze : HP " + std::to_string(static_cast<int>((std::max)(hp_ - param_->breakDamage, 0.0f))) + " / " + std::to_string(static_cast<int>(param_->maxHp)), (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");
-	TakeDamage(param_->breakDamage);
+	float damage = param_->breakDamage * rushBonusRate_;
+	rushBonusRate_ = 1.0f;
+	LogManager::GetInstance().Log("BreakFreeze : HP " + std::to_string(static_cast<int>((std::max)(hp_ - damage, 0.0f))) + " / " + std::to_string(static_cast<int>(param_->maxHp)), (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");
+	TakeDamage(damage);
 
 	// HPが残っていれば、やられのアニメーションが終わってからまた動き出す
 	if (state_ != State::kStun) {
@@ -328,6 +348,9 @@ void BossHand::UpdateAttack(float deltaTime) {
 		break;
 	case HandActionType::kPairShot:
 		UpdatePairShot(deltaTime);
+		break;
+	case HandActionType::kPillarDrop:
+		UpdatePillarDrop(deltaTime);
 		break;
 	default:
 		break;
@@ -628,12 +651,12 @@ void BossHand::UpdatePincer(float deltaTime) {
 	{
 		// プレイヤーの横で構える
 		if (isStepFirstFrame_) {
+			// 挟む真ん中（両手とも同じ計算なので、同じ位置になる）
 			actionTargetPos_ = GetPlayerGroundPos();
+			ClampPincerCenter(actionTargetPos_);
 			actionStartPos_ = { actionTargetPos_.x + sideSign_ * param_->pincerDistance, param_->groundHeight + param_->pincerHeight, actionTargetPos_.z };
-			// ステージの外なら内側に押し戻す（真ん中への向きと距離も合わせ直す）
-			ClampToArena(actionStartPos_);
-			actionDir_ = BossUtility::DirectionXZ(actionStartPos_, actionTargetPos_, { -sideSign_, 0.0f, 0.0f });
-			actionLength_ = BossUtility::DistanceXZ(actionStartPos_, actionTargetPos_);
+			actionDir_ = { -sideSign_, 0.0f, 0.0f };
+			actionLength_ = param_->pincerDistance;
 		}
 
 		float t = stepTimer_ / param_->pincerWindupTime;
@@ -659,16 +682,13 @@ void BossHand::UpdatePincer(float deltaTime) {
 
 	case AttackStep::kAction:
 	{
-		// 真ん中へ突っ込む（両手がぶつからないように少し手前で止まる）
-		float move = param_->pincerSpeed * deltaTime;
-		pos += actionDir_ * move;
-		actionMoved_ += move;
+		// 真ん中へ突っ込む（時間で動かすので、両手が同時にぶつかる）
+		Vector3 contactPos = { actionTargetPos_.x + sideSign_ * param_->pincerContactGap, actionStartPos_.y, actionTargetPos_.z };
+		float t = BossUtility::Clamp01(stepTimer_ / param_->pincerActionTime);
+		pos = BossUtility::Lerp(actionStartPos_, contactPos, t);
 
-		// ステージの端に着いた時もそこで止まる
-		bool isHitWall = !IsInArena(pos);
-		ClampToArena(pos);
-
-		if (actionMoved_ >= actionLength_ - param_->bodyRadius || isHitWall) {
+		if (stepTimer_ >= param_->pincerActionTime) {
+			pos = contactPos;
 			SetAttackHit(false);
 			ChangeStep(AttackStep::kRecovery);
 		}
@@ -677,6 +697,51 @@ void BossHand::UpdatePincer(float deltaTime) {
 
 	case AttackStep::kRecovery:
 		if (stepTimer_ >= param_->pincerRecoveryTime) {
+			BeginReturn();
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void BossHand::UpdatePillarDrop([[maybe_unused]] float deltaTime) {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	switch (step_) {
+	case AttackStep::kWindup:
+	{
+		// 今の位置から上に掲げる
+		if (isStepFirstFrame_) {
+			actionStartPos_ = pos;
+			actionTargetPos_ = { pos.x, pos.y + param_->pillarRaiseHeight, pos.z };
+		}
+
+		float t = BossUtility::Clamp01(stepTimer_ / param_->pillarWindupTime);
+		pos = BossUtility::Lerp(actionStartPos_, actionTargetPos_, BossUtility::EaseOutCubic(t));
+
+		// 柱を落とすのはHandControllerがまとめて行う
+		if (stepTimer_ >= param_->pillarWindupTime) {
+			ChangeStep(AttackStep::kAction);
+		}
+		break;
+	}
+
+	case AttackStep::kAction:
+	{
+		// 勢いよく振り下ろす
+		float t = BossUtility::Clamp01(stepTimer_ / param_->pillarSwingTime);
+		pos = BossUtility::Lerp(actionTargetPos_, actionStartPos_, BossUtility::EaseInCubic(t));
+
+		if (stepTimer_ >= param_->pillarSwingTime) {
+			ChangeStep(AttackStep::kRecovery);
+		}
+		break;
+	}
+
+	case AttackStep::kRecovery:
+		if (stepTimer_ >= param_->pillarRecoveryTime) {
 			BeginReturn();
 		}
 		break;
@@ -794,6 +859,7 @@ void BossHand::UpdateRecover(float deltaTime) {
 	// 時間が来たら待機位置へ戻ってまた動き出す
 	recoverTimer_ -= deltaTime;
 	if (recoverTimer_ > 0.0f) { return; }
+
 	state_ = State::kAttack;
 	BeginReturn();
 }
@@ -824,6 +890,19 @@ void BossHand::EnterStun() {
 bool BossHand::IsInArena(const Vector3& pos) const {
 	float limit = (std::max)(arenaRadius_ - param_->arenaMargin, 0.0f);
 	return BossUtility::DistanceXZ(pos, arenaCenter_) <= limit;
+}
+
+void BossHand::ClampPincerCenter(Vector3& center) const {
+	// 真ん中から構える位置までの分だけ、動ける範囲を狭くする
+	float limit = (std::max)(arenaRadius_ - param_->arenaMargin - param_->pincerDistance, 0.0f);
+
+	Vector3 diff = { center.x - arenaCenter_.x, 0.0f, center.z - arenaCenter_.z };
+	float distance = BossUtility::LengthXZ(diff);
+	if (distance > limit && distance > 0.0f) {
+		float scale = limit / distance;
+		center.x = arenaCenter_.x + diff.x * scale;
+		center.z = arenaCenter_.z + diff.z * scale;
+	}
 }
 
 void BossHand::ClampToArena(Vector3& pos) const {

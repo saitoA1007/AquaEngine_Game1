@@ -180,6 +180,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\Boss\FreezeGauge.cpp" />
     <ClCompile Include="Application\Boss\Hand\BossHand.cpp" />
     <ClCompile Include="Application\Boss\Hand\HandController.cpp" />
+    <ClCompile Include="Application\Boss\Pillar\IcePillar.cpp" />
+    <ClCompile Include="Application\Boss\Pillar\PillarManager.cpp" />
     <ClCompile Include="Application\Bullet\Bullet.cpp" />
     <ClCompile Include="Application\Bullet\EnemyBullet.cpp" />
     <ClCompile Include="Application\Bullet\PlayerBullet.cpp" />
@@ -209,6 +211,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\UI\Widgets\HpBarUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\HpContainer.cpp" />
     <ClCompile Include="Application\UI\Effects\LetterboxUI.cpp" />
+    <ClCompile Include="Application\UI\Widgets\PillarGaugeUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\RushPromptUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\TimeUI.cpp" />
     <ClCompile Include="EngineSource\2D\Font.cpp" />
@@ -615,6 +618,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\Boss\FreezeGauge.h" />
     <ClInclude Include="Application\Boss\Hand\BossHand.h" />
     <ClInclude Include="Application\Boss\Hand\HandController.h" />
+    <ClInclude Include="Application\Boss\Pillar\IcePillar.h" />
+    <ClInclude Include="Application\Boss\Pillar\PillarManager.h" />
     <ClInclude Include="Application\Bullet\Bullet.h" />
     <ClInclude Include="Application\Bullet\EnemyBullet.h" />
     <ClInclude Include="Application\Bullet\PlayerBullet.h" />
@@ -637,6 +642,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\UI\Widgets\HpBarUI.h" />
     <ClInclude Include="Application\UI\Widgets\HpContainer.h" />
     <ClInclude Include="Application\UI\Effects\LetterboxUI.h" />
+    <ClInclude Include="Application\UI\Widgets\PillarGaugeUI.h" />
     <ClInclude Include="Application\UI\Widgets\RushPromptUI.h" />
     <ClInclude Include="Application\UI\Widgets\TimeUI.h" />
     <ClInclude Include="EngineSource\2D\Font.h" />

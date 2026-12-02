@@ -10,6 +10,7 @@
 #include "Application/Boss/Attack/ShockWave.h"
 #include "Application/Boss/BossUtility.h"
 #include "Application/Common/GamePause.h"
+#include "Application/Boss/Pillar/PillarManager.h"
 
 #include <cmath>
 #include <algorithm>
@@ -169,7 +170,7 @@ void Boss::Update() {
 			bobTimer_ += FpsCounter::GetGameDeltaTime();
 		}
 		float bob = std::sin(bobTimer_ * bobSpeed_) * bobAmplitude_;
-		modelComponent_.worldTransform_.transform_.translate.y = groundHeight_ + landHeight_ + bob;
+		modelComponent_.worldTransform_.transform_.translate.y = groundHeight_ + landHeight_ + bob + attackOffsetY_;
 	}
 
 	// 当たり判定を体に合わせる
@@ -246,8 +247,14 @@ void Boss::BreakFreeze() {
 		hitAnimationTime_ = 0.0f;
 	}
 
+	// 氷が砕けたら、残っている柱も全部砕ける
+	if (pillarManager_) {
+		pillarManager_->BreakAll();
+	}
+
 	// 大ダメージ
-	hp_ -= breakFreezeDamage_;
+	hp_ -= breakFreezeDamage_ * rushBonusRate_;
+	rushBonusRate_ = 1.0f;
 	LogManager::GetInstance().Log("BreakFreeze : HP " + std::to_string(static_cast<int>((std::max)(hp_, 0.0f))) + " / " + std::to_string(static_cast<int>(maxHp_)), "Boss");
 
 	// 演出時間の間はスタン
@@ -293,6 +300,9 @@ void Boss::Attack() {
 		break;
 	case BossAttackType::kMine:
 		UpdateMine();
+		break;
+	case BossAttackType::kPillarRain:
+		UpdatePillarRain();
 		break;
 	default:
 		EndAttack(1.0f);
@@ -351,7 +361,17 @@ void Boss::Freeze() {
 	EndFreeze();
 }
 
+void Boss::SetPillarManager(PillarManager* pillarManager) {
+	pillarManager_ = pillarManager;
+	handController_->SetPillarManager(pillarManager);
+}
+
 void Boss::EndFreeze() {
+	// 砕かれて立ち直った時は、次の攻撃で柱を落とす
+	if (isBreakFreeze_) {
+		isPillarAttackPending_ = true;
+	}
+
 	// やられのアニメーションから待機に戻す
 	if (isHitAnimation_ && animator_ && models_.bossAnimations && models_.bossAnimations->count("Idle")) {
 		animator_->SetAnimationData(&models_.bossAnimations->at("Idle"));
@@ -437,6 +457,12 @@ void Boss::Idle() {
 	attackInterval_ -= deltaTime;
 	if (attackInterval_ > 0.0f) { return; }
 
+	// 第2フェーズの最初と砕かれた後は、柱を落とす
+	if (isPillarAttackPending_) {
+		StartAttack(BossAttackType::kPillarRain);
+		return;
+	}
+
 	// たまに攻撃せずに移動だけする
 	if (RandomRange(0.0f, 1.0f) < moveRate_) {
 		// プレイヤーの周りのどこかへ
@@ -454,8 +480,8 @@ void Boss::Idle() {
 		return;
 	}
 
-	// 同じ攻撃が続かないように選ぶ
-	int count = static_cast<int>(BossAttackType::kCount);
+	// 同じ攻撃が続かないように選ぶ（柱落としは決まった時だけ出すので抽選に入れない）
+	int count = static_cast<int>(BossAttackType::kPillarRain);
 	std::uniform_int_distribution<int> dist(0, count - 1);
 	int index = dist(randomEngine_);
 	if (index == prevAttackIndex_ && count > 1) {
@@ -738,7 +764,7 @@ Vector3 Boss::GetMovieLookTarget() const {
 
 void Boss::StartAttack(BossAttackType type) {
 	// 選択された攻撃の種類に応じた文字列をログとして吐き出す
-	const char* attackNames[] = { "Slash", "MultipleStrikes", "Shot", "ShockWave", "ThreeExplosion", "Mine" };
+	const char* attackNames[] = { "Slash", "MultipleStrikes", "Shot", "ShockWave", "ThreeExplosion", "Mine", "PillarRain" };
 	LogManager::GetInstance().Log(std::string("Attack : ") + attackNames[static_cast<int>(type)], "Boss");
 
 	attackType_ = type;
@@ -1038,7 +1064,51 @@ void Boss::UpdateMine() {
 	}
 }
 
+void Boss::UpdatePillarRain() {
+	switch (attackStep_) {
+	case AttackStep::kWindup:
+	{
+		// 浮き上がって溜める
+		float t = BossUtility::Clamp01(attackStepTimer_ / pillarWindupTime_);
+		attackOffsetY_ = pillarRaiseHeight_ * BossUtility::EaseOutCubic(t);
+
+		if (attackStepTimer_ >= pillarWindupTime_) {
+			// 沈み始めと同時に柱を降らせる
+			if (pillarManager_) {
+				pillarManager_->StartRain();
+			}
+			isPillarAttackPending_ = false;
+			ChangeAttackStep(AttackStep::kAction);
+		}
+		break;
+	}
+
+	case AttackStep::kAction:
+	{
+		// 勢いよく沈む
+		float t = BossUtility::Clamp01(attackStepTimer_ / pillarSwingTime_);
+		attackOffsetY_ = pillarRaiseHeight_ * (1.0f - BossUtility::EaseInCubic(t));
+
+		if (attackStepTimer_ >= pillarSwingTime_) {
+			attackOffsetY_ = 0.0f;
+			ChangeAttackStep(AttackStep::kRecovery);
+		}
+		break;
+	}
+
+	case AttackStep::kRecovery:
+		if (attackStepTimer_ >= pillarRecoveryTime_) {
+			EndAttack(pillarCooldown_);
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
 void Boss::EndAttack(float cooldown) {
+	attackOffsetY_ = 0.0f;
 	SetAttackHit(false);
 	indicator_.Hide();
 	attackInterval_ = cooldown;
@@ -1054,10 +1124,14 @@ void Boss::StartSecondPhase() {
 	freezeGauge_.Reset();
 
 	attackInterval_ = firstAttackDelay_;
+	// 演出の後の最初の攻撃は柱落とし
+	isPillarAttackPending_ = true;
 	ChangeState(State::kIdle);
 }
 
 void Boss::EnterFreeze() {
+	// 柱落としの途中で凍ったら、高さは元に戻す
+	attackOffsetY_ = 0.0f;
 	// 攻撃中でもその場で止まる
 	isBreakFreeze_ = false;
 	isThawWaiting_ = false;
@@ -1317,6 +1391,15 @@ void Boss::RegisterParam() {
 	debugParame_.Register("Cooldown", mineCooldown_, index++, subGroup);
 	debugParame_.Register("ThrowInterval", mineThrowInterval_, index++, subGroup);
 	debugParame_.Register("ThrowHeight", mineThrowHeight_, index++, subGroup);
+
+	// -- 柱落とし --
+	subGroup = "PillarRain";
+	index = 0;
+	debugParame_.Register("RaiseHeight", pillarRaiseHeight_, index++, subGroup);
+	debugParame_.Register("WindupTime", pillarWindupTime_, index++, subGroup);
+	debugParame_.Register("SwingTime", pillarSwingTime_, index++, subGroup);
+	debugParame_.Register("RecoveryTime", pillarRecoveryTime_, index++, subGroup);
+	debugParame_.Register("Cooldown", pillarCooldown_, index++, subGroup);
 	debugParame_.Register("FlightTime", mineParam_.flightTime, index++, subGroup);
 	debugParame_.Register("ArcHeight", mineParam_.arcHeight, index++, subGroup);
 	debugParame_.Register("SpinSpeed", mineParam_.spinSpeed, index++, subGroup);
@@ -1438,7 +1521,7 @@ void Boss::DrawIce() {
 void Boss::DrawDebugGui() {
 #ifdef USE_IMGUI
 	const char* stateNames[] = { "Appearance", "Idle", "Attack", "Move", "Freeze", "SecondPhaseMovie", "Destroy" };
-	const char* attackNames[] = { "Slash", "MultipleStrikes", "Shot", "ShockWave", "ThreeExplosion", "Mine" };
+	const char* attackNames[] = { "Slash", "MultipleStrikes", "Shot", "ShockWave", "ThreeExplosion", "Mine", "PillarRain" };
 
 	ImGui::Begin("Boss");
 	ImGui::Text("Phase : %s", (phase_ == Phase::kFirst) ? "First" : "Second");
