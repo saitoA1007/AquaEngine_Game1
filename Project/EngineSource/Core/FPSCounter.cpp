@@ -15,26 +15,47 @@ void FpsCounter::Initialize() {
 }
 
 void FpsCounter::Update() {
-	// 現在時刻を取得
-	currentTime_ = std::chrono::high_resolution_clock::now();
+	//// 現在時刻を取得
+	//currentTime_ = std::chrono::high_resolution_clock::now();
+	//
+	//// 前のフレームとの経過時間を求める
+	//std::chrono::duration<float> delta = currentTime_ - preTime_;
+	//preTime_ = currentTime_;
+	//
+	//// 秒数を取得
+	//elapsedTime_ += delta.count();
+	//frameCount_++;
+	//
+	//// 1秒ごとにFPSを更新
+	//if (elapsedTime_ >= 1.0f) {
+	//	// 最大FPSを保存
+	//	maxFrameCount_ = static_cast<float>(frameCount_);
+	//	elapsedTime_ = 0.0f;
+	//	frameCount_ = 0;
+	//
+	//	// Δ時間を求める
+	//	deltaTime_ = 1.0f / maxFrameCount_;
+	//}
+	//
+	//// ゲーム用のデルタ時間はタイムスケールを反映して毎フレーム更新する
+	//gameDeltaTime_ = deltaTime_ * timeScale_;
 
-	// 前のフレームとの経過時間を求める
-	std::chrono::duration<float> delta = currentTime_ - preTime_;
-	preTime_ = currentTime_;
+	// リリース版は60FPS固定として扱う
+	constexpr int kFixedFps = 60;
+	constexpr float kFixedDeltaTime = 1.0f / static_cast<float>(kFixedFps);
 
-	// 秒数を取得
-	elapsedTime_ += delta.count();
+	// デルタ時間は固定値
+	deltaTime_ = kFixedDeltaTime;
+
+	// 1フレーム分の時間とフレーム数を加算
+	elapsedTime_ += kFixedDeltaTime;
 	frameCount_++;
 
-	// 1秒ごとにFPSを更新
-	if (elapsedTime_ >= 1.0f) {
-		// 最大FPSを保存
-		maxFrameCount_ = static_cast<float>(frameCount_);
+	// 60フレームで1秒経過とみなす（floatの誤差を避けるためフレーム数で判定）
+	if (frameCount_ >= kFixedFps) {
+		maxFrameCount_ = static_cast<float>(kFixedFps);
 		elapsedTime_ = 0.0f;
 		frameCount_ = 0;
-
-		// Δ時間を求める
-		deltaTime_ = 1.0f / maxFrameCount_;
 	}
 
 	// ゲーム用のデルタ時間はタイムスケールを反映して毎フレーム更新する
