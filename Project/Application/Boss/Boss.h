@@ -72,6 +72,7 @@ public:
 		kNone,         // 演出してない
 		kSlow,         // 最後の手を倒した瞬間のスロー（第2フェーズ演出だけ）
 		kDescend,      // 上から降りてくる
+		kAttach,       // 両手が降りてきて横に付く（第2フェーズ演出だけ）
 		kOpen,         // 手が開く・カメラが少し引く
 		kAnnounce,     // 文字を出す
 		kCameraReturn, // カメラが元の視点へ戻る
@@ -412,6 +413,12 @@ private:
 	// -- 第2フェーズ演出 --
 	// 降りてくる時間
 	float secondPhaseMovieTime_ = 2.0f;
+	// 両手がどれだけ上から降りてきて横に付くか
+	float attachDropHeight_ = 20.0f;
+	// 両手が降りてきて横に付くまでの時間
+	float attachTime_ = 0.8f;
+	// 両手が付いてから雄たけびまでの間
+	float attachWaitTime_ = 0.3f;
 	// 降り始めた位置
 	Vector3 movieStartPos_ = { 0.0f,0.0f,0.0f };
 	// 第2フェーズで本体がいる高さ（地面から）

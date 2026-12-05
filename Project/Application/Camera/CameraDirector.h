@@ -38,6 +38,20 @@ private:
 		Vector3 rotate;
 	};
 
+	// 砕いた時のカットの値（手とボスで分ける）
+	struct BreakShotParam {
+		// 寄りきった時の距離
+		float minDistance = 8.0f;
+		// 見下ろす角度（度）
+		float pitch = 20.0f;
+		// 飛んできた方向とカメラの向きの角度（度。90で真横から見る。プレイヤーが左手前、相手が右奥になる）
+		float yawAngle = 65.0f;
+		// 見る位置の高さのずらし
+		float focusOffsetY = 0.0f;
+		// 見る位置をプレイヤーと相手のどこにするか（0でプレイヤー、1で相手）
+		float focusRatio = 0.6f;
+	};
+
 	// プレイヤーと敵が全員写る見る位置と距離を更新
 	void UpdateFraming(float deltaTime, const Vector3& rotate);
 	// 箱の角が全部画面に入るのに必要な距離（注視点からカメラまで）
@@ -52,6 +66,8 @@ private:
 	void LatchBreakShot(const Vector3& rotate, float currentDistance);
 	// 砕いた時のカットの回転（今のパラメータから毎フレーム求める）
 	Vector3 CalcBreakRotate(const Vector3& followRotate) const;
+	// 砕いた相手に合わせた、砕いた時のカットの値
+	const BreakShotParam& GetBreakParam() const;
 	// 演出カメラ（相手の足元から見上げる）
 	Pose CalcMoviePose() const;
 	// 演出カメラの混ぜ具合を更新
@@ -126,14 +142,8 @@ private:
 	float rushDistanceScale_ = 1.0f;
 	// 最後の相手へ飛ぶ時の、プレイヤーと相手の周りの余白
 	float finalFrameMargin_ = 1.5f;
-	// 最後の相手へ飛ぶ時の、一番寄った距離
-	float finalMinDistance_ = 8.0f;
 	// 最後の相手に当たった後、元のカメラに戻る速さ
 	float finalReturnSpeed_ = 6.0f;
-	// 最後の相手へ飛ぶ時の、飛ぶ方向とカメラの向きの角度（度。90で真横から見る）
-	float finalYawAngle_ = 65.0f;
-	// 最後の相手へ飛ぶ時の、見下ろす角度（度）
-	float finalPitch_ = 20.0f;
 	// 最後の相手へ飛ぶ時に引く量（プレイヤーと相手が収まる距離の倍率）
 	float finalPullBackScale_ = 1.4f;
 	// 最後の相手へ飛ぶ時に引く速さ
@@ -158,8 +168,10 @@ private:
 	bool wasBreakFocus_ = false;
 	// 砕いた時のカットの混ぜ具合(0~1)
 	float finalFocusWeight_ = 0.0f;
-	// 砕いた時のカットを、飛んできた方向の左右どちらから見るか（1か-1）
-	float finalYawSide_ = 1.0f;
+	// 手を砕いた時
+	BreakShotParam breakHand_;
+	// ボスを砕いた時
+	BreakShotParam breakBoss_ = { 12.0f, 20.0f, 65.0f, 0.0f, 0.6f };
 	// 決めたカットの、見る位置（砕いた相手）
 	Vector3 finalShotTargetPos_ = { 0.0f,0.0f,0.0f };
 	// 引く画角を決めた時の、最後の相手へ飛んだ回数（変わったら決め直す）

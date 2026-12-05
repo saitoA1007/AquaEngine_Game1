@@ -25,7 +25,18 @@ public:
 	/// </summary>
 	/// <param name="bossPos">ボスの位置（手の待機位置の基準）</param>
 	/// <param name="canAttack">攻撃してよいか（登場中などはfalse）</param>
-	void Update(const Vector3& bossPos, bool canAttack);
+	/// <param name="bossRotateY">ボスの向き（第2フェーズで横に付く位置に使う）</param>
+	void Update(const Vector3& bossPos, bool canAttack, float bossRotateY = 0.0f);
+
+	/// <summary>
+	/// 第2フェーズで両手をボスの横に付ける（倒れていた手も起き上がる）
+	/// </summary>
+	/// <param name="height">どれだけ上から降りてくるか</param>
+	/// <param name="time">降りてくる時間</param>
+	void StartAttach(float height, float time);
+
+	// 第2フェーズでボスの横に付いているか
+	bool IsAttachMode() const { return isAttachMode_; }
 
 	/// <summary>
 	/// ステージ（円）の範囲を両手に渡す
@@ -110,6 +121,9 @@ private:
 	bool isPillarDropWaiting_ = false;
 	// 柱を落とすまでの時間（手を掲げ終わるまで）
 	float pillarDropTimer_ = 0.0f;
+
+	// 第2フェーズでボスの横に付いているか
+	bool isAttachMode_ = false;
 
 	// 両手が並んでいる時に空ける間隔（左右が入れ替わらないように）
 	float sideGap_ = 2.0f;

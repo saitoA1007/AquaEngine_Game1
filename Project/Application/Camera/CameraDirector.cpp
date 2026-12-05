@@ -257,9 +257,13 @@ CameraDirector::Pose CameraDirector::ApplyRush(const Pose& follow, float deltaTi
 		// 最初に一気に寄って、最後はゆっくり止まる
 		float zoomTime = (std::max)(breakZoomTime_, 0.001f);
 		float zoom = BossUtility::EaseOutCubic(BossUtility::Clamp01(breakTimer_ / zoomTime));
-		float breakDistance = BossUtility::Lerp(breakStartDistance_, finalMinDistance_, zoom);
+		const BreakShotParam& breakParam = GetBreakParam();
+		float breakDistance = BossUtility::Lerp(breakStartDistance_, breakParam.minDistance, zoom);
+		// プレイヤーと相手の間を見る（相手寄りにすると、プレイヤーが左手前・相手が右奥に収まる）
+		Vector3 breakFocus = BossUtility::Lerp(player_->GetPos(), finalShotTargetPos_, breakParam.focusRatio);
+		breakFocus.y += breakParam.focusOffsetY;
 
-		focus = BossUtility::Lerp(focus, finalShotTargetPos_, finalFocusWeight_);
+		focus = BossUtility::Lerp(focus, breakFocus, finalFocusWeight_);
 		distance = BossUtility::Lerp(distance, breakDistance, finalFocusWeight_);
 		// 角度は毎フレーム今の値から求める（エディタで変えるとすぐ反映される）
 		Vector3 breakRotate = CalcBreakRotate(follow.rotate);
@@ -305,23 +309,19 @@ void CameraDirector::LatchFinalPull(const Vector3& rotate) {
 }
 
 Vector3 CameraDirector::CalcBreakRotate(const Vector3& followRotate) const {
+	const BreakShotParam& breakParam = GetBreakParam();
 	float degToRad = BossUtility::Pi() / 180.0f;
 	float dashYaw = BossUtility::DirectionToRotateY(finalDashDir_);
-	// 決めた側へ、今の角度だけ回す（追従カメラの向きの近くに合わせる）
-	float yaw = followRotate.y + BossUtility::WrapAngle(dashYaw + finalYawSide_ * finalYawAngle_ * degToRad - followRotate.y);
-	return { finalPitch_ * degToRad, yaw, followRotate.z };
+	// 飛んできた方向から左へ回した向きで見る（相手が画面の右奥、プレイヤーが左手前になる）
+	float yaw = followRotate.y + BossUtility::WrapAngle(dashYaw - breakParam.yawAngle * degToRad - followRotate.y);
+	return { breakParam.pitch * degToRad, yaw, followRotate.z };
 }
 
-void CameraDirector::LatchBreakShot(const Vector3& rotate, float currentDistance) {
-	// -- アングル（飛んできた方向を斜め横から見る） --
-	float degToRad = BossUtility::Pi() / 180.0f;
-	float dashYaw = BossUtility::DirectionToRotateY(finalDashDir_);
-	// 飛ぶ方向から左右どちらかへ回した向きのうち、今のカメラに近い方を使う（大回りしないように）
-	// 左右だけここで決めて、角度は毎フレーム CalcBreakRotate で求める
-	float yawA = BossUtility::WrapAngle(dashYaw + finalYawAngle_ * degToRad - rotate.y);
-	float yawB = BossUtility::WrapAngle(dashYaw - finalYawAngle_ * degToRad - rotate.y);
-	finalYawSide_ = (std::abs(yawA) <= std::abs(yawB)) ? 1.0f : -1.0f;
+const CameraDirector::BreakShotParam& CameraDirector::GetBreakParam() const {
+	return player_->IsBreakTargetBoss() ? breakBoss_ : breakHand_;
+}
 
+void CameraDirector::LatchBreakShot([[maybe_unused]] const Vector3& rotate, float currentDistance) {
 	// 砕いた相手を見て、今の距離から寄っていく
 	finalShotTargetPos_ = player_->GetRushFocusPos();
 	breakStartDistance_ = currentDistance;
@@ -351,6 +351,7 @@ void CameraDirector::UpdateMovieWeight(float deltaTime) {
 
 	switch (step) {
 	case Boss::MovieStep::kDescend:
+	case Boss::MovieStep::kAttach:
 	case Boss::MovieStep::kOpen:
 	case Boss::MovieStep::kAnnounce:
 		// 始まりはいきなり演出カメラ、途中からはだんだん切り替える
@@ -447,10 +448,7 @@ void CameraDirector::RegisterParam() {
 	debugParame_.Register("ZoomSpeed", rushZoomSpeed_, index++, subGroup);
 	debugParame_.Register("ReturnSpeed", rushReturnSpeed_, index++, subGroup);
 	debugParame_.Register("FinalFrameMargin", finalFrameMargin_, index++, subGroup);
-	debugParame_.Register("FinalMinDistance", finalMinDistance_, index++, subGroup);
 	debugParame_.Register("FinalReturnSpeed", finalReturnSpeed_, index++, subGroup);
-	debugParame_.Register("FinalYawAngle", finalYawAngle_, index++, subGroup);
-	debugParame_.Register("FinalPitch", finalPitch_, index++, subGroup);
 	debugParame_.Register("FinalPullBackScale", finalPullBackScale_, index++, subGroup);
 	debugParame_.Register("FinalAngleBlendTime", finalAngleBlendTime_, index++, subGroup);
 	debugParame_.Register("FinalPullSpeed", finalPullSpeed_, index++, subGroup);
@@ -458,6 +456,23 @@ void CameraDirector::RegisterParam() {
 	debugParame_.Register("ChainDistance", chainDistance_, index++, subGroup);
 	debugParame_.Register("ChainFollowSpeed", chainFollowSpeed_, index++, subGroup);
 	debugParame_.Register("ChainBlendSpeed", chainBlendSpeed_, index++, subGroup);
+
+	// -- 砕いた時のカット（手とボスで分ける） --
+	subGroup = "BreakHand";
+	index = 0;
+	debugParame_.Register("MinDistance", breakHand_.minDistance, index++, subGroup);
+	debugParame_.Register("Pitch", breakHand_.pitch, index++, subGroup);
+	debugParame_.Register("YawAngle", breakHand_.yawAngle, index++, subGroup);
+	debugParame_.Register("FocusOffsetY", breakHand_.focusOffsetY, index++, subGroup);
+	debugParame_.Register("FocusRatio", breakHand_.focusRatio, index++, subGroup);
+
+	subGroup = "BreakBoss";
+	index = 0;
+	debugParame_.Register("MinDistance", breakBoss_.minDistance, index++, subGroup);
+	debugParame_.Register("Pitch", breakBoss_.pitch, index++, subGroup);
+	debugParame_.Register("YawAngle", breakBoss_.yawAngle, index++, subGroup);
+	debugParame_.Register("FocusOffsetY", breakBoss_.focusOffsetY, index++, subGroup);
+	debugParame_.Register("FocusRatio", breakBoss_.focusRatio, index++, subGroup);
 
 	// -- 全員を写す --
 	subGroup = "Framing";

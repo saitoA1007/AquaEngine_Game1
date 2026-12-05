@@ -6,6 +6,7 @@
 #include "Application/Boss/Pillar/PillarManager.h"
 
 #include <vector>
+#include <cmath>
 #include <algorithm>
 
 using namespace GameEngine;
@@ -23,7 +24,7 @@ HandController::HandController(const BossModels& models, GameEngine::GameObjectM
 	hands_[static_cast<int>(HandSide::kRight)] = gameObjectManager->AddObject<BossHand>(HandSide::kRight, models, gameObjectManager, player, &handParam_);
 }
 
-void HandController::Update(const Vector3& bossPos, bool canAttack) {
+void HandController::Update(const Vector3& bossPos, bool canAttack, float bossRotateY) {
 	debugParame_.ApplyIfDirty();
 
 	// 待機位置をボスの位置から決める（左手はxを反転）
@@ -41,8 +42,24 @@ void HandController::Update(const Vector3& bossPos, bool canAttack) {
 		};
 	}
 
-	// 左右が入れ替わらないように押し出す
-	KeepSides(homes);
+	// 第2フェーズは、ボスの向きに合わせて横に付く
+	if (isAttachMode_) {
+		// ボスの前と右（ボスの右手はボスの右側）
+		Vector3 forward = { std::sin(bossRotateY), 0.0f, std::cos(bossRotateY) };
+		Vector3 right = { std::cos(bossRotateY), 0.0f, -std::sin(bossRotateY) };
+		const Vector3& offset = handParam_.attachOffset;
+		for (int i = 0; i < 2; i++) {
+			float sign = (hands_[i]->GetSide() == HandSide::kRight) ? 1.0f : -1.0f;
+			homes[i] = {
+				bossPos.x + right.x * offset.x * sign + forward.x * offset.z,
+				bossPos.y + offset.y,
+				bossPos.z + right.z * offset.x * sign + forward.z * offset.z
+			};
+		}
+	} else {
+		// 左右が入れ替わらないように押し出す
+		KeepSides(homes);
+	}
 
 	for (int i = 0; i < 2; i++) {
 		hands_[i]->SetHomePosition(homes[i]);
@@ -135,6 +152,13 @@ Vector3 HandController::GetHandsCenter() const {
 	const Vector3& left = hands_[0]->GetPos();
 	const Vector3& right = hands_[1]->GetPos();
 	return { (left.x + right.x) * 0.5f, (left.y + right.y) * 0.5f, (left.z + right.z) * 0.5f };
+}
+
+void HandController::StartAttach(float height, float time) {
+	isAttachMode_ = true;
+	for (BossHand* hand : hands_) {
+		hand->StartAttach(height, time);
+	}
 }
 
 void HandController::EndAppearance() {
@@ -361,6 +385,7 @@ void HandController::RegisterParam() {
 	index = 0;
 	debugParame_.Register("HomeOffset", p.homeOffset, index++, subGroup);
 	debugParame_.Register("HomeHeight", p.homeHeight, index++, subGroup);
+	debugParame_.Register("AttachOffset", p.attachOffset, index++, subGroup);
 	debugParame_.Register("FollowSpeed", p.followSpeed, index++, subGroup);
 	debugParame_.Register("FloatAmplitude", p.floatAmplitude, index++, subGroup);
 	debugParame_.Register("FloatSpeed", p.floatSpeed, index++, subGroup);

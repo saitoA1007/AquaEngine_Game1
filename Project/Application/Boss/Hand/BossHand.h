@@ -47,6 +47,9 @@ struct HandParam {
 	Vector3 homeOffset = { 5.0f, 0.0f, -2.0f };
 	// 待機中の高さ
 	float homeHeight = 2.5f;
+	// 第2フェーズでボスの横に付く位置（ボスから見て。xは横、yは高さ、zは前。左右は反転）
+	// 弾が当たらないことが分かるように、第1フェーズより高く浮かせる
+	Vector3 attachOffset = { 5.5f, 3.0f, 0.5f };
 	// 待機位置へ追いつく速さ
 	float followSpeed = 5.0f;
 	// ふわふわの揺れ幅
@@ -297,6 +300,16 @@ public:
 	void EndAppearance();
 
 	/// <summary>
+	/// 第2フェーズでボスの横に付く（倒れていても起き上がって、上から降りてくる）
+	/// </summary>
+	/// <param name="height">どれだけ上から降りてくるか</param>
+	/// <param name="time">降りてくる時間</param>
+	void StartAttach(float height, float time);
+
+	// 第2フェーズでボスの横に付いているか（凍らない・弾が当たらない）
+	bool IsAttached() const { return isAttached_; }
+
+	/// <summary>
 	/// 待機位置を設定（ボスの位置から毎フレーム決める）
 	/// </summary>
 	void SetHomePosition(const Vector3& pos) { homePos_ = pos; }
@@ -482,6 +495,8 @@ private:
 	float recoverTimer_ = 0.0f;
 	// 砕かれたことをまだHandControllerに知らせていないか
 	bool isBrokenNotice_ = false;
+	// 第2フェーズでボスの横に付いているか
+	bool isAttached_ = false;
 	// 柱の管理
 	PillarManager* pillarManager_ = nullptr;
 	// 次の突進のダメージの倍率（使ったら1に戻す）

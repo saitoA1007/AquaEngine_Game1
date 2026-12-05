@@ -342,6 +342,7 @@ void Player::BeginNextDash(bool canUsePillar) {
 		targetPos = rushTarget_ ? rushTarget_->GetRushPosition() : pos + rushDir_;
 		currentDashTime_ = rushTime_;
 		finalDashCount_++;
+		isBreakTargetBoss_ = (boss_ && rushTarget_ == static_cast<IRushTarget*>(boss_));
 		// 柱を連鎖した時は強いスロー、直行の時は控えめなスロー（2体目へ続ける時は1体目に合わせる）
 		if (chainCount_ > 0) {
 			isChainFinish_ = true;

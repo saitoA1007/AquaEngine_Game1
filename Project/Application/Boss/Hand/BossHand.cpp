@@ -416,6 +416,22 @@ void BossHand::TurnToPlayer(float deltaTime) {
 	rotateY += diff * t;
 }
 
+void BossHand::StartAttach(float height, float time) {
+	isAttached_ = true;
+
+	// 倒れていても起き上がる（体力と凍結ゲージも元に戻す）
+	hp_ = param_->maxHp;
+	freezeGauge_.Reset();
+	isBrokenNotice_ = false;
+	SetAttackHit(false);
+	indicator_.Hide();
+	// 第2フェーズの手は高く浮かせて、弾も当たらないようにする（当てる相手はボス本体だけ）
+	bodyCollider_.SetActive(false);
+
+	// 横に付く位置の上から降りてくる
+	StartAppearance(height, time);
+}
+
 void BossHand::EndAppearance() {
 	if (state_ == State::kAppearance) {
 		state_ = State::kIdle;
@@ -973,6 +989,11 @@ Vector3 BossHand::GetPlayerGroundPos() const {
 void BossHand::OnCollision(const GameEngine::CollisionResult& result) {
 	// プレイヤーの弾以外は無視
 	if (result.userData.typeID != static_cast<uint32_t>(CollisionTypeID::kPlayerBullet)) {
+		return;
+	}
+
+	// 第2フェーズでボスの横に付いている時は、弾を受け止めるだけ（ダメージも凍結もしない）
+	if (isAttached_) {
 		return;
 	}
 

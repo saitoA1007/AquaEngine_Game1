@@ -149,8 +149,8 @@ void Boss::Update() {
 			ChangeState(State::kSecondPhaseMovie);
 		}
 	} else {
-		// 第2フェーズは手は倒れたまま
-		handController_->Update(GetPos(), false);
+		// 第2フェーズは手がボスの横に付く（向きに合わせる）
+		handController_->Update(GetPos(), false, modelComponent_.worldTransform_.transform_.rotate.y);
 
 		// 凍結ゲージは凍結中以外で減る
 		if (state_ != State::kFreeze && state_ != State::kDestroy) {
@@ -531,10 +531,19 @@ void Boss::SecondPhaseMovie() {
 		modelComponent_.worldTransform_.transform_.translate = BossUtility::Lerp(movieStartPos_, groundPos, BossUtility::EaseInCubic(t));
 
 		if (t >= 1.0f) {
-			ChangeMovieStep(MovieStep::kOpen);
+			// 着地したら、両手を上から降ろして横に付ける
+			handController_->StartAttach(attachDropHeight_, attachTime_);
+			ChangeMovieStep(MovieStep::kAttach);
 		}
 		break;
 	}
+
+	case MovieStep::kAttach:
+		// 両手が付くのを待ってから、雄たけび（画面のぼかし）へ
+		if (movieTimer_ >= attachTime_ + attachWaitTime_) {
+			ChangeMovieStep(MovieStep::kOpen);
+		}
+		break;
 
 	case MovieStep::kOpen:
 		// カメラが少し引く（手が開く時と同じ時間）
@@ -1123,6 +1132,9 @@ void Boss::StartSecondPhase() {
 	bodyCollider_.SetActive(true);
 	freezeGauge_.Reset();
 
+	// 横に付いた手を待機にする
+	handController_->EndAppearance();
+
 	attackInterval_ = firstAttackDelay_;
 	// 演出の後の最初の攻撃は柱落とし
 	isPillarAttackPending_ = true;
@@ -1301,6 +1313,9 @@ void Boss::RegisterParam() {
 	index = 0;
 	debugParame_.Register("HandAppearanceHeight", handAppearanceHeight_, index++, subGroup);
 	debugParame_.Register("SecondPhaseStartHeight", secondPhaseStartHeight_, index++, subGroup);
+	debugParame_.Register("AttachDropHeight", attachDropHeight_, index++, subGroup);
+	debugParame_.Register("AttachTime", attachTime_, index++, subGroup);
+	debugParame_.Register("AttachWaitTime", attachWaitTime_, index++, subGroup);
 	debugParame_.Register("LandHeight", landHeight_, index++, subGroup);
 	debugParame_.Register("HandClosedWidth", handClosedWidth_, index++, subGroup);
 	debugParame_.Register("OpenDelay", openDelay_, index++, subGroup);

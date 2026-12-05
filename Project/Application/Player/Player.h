@@ -59,6 +59,8 @@ public:
 	bool IsChainFinalDash() const { return isChainFinish_ && isFinalDash_; }
 	// 柱を連鎖して最後の相手を砕いた後のスロー中か（カメラがアングルを変えて寄る）
 	bool IsBreakFocus() const { return isChainFinish_ && hitStopState_ != HitStopState::kNone; }
+	// 最後に飛んだ相手がボス本体か（手ならfalse。砕いた時のカメラを分ける）
+	bool IsBreakTargetBoss() const { return isBreakTargetBoss_; }
 	// 柱から柱へ飛んでいるところか
 	bool IsChainDash() const { return rushState_ == RushState::kRush && currentPillar_ != nullptr; }
 	// 最後の相手へ飛んだ回数（カメラが新しいカットに切り替えるのに使う）
@@ -214,6 +216,8 @@ private:
 	bool isDoubleBreak_ = false;
 	// 柱を連鎖してから最後の相手へ飛んだか（直行の時はfalse）
 	bool isChainFinish_ = false;
+	// 最後に飛んだ相手がボス本体か
+	bool isBreakTargetBoss_ = false;
 	// 最後の相手へ飛んだ回数
 	uint32_t finalDashCount_ = 0;
 	// 柱から柱へ飛ぶ時間（距離に関係なく一定）
