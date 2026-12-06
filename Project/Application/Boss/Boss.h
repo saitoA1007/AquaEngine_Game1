@@ -85,6 +85,14 @@ public:
 	/// </summary>
 	void BreakFreeze();
 
+	/// <summary>
+	/// 第2フェーズの演出から始める（デバッグ用。手の戦いを飛ばして、ボスが降りてくるところから）
+	/// </summary>
+	void StartFromSecondPhase();
+
+	// デバッグのボタンで頼まれた、やり直すフェーズ（0は頼まれていない。1は第1フェーズ、2は第2フェーズ。1回聞いたら0に戻る）
+	int32_t ConsumeRestartRequest();
+
 	// 位置を取得
 	const Vector3& GetPos() const { return modelComponent_.worldTransform_.transform_.translate; }
 	// 状態を取得
@@ -430,6 +438,8 @@ private:
 	float attachWaitTime_ = 0.3f;
 	// 最後の手を突進で砕いて倒したか（砕いた演出が終わってから、スローを飛ばして演出に入る）
 	bool isPhaseByBreak_ = false;
+	// デバッグのボタンで頼まれた、やり直すフェーズ（0は頼まれていない）
+	int32_t restartRequest_ = 0;
 	// 降り始めた位置
 	Vector3 movieStartPos_ = { 0.0f,0.0f,0.0f };
 	// 第2フェーズで本体がいる高さ（地面から）

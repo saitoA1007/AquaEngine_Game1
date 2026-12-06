@@ -24,6 +24,10 @@ GameScene::GameScene() {
 	// エフェクトをどこからでも出せるようにする
 	GameEffect::SetManager(effectsManager_);
 
+	// やり直しで第2フェーズからと頼まれていたら、最初の更新で始める（次からはまた第1フェーズから）
+	isStartSecondPhase_ = (startPhase_ == 2);
+	startPhase_ = 1;
+
 	// 背景を設定
 	uint32_t skyboxGH = textureManager_->GetHandleByName("night_sky_1k.dds");
 	renderQueue_->SetSkyboxTexture(skyboxGH);
@@ -126,6 +130,21 @@ void GameScene::Initialize() {
 }
 
 void GameScene::Update() {
+	// 第2フェーズから始める時は、最初の更新でボスを第2フェーズの演出にする
+	if (isStartSecondPhase_) {
+		isStartSecondPhase_ = false;
+		boss_->StartFromSecondPhase();
+	}
+
+	// ボスのデバッグのボタンで頼まれたら、シーンを作り直してやり直す
+	int32_t restartPhase = boss_->ConsumeRestartRequest();
+	if (restartPhase != 0) {
+		startPhase_ = restartPhase;
+		nextSceneName_ = "Game";
+		GamePause::SetPause(false);
+		isFinished_ = true;
+	}
+
 	// デバッグ用の一時停止（Pキー）
 	if (inputCommand_->IsCommandActive("DebugPause")) {
 		GamePause::Toggle();

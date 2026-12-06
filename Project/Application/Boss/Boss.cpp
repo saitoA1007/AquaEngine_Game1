@@ -588,6 +588,18 @@ void Boss::SecondPhaseMovie() {
 	}
 }
 
+void Boss::StartFromSecondPhase() {
+	// スローは飛ばして、ボスが降りてくるところから
+	isPhaseByBreak_ = true;
+	ChangeState(State::kSecondPhaseMovie);
+}
+
+int32_t Boss::ConsumeRestartRequest() {
+	int32_t request = restartRequest_;
+	restartRequest_ = 0;
+	return request;
+}
+
 void Boss::StartMovieDescend() {
 	// 本体をステージの中央の上に置いてから降ろし始める
 	movieStartPos_ = { arenaCenter_.x, groundHeight_ + secondPhaseStartHeight_, arenaCenter_.z };
@@ -1666,9 +1678,13 @@ void Boss::DrawDebugGui() {
 	ImGui::Text("HP : %.1f", hp_);
 	ImGui::Text("Freeze : %.1f (Stage %d)", freezeGauge_.GetValue(), freezeGauge_.GetStage());
 
-	// 第1フェーズを飛ばす
-	if (phase_ == Phase::kFirst && ImGui::Button("SkipFirstPhase")) {
-		ChangeState(State::kSecondPhaseMovie);
+	// 最初からやり直す（第1フェーズから・第2フェーズから）
+	if (ImGui::Button("StartFromFirstPhase")) {
+		restartRequest_ = 1;
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("StartFromSecondPhase")) {
+		restartRequest_ = 2;
 	}
 
 	// 突進ができるまでの確認用

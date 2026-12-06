@@ -838,6 +838,9 @@
     <ClCompile Include="Application\Camera\CameraShake.cpp">
       <Filter>Application\Camera</Filter>
     </ClCompile>
+    <ClCompile Include="Application\Scene\TitleScene.cpp">
+      <Filter>Application\Scene</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\CollisionConfig.h">
@@ -1599,6 +1602,9 @@
     </ClInclude>
     <ClInclude Include="Application\Camera\CameraShake.h">
       <Filter>Application\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Scene\TitleScene.h">
+      <Filter>Application\Scene</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

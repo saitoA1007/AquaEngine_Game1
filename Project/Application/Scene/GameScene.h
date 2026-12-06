@@ -50,7 +50,7 @@ public:
 	/// 次のシーン遷移する場面の名前を取得
 	/// </summary>
 	/// <returns></returns>
-	std::string NextSceneName() override { return "Title"; }	
+	std::string NextSceneName() override { return nextSceneName_; }	
 
 	/// <summary>
 	/// 遷移する演出
@@ -104,6 +104,14 @@ private: // シーン機能
 	std::unique_ptr<BossMovieEffect> bossMovieEffect_;
 	// 前のフレームで手が降りてくる途中だったか（降り始めた瞬間を見つける）
 	bool wasAttach_ = false;
+
+	// -- デバッグ用のやり直し --
+	// 次のシーンの名前（やり直す時は自分と同じGame）
+	std::string nextSceneName_ = "Title";
+	// やり直した時に、どのフェーズから始めるか（シーンを作り直しても残るようにstatic）
+	inline static int32_t startPhase_ = 1;
+	// 第2フェーズから始めるのを、最初の更新で行うか
+	bool isStartSecondPhase_ = false;
 	// 凍らせられる柱の管理
 	std::unique_ptr<PillarManager> pillarManager_;
 	// 柱の凍結ゲージの表示
