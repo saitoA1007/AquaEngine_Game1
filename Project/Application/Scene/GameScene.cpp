@@ -112,7 +112,8 @@ GameScene::GameScene() {
 
 	// UIを生成（白い画像に色を付けて使う）
 	uint32_t whiteGH = textureManager_->GetHandleByName("white2x2.png");
-	bossHud_ = gameObjectManager_->AddObject<BossHudUI>(boss_, whiteGH);
+	bossHud_ = gameObjectManager_->AddObject<BossHudUI>(boss_, whiteGH,
+		textureManager_->GetHandleByName("HpName_Lef.png"), textureManager_->GetHandleByName("HpName_Rai.png"), textureManager_->GetHandleByName("HpName_Sen.png"));
 	playerHp_ = gameObjectManager_->AddObject<HpContainer>("PlayerHp", whiteGH);
 
 	// 突進できる時の表示
@@ -124,6 +125,9 @@ GameScene::GameScene() {
 	pillarGauge_ = gameObjectManager_->AddObject<PillarGaugeUI>(pillarManager_.get(), mainCamera_.get(), textureManager_->GetHandleByName("PillarRingGauge.png"));
 	playerHp_->SetMaxHp(player_->GetMaxHp());
 	playerHp_->SetCurrentHp(player_->GetHp());
+
+	// ムービーで出す名前（暗転より下に出すので、閃光より先に作る）
+	movieName_ = gameObjectManager_->AddObject<MovieNameUI>(boss_, textureManager_->GetHandleByName("Name_RaiLef_Reveal.png"), textureManager_->GetHandleByName("Name_Sen_Reveal.png"));
 
 	// ボスの死亡演出の閃光（UIより上に出すので最後に作る）
 	screenFlash_ = gameObjectManager_->AddObject<ScreenFlashUI>(boss_, whiteGH);

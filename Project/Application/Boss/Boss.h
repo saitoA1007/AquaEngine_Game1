@@ -138,6 +138,10 @@ public:
 	Vector3 GetMovieLookTarget() const;
 	// カメラに写す相手を集める（第1フェーズは動ける手、第2フェーズは本体）
 	void GetCameraTargets(std::vector<Vector3>& targets) const;
+	// 雄たけびの経過時間（名前の表示はこれを見る）
+	float GetRoarTimer() const { return roarTimer_; }
+	// 雄たけびの長さ（名前はこの間に出て消える）
+	float GetRoarTime() const { return roarTime_; }
 	// 雄たけびの強さ(0~1。手が開く・カメラが引くのと同時に始まる。カメラの揺れと画面のぼかしに使う)
 	float GetRoarRate() const;
 	// 時間の速さをボスが動かしているか（その間はプレイヤーのヒットストップは触らない）
@@ -503,6 +507,8 @@ private:
 	float roarTime_ = 1.2f;
 	// 雄たけびが一番強くなるまでの時間
 	float roarAttackTime_ = 0.08f;
+	// 雄たけびの弱まり方（1なら一定の速さ、大きいほどピークの直後にぐっと落ちて余韻が長く残る）
+	float roarDecayPower_ = 2.0f;
 	// 雄たけびの経過時間
 	float roarTimer_ = 0.0f;
 	// 第2フェーズの演出中の向き（カメラの方を向く。ラジアン）

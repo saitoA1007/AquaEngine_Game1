@@ -9,7 +9,7 @@
 
 using namespace GameEngine;
 
-BossHudUI::BossHudUI(Boss* boss, uint32_t texture) {
+BossHudUI::BossHudUI(Boss* boss, uint32_t texture, uint32_t lefNameTexture, uint32_t raiNameTexture, uint32_t senNameTexture) {
 	boss_ = boss;
 	texture_ = texture;
 
@@ -37,7 +37,15 @@ BossHudUI::BossHudUI(Boss* boss, uint32_t texture) {
 	debugParame_->Register("Freeze", freezeColor_, index++, "Color");
 	debugParame_->Register("FreezeFull", freezeFullColor_, index++, "Color");
 	debugParame_->Register("Stun", stunColor_, index++, "Color");
+	index = 0;
+	debugParame_->Register("Offset", nameOffset_, index++, "Name");
+	debugParame_->Register("Scale", nameScale_, index++, "Name");
 	debugParame_->Apply();
+
+	// 名前（左手はレフ、右手はライ）
+	handName_[0] = CreateName(lefNameTexture);
+	handName_[1] = CreateName(raiNameTexture);
+	bossName_ = CreateName(senNameTexture);
 
 	// ゲージを作る
 	for (int i = 0; i < 2; ++i) {
@@ -95,6 +103,8 @@ void BossHudUI::Update() {
 		}
 
 		UpdateGauge(handHp_[i], left, hpTop, handBarWidth_, hpBarHeight_, hpRatio, hpFill, isVisible, true, deltaTime);
+		isHandNameVisible_[i] = isVisible;
+		SetName(handName_[i].get(), left, hpTop);
 		UpdateGauge(handFreeze_[i], left, freezeTop, handBarWidth_, freezeBarHeight_, freezeRatio, freezeFill, isVisible, false, deltaTime);
 	}
 
@@ -118,6 +128,8 @@ void BossHudUI::Update() {
 		}
 
 		UpdateGauge(bossHp_, left, hpTop, width, hpBarHeight_, hpRatio, hpColor_, isSecondPhase, true, deltaTime);
+		isBossNameVisible_ = isSecondPhase;
+		SetName(bossName_.get(), left, hpTop);
 		UpdateGauge(bossFreeze_, left, freezeTop, width, freezeBarHeight_, freezeRatio, freezeFill, isSecondPhase, false, deltaTime);
 	}
 }
@@ -132,6 +144,32 @@ void BossHudUI::Draw() {
 	}
 	DrawGauge(bossHp_);
 	DrawGauge(bossFreeze_);
+
+	// 名前
+	for (int i = 0; i < 2; ++i) {
+		if (isHandNameVisible_[i]) {
+			renderQueue_->SubmitSprite(handName_[i].get());
+		}
+	}
+	if (isBossNameVisible_) {
+		renderQueue_->SubmitSprite(bossName_.get());
+	}
+}
+
+std::unique_ptr<GameEngine::Sprite> BossHudUI::CreateName(uint32_t texture) {
+	// 左上を基準にして、画像全体を使う
+	auto sprite = std::make_unique<Sprite>(Vector2{ 0.0f,0.0f }, nameTextureSize_, Vector2{ 0.0f,0.0f }, Vector4{ 1.0f,1.0f,1.0f,1.0f },
+		Vector2{ 0.0f,0.0f }, nameTextureSize_, nameTextureSize_);
+	sprite->textureHandle_ = texture;
+	return sprite;
+}
+
+void BossHudUI::SetName(GameEngine::Sprite* sprite, float barLeft, float barTop) {
+	sprite->position_ = { barLeft + nameOffset_.x, barTop + nameOffset_.y };
+	sprite->size_ = { nameTextureSize_.x * nameScale_, nameTextureSize_.y * nameScale_ };
+	// ムービー中は消して、終わったらフェードインする（ゲージと同じ濃さ）
+	sprite->color_ = { 1.0f,1.0f,1.0f,UiFade::GetAlpha() };
+	sprite->Update();
 }
 
 void BossHudUI::InitGauge(Gauge& gauge) {

@@ -847,6 +847,9 @@
     <ClCompile Include="Application\UI\Widgets\SkipGaugeUI.cpp">
       <Filter>Application\UI\Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="Application\UI\Widgets\MovieNameUI.cpp">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\CollisionConfig.h">
@@ -1616,6 +1619,9 @@
       <Filter>Application\UI\Effects</Filter>
     </ClInclude>
     <ClInclude Include="Application\UI\Widgets\SkipGaugeUI.h">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\UI\Widgets\MovieNameUI.h">
       <Filter>Application\UI\Widgets</Filter>
     </ClInclude>
   </ItemGroup>

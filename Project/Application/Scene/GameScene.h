@@ -17,6 +17,7 @@
 #include "Application/UI/Widgets/PillarGaugeUI.h"
 #include "Application/UI/Effects/ScreenFlashUI.h"
 #include "Application/UI/Widgets/SkipGaugeUI.h"
+#include "Application/UI/Widgets/MovieNameUI.h"
 #include "Animator.h"
 
 #include <map>
@@ -146,6 +147,9 @@ private: // シーン機能
 
 	// ボスの死亡演出の閃光
 	ScreenFlashUI* screenFlash_ = nullptr;
+
+	// ムービーで出す名前
+	MovieNameUI* movieName_ = nullptr;
 
 	// -- ムービー中のUI（hierarchyの UiFade でいじる） --
 	GameEngine::DebugParameter uiFadeParame_{ "UiFade" };

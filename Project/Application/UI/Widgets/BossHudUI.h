@@ -13,7 +13,7 @@ class Boss;
 /// </summary>
 class BossHudUI : public GameEngine::IGameObject {
 public:
-	BossHudUI(Boss* boss, uint32_t texture);
+	BossHudUI(Boss* boss, uint32_t texture, uint32_t lefNameTexture, uint32_t raiNameTexture, uint32_t senNameTexture);
 	~BossHudUI() = default;
 
 	// 初期化処理
@@ -62,17 +62,33 @@ private:
 	// ボスの凍結ゲージ
 	Gauge bossFreeze_;
 
+	// -- 名前（HPバーの左上に出す） --
+	// 手の名前（左、右の順。左はレフ、右はライ）
+	std::unique_ptr<GameEngine::Sprite> handName_[2];
+	// ボスの名前（セン）
+	std::unique_ptr<GameEngine::Sprite> bossName_;
+	// 手の名前を出すか
+	bool isHandNameVisible_[2] = { false,false };
+	// ボスの名前を出すか
+	bool isBossNameVisible_ = false;
+	// 名前の画像の大きさ（ピクセル）
+	Vector2 nameTextureSize_ = { 256.0f,96.0f };
+	// HPバーの左上から、名前の左上までのずれ
+	Vector2 nameOffset_ = { -8.0f,-44.0f };
+	// 名前の大きさの倍率（1で画像の大きさのまま）
+	float nameScale_ = 0.45f;
+
 	// -- 配置 --
 	// 画面の中心X
 	float centerX_ = 640.0f;
 	// 画面上からの位置
-	float topY_ = 24.0f;
+	float topY_ = 56.0f;
 	// 手のバー1本の幅
 	float handBarWidth_ = 360.0f;
 	// 左右の手のバーの間
 	float handBarGap_ = 40.0f;
 	// HPバーの高さ
-	float hpBarHeight_ = 18.0f;
+	float hpBarHeight_ = 10.4f;
 	// 凍結ゲージの高さ
 	float freezeBarHeight_ = 8.0f;
 	// HPバーと凍結ゲージの間
@@ -115,4 +131,10 @@ private:
 
 	// ゲージを描画
 	void DrawGauge(const Gauge& gauge);
+
+	// 名前を作る
+	std::unique_ptr<GameEngine::Sprite> CreateName(uint32_t texture);
+
+	// 名前をHPバーの左上に置く
+	void SetName(GameEngine::Sprite* sprite, float barLeft, float barTop);
 };

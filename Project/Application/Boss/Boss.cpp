@@ -1069,11 +1069,12 @@ float Boss::GetRoarRate() const {
 		return roarTimer_ / roarAttackTime_;
 	}
 
-	// だんだん弱くなる（最初はゆっくり、最後に速く消える）
+	// ピークからすぐに弱くなり始める（最初は速く、最後はゆっくり消える）
 	float fadeTime = roarTime_ - roarAttackTime_;
 	if (fadeTime <= 0.0f) { return 0.0f; }
-	float t = (roarTimer_ - roarAttackTime_) / fadeTime;
-	return 1.0f - BossUtility::EaseInCubic(t);
+	float t = BossUtility::Clamp01((roarTimer_ - roarAttackTime_) / fadeTime);
+	// 残りの割合を何乗かする（1なら一定の速さ、大きいほどピークの直後にぐっと落ちる）
+	return std::pow(1.0f - t, (std::max)(roarDecayPower_, 0.01f));
 }
 
 float Boss::GetMovieOpenProgress() const {
@@ -1759,6 +1760,7 @@ void Boss::RegisterParam() {
 	debugParame_.Register("OpenTime", openTime_, index++, subGroup);
 	debugParame_.Register("RoarTime", roarTime_, index++, subGroup);
 	debugParame_.Register("RoarAttackTime", roarAttackTime_, index++, subGroup);
+	debugParame_.Register("RoarDecayPower", roarDecayPower_, index++, subGroup);
 	debugParame_.Register("MovieRotateY", movieRotateY_, index++, subGroup);
 	debugParame_.Register("AnnounceTime", announceTime_, index++, subGroup);
 	debugParame_.Register("CameraReturnTime", cameraReturnTime_, index++, subGroup);
@@ -1989,6 +1991,20 @@ void Boss::DrawDebugGui() {
 	ImGui::Text("State : %s", stateNames[static_cast<int>(state_)]);
 	ImGui::Text("HP : %.1f", hp_);
 	ImGui::Text("Freeze : %.1f (Stage %d)", freezeGauge_.GetValue(), freezeGauge_.GetStage());
+
+	// ムービーの総時間（それぞれの段階の時間を足したもの。変える時は Movie と Fade の値をいじる）
+	if (ImGui::TreeNode("MovieTime")) {
+		float openTotal = openDelay_ + openTime_ + announceTime_ + cameraReturnTime_;
+		float appearanceTotal = appearanceTime_ + openTotal;
+		float secondTotal = secondPhaseMovieTime_ + attachTime_ + attachWaitTime_ + openTotal;
+		float slowTotal = phaseSlowHoldTime_ + fadeOutTime_;
+		ImGui::Text("Appearance : %.2f s", appearanceTotal);
+		ImGui::Text("SecondPhase : %.2f s (+ Slow & FadeOut %.2f s)", secondTotal, slowTotal);
+		ImGui::Text("  Descend %.2f / Attach %.2f / Wait %.2f", secondPhaseMovieTime_, attachTime_, attachWaitTime_);
+		ImGui::Text("  OpenDelay %.2f / Open %.2f / Announce %.2f / Return %.2f", openDelay_, openTime_, announceTime_, cameraReturnTime_);
+		ImGui::Text("Roar (Name) : %.2f s", roarTime_);
+		ImGui::TreePop();
+	}
 
 	// 最初からやり直す（第1フェーズから・第2フェーズから）
 	if (ImGui::Button("StartFromFirstPhase")) {
