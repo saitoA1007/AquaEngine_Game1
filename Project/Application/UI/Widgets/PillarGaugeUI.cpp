@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include "Application/Common/UiFade.h"
 
 using namespace GameEngine;
 
@@ -73,6 +74,9 @@ void PillarGaugeUI::Update() {
 }
 
 void PillarGaugeUI::Draw() {
+	// ムービー中は出さない
+	if (!UiFade::IsVisible()) { return; }
+
 	for (Ring& ring : rings_) {
 		if (!ring.isVisible) { continue; }
 		renderQueue_->SubmitSprite(ring.back.get());
@@ -117,6 +121,8 @@ void PillarGaugeUI::SetSprite(GameEngine::Sprite* sprite, const Vector2& center,
 	sprite->position_ = center;
 	sprite->size_ = { size_, size_ };
 	sprite->color_ = color;
+	// ムービー中は消して、終わったらフェードインする
+	sprite->color_.w *= UiFade::GetAlpha();
 	sprite->Update();
 }
 

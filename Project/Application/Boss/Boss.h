@@ -79,6 +79,9 @@ public:
 		kOpen,         // 手が開く・カメラが少し引く
 		kAnnounce,     // 文字を出す
 		kCameraReturn, // カメラが元の視点へ戻る
+		kDeathSlow,    // とどめを刺した瞬間のスロー（死亡演出だけ）
+		kDeathShake,   // 震えながら体のあちこちで小さく爆発する（死亡演出だけ）
+		kDeathBlast,   // 大きな爆発と閃光で消える（死亡演出だけ）
 	};
 
 	/// <summary>
@@ -138,7 +141,26 @@ public:
 	// 雄たけびの強さ(0~1。手が開く・カメラが引くのと同時に始まる。カメラの揺れと画面のぼかしに使う)
 	float GetRoarRate() const;
 	// 時間の速さをボスが動かしているか（その間はプレイヤーのヒットストップは触らない）
-	bool IsControllingTimeScale() const { return state_ == State::kSecondPhaseMovie && movieStep_ == MovieStep::kSlow; }
+	bool IsControllingTimeScale() const {
+		if (state_ == State::kSecondPhaseMovie && movieStep_ == MovieStep::kSlow) { return true; }
+		return state_ == State::kDestroy && movieStep_ == MovieStep::kDeathSlow;
+	}
+	// 死亡演出か（倒されてから、カメラが戻りきるまで）
+	bool IsDeathMovie() const { return state_ == State::kDestroy && movieStep_ != MovieStep::kNone; }
+	// 死亡演出が全部終わったか（クリアの表示などはここを見る）
+	bool IsDeathMovieFinished() const { return isDead_ && movieStep_ == MovieStep::kNone; }
+	// 死亡演出の閃光の強さ(0~1)
+	float GetDeathFlashRate() const;
+	// 暗転の濃さ(0で普通、1で真っ暗)
+	float GetScreenFadeRate() const;
+	// 今ムービーをスキップできるか（とどめのスローの間はできない）
+	bool CanSkipMovie() const;
+	// ムービーをスキップする（暗転してから、ムービーの終わりへ飛ぶ）
+	void SkipMovie();
+	// 真っ暗になってムービーに切り替えた瞬間か（柱・プレイヤー・カメラを片付ける。1回聞いたらfalseに戻る）
+	bool ConsumeMovieCut();
+	// スローの途中か（UIは暗転と一緒に薄くする）
+	bool IsMovieSlow() const { return movieStep_ == MovieStep::kSlow || movieStep_ == MovieStep::kDeathSlow; }
 
 	/// <summary>
 	/// 突進できる相手の候補を集める（両手と本体）
@@ -219,6 +241,21 @@ private:
 
 	// 本体を見せるか（第1フェーズは見せない）
 	bool IsBodyVisible() const;
+
+	// 死亡演出を始める（まずはスロー）
+	void StartDeathMovie();
+	// 真っ暗になった瞬間に、ムービーに要らない物を全部消して、明るくし始める
+	void CutToMovie();
+	// 明るくしていく時間を進める
+	void UpdateFadeIn(float deltaTime);
+	// スキップの暗転を進めて、真っ暗になったらムービーの終わりへ飛ぶ
+	void UpdateSkip(float deltaTime);
+	// ムービーの終わりの状態にする（スキップした時）
+	void FinishMovie();
+	// 凍結の氷を砕く（突進で砕いた時と、凍ったまま倒された時）
+	void ShatterIce();
+	// 体のどこか（小さい爆発を起こす位置）
+	Vector3 RandomBodyPos();
 
 	/// <summary>
 	/// 攻撃を始める
@@ -488,8 +525,28 @@ private:
 	float phaseSlowTimeScale_ = 0.15f;
 	// スローのまま保つ時間（実時間）
 	float phaseSlowHoldTime_ = 1.0f;
-	// スローから元の速さに戻る時間（実時間）
-	float phaseSlowRecoverTime_ = 0.3f;
+
+	// -- 暗転（第2フェーズ演出と死亡演出で同じ） --
+	// スローを見せた後、真っ暗になるまでの時間（実時間）
+	float fadeOutTime_ = 0.8f;
+	// ムービーに切り替えてから、真っ暗のまま待つ時間（実時間）
+	float blackHoldTime_ = 0.3f;
+	// 真っ暗から明るくなるまでの時間（実時間）
+	float fadeInTime_ = 0.8f;
+	// 明るくしている途中か
+	bool isFadingIn_ = false;
+	// 明るくし始めてからの時間
+	float fadeInTimer_ = 0.0f;
+	// 真っ暗になってムービーに切り替えたか（シーンが片付けに使う）
+	bool isMovieCut_ = false;
+	// スキップした時に真っ暗になるまでの時間（実時間）
+	float skipFadeTime_ = 0.3f;
+	// スキップの暗転の途中か
+	bool isSkipping_ = false;
+	// スキップしてからの時間
+	float skipTimer_ = 0.0f;
+	// スキップした時の暗転の濃さ（ここから暗くする）
+	float skipStartFadeRate_ = 0.0f;
 
 	// -- 待機・移動 --
 	// 第2フェーズ最初の攻撃までの時間
@@ -671,6 +728,38 @@ private:
 	// -- 死亡 --
 	// 死亡演出の時間
 	float destroyTime_ = 2.0f;
+	// とどめのスローの強さ（時間の速さ）
+	float deathSlowTimeScale_ = 0.05f;
+	// スローのまま保つ時間（実時間）
+	float deathSlowHoldTime_ = 0.6f;
+	// 震えながら小さく爆発する時間
+	float deathShakeTime_ = 2.0f;
+	// 震えの強さ（最後に向けて強くなる）
+	float deathShakeAmount_ = 0.25f;
+	// 小さい爆発の間隔（最初）
+	float deathBlastIntervalStart_ = 0.3f;
+	// 小さい爆発の間隔（最後）
+	float deathBlastIntervalEnd_ = 0.08f;
+	// 小さい爆発の位置の広がり（体の大きさの何倍か）
+	float deathBlastSpread_ = 1.0f;
+	// 次の小さい爆発までの時間
+	float deathBlastTimer_ = 0.0f;
+	// 小さい爆発で揺らすカメラの強さ
+	float deathSmallShake_ = 0.15f;
+	// 大きな爆発の後、カメラが戻り始めるまでの時間
+	float deathBlastTime_ = 1.5f;
+	// 大きな爆発の炎の広がり
+	float deathBlastRadius_ = 6.0f;
+	// 大きな爆発の炎を出し続ける時間
+	float deathFireTime_ = 0.4f;
+	// 大きな爆発で揺らすカメラの強さ
+	float deathBigShake_ = 0.8f;
+	// 大きな爆発で揺らす時間
+	float deathBigShakeTime_ = 0.6f;
+	// 閃光が消えるまでの時間
+	float deathFlashTime_ = 0.6f;
+	// 震え始めた時の位置（ここを中心に震える）
+	Vector3 deathBasePos_{};
 
 	// -- 見た目 --
 	// 色で状態を表すか（本番のモデルではオフ）

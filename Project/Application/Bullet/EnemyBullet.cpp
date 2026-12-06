@@ -53,6 +53,12 @@ void EnemyBullet::Initialize() {
 }
 
 void EnemyBullet::Update() {
+	// ムービーに入る時は消える
+	if (MovieCleanup::IsRequested(cleanupCount_)) {
+		Destroy();
+		return;
+	}
+
 	float deltaTime = FpsCounter::GetGameDeltaTime();
 	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
 

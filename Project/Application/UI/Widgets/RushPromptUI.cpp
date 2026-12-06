@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <Windows.h>
 #include <Xinput.h>
+#include "Application/Common/UiFade.h"
 #pragma comment(lib, "xinput.lib")
 
 using namespace GameEngine;
@@ -119,6 +120,8 @@ void RushPromptUI::Update() {
 		// 円に沿う向きにする
 		segment->rotate_ = angle + pi * 0.5f;
 		segment->color_ = ringColor_;
+		// ムービー中は消して、終わったらフェードインする
+		segment->color_.w *= UiFade::GetAlpha();
 		segment->Update();
 	}
 
@@ -132,6 +135,8 @@ void RushPromptUI::Update() {
 
 void RushPromptUI::Draw() {
 	if (!isVisible_) { return; }
+	// ムービー中は出さない
+	if (!UiFade::IsVisible()) { return; }
 
 	// 欠けていないリングの棒（欠けるのは前の方からなので、後ろの棒だけ出す）
 	int32_t count = static_cast<int32_t>(ringSegments_.size());
@@ -191,5 +196,7 @@ void RushPromptUI::SetSprite(GameEngine::Sprite* sprite, const Vector2& center, 
 	sprite->position_.y = top + size.y * spriteAnchor_.y;
 	sprite->size_ = size;
 	sprite->color_ = color;
+	// ムービー中は消して、終わったらフェードインする
+	sprite->color_.w *= UiFade::GetAlpha();
 	sprite->Update();
 }

@@ -5,6 +5,7 @@
 #include "Collider.h"
 
 #include "Application/Boss/BossModels.h"
+#include "Application/Common/MovieCleanup.h"
 
 namespace GameEngine { class ParticleBehavior; }
 
@@ -26,6 +27,8 @@ public:
 	void Draw() override;
 
 private:
+	// 作られた時の、ムービーで消す合図の数（変わったら自分を消す）
+	uint32_t cleanupCount_ = MovieCleanup::GetCount();
 	// モデル
 	GameEngine::ModelComponent modelComponent_;
 	// 当たり判定

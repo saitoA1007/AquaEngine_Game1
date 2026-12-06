@@ -114,6 +114,12 @@ void PillarManager::BreakAll() {
 	}
 }
 
+void PillarManager::ClearAll() {
+	for (IcePillar* pillar : pillars_) {
+		pillar->Clear();
+	}
+}
+
 bool PillarManager::IsRaining() const {
 	for (IcePillar* pillar : pillars_) {
 		if (pillar->IsDropping()) {

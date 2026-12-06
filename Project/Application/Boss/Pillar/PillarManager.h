@@ -39,6 +39,11 @@ public:
 	/// </summary>
 	void BreakAll();
 
+	/// <summary>
+	/// 全部の柱をすぐに消す（ムービーに入る時）
+	/// </summary>
+	void ClearAll();
+
 	// 落としている途中の柱があるか
 	bool IsRaining() const;
 

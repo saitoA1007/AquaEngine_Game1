@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "Application/Common/UiFade.h"
 
 using namespace GameEngine;
 
@@ -122,6 +123,9 @@ void BossHudUI::Update() {
 }
 
 void BossHudUI::Draw() {
+	// ムービー中は出さない
+	if (!UiFade::IsVisible()) { return; }
+
 	for (int i = 0; i < 2; ++i) {
 		DrawGauge(handHp_[i]);
 		DrawGauge(handFreeze_[i]);
@@ -184,6 +188,8 @@ void BossHudUI::SetRect(GameEngine::Sprite* sprite, float left, float top, float
 	sprite->position_.y = top + height * spriteAnchor_.y;
 	sprite->size_ = { width, height };
 	sprite->color_ = color;
+	// ムービー中は消して、終わったらフェードインする
+	sprite->color_.w *= UiFade::GetAlpha();
 	sprite->Update();
 }
 

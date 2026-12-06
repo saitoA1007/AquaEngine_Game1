@@ -76,6 +76,11 @@ public:
 	void EndAppearance();
 
 	/// <summary>
+	/// 降りてくる途中でも、待機位置まで降ろしきって待機にする（ムービーをスキップした時）
+	/// </summary>
+	void FinishAppearance();
+
+	/// <summary>
 	/// 登場演出中の手の開き具合を設定（閉じた幅から普段の幅へ）
 	/// </summary>
 	/// <param name="closedWidth">閉じている時の、真ん中から片手までの距離</param>

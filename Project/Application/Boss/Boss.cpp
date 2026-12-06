@@ -13,6 +13,8 @@
 #include "Application/Effect/GameEffect.h"
 #include "Application/Boss/Pillar/PillarManager.h"
 #include "Application/Camera/CameraShake.h"
+#include "ParticleBehavior.h"
+#include "Application/Common/MovieCleanup.h"
 
 #include <cmath>
 #include <algorithm>
@@ -112,6 +114,12 @@ void Boss::Initialize() {
 void Boss::Update() {
 	debugParame_.ApplyIfDirty();
 
+	// 暗転から明るくするのと、ムービーのスキップ（どの状態でも進める。一時停止中は止める）
+	if (!GamePause::IsPaused()) {
+		UpdateFadeIn(FpsCounter::GetDeltaTime());
+		UpdateSkip(FpsCounter::GetDeltaTime());
+	}
+
 	switch (state_) {
 	case State::kAppearance:
 		Appearance();
@@ -147,13 +155,9 @@ void Boss::Update() {
 		handController_->Update(GetPos(), canAttack);
 
 		// 両手とも気絶したら第2フェーズへ
+		// 突進で砕いて倒した時も、そのままスローにして暗転させる
 		if (state_ == State::kIdle && handController_->IsAllStun()) {
-			if (player_ && (player_->IsRushing() || player_->IsHitStop())) {
-				// 突進で砕いて倒した時は、砕いた演出（突進・スロー）が終わるまで待つ
-				isPhaseByBreak_ = true;
-			} else {
-				ChangeState(State::kSecondPhaseMovie);
-			}
+			ChangeState(State::kSecondPhaseMovie);
 		}
 	} else {
 		// 第2フェーズは手がボスの横に付く（向きに合わせる）
@@ -237,18 +241,7 @@ void Boss::BreakFreeze() {
 	isBreakFreeze_ = true;
 
 	// 氷を砕く（プレイヤー側から当たったことにする）
-	if (frozenIce_ && isFrozenIceVisible_ && !isFrozenIceBroken_) {
-		Vector3 dir = player_ ? BossUtility::DirectionXZ(player_->GetPos(), GetPos()) : Vector3{ 0.0f,0.0f,1.0f };
-		Vector3 hitPos = GetPos() - dir * bodyRadius_;
-		frozenIce_->ApplyDamage(hitPos, dir, shatterDamage_, shatterRadius_);
-		GameEffect::Play("BossIceBreak", GetPos());
-		isFrozenIceBroken_ = true;
-		// しばらく散らばってから溶けて消える
-		isFrozenIceLeaving_ = true;
-		frozenIceTimer_ = shatterShowTime_;
-		frozenIceFadeTime_ = shatterFadeTime_;
-		frozenIceLeaveTransform_ = frozenIce_->worldTransform_.transform_;
-	}
+	ShatterIce();
 
 	// やられのアニメーション
 	if (animator_ && models_.bossAnimations && models_.bossAnimations->count("Hit")) {
@@ -275,6 +268,22 @@ void Boss::BreakFreeze() {
 	if (hp_ <= 0.0f) {
 		hp_ = 0.0f;
 		ChangeState(State::kDestroy);
+	}
+}
+
+void Boss::ShatterIce() {
+	// 氷を砕く（プレイヤー側から当たったことにする）
+	if (frozenIce_ && isFrozenIceVisible_ && !isFrozenIceBroken_) {
+		Vector3 dir = player_ ? BossUtility::DirectionXZ(player_->GetPos(), GetPos()) : Vector3{ 0.0f,0.0f,1.0f };
+		Vector3 hitPos = GetPos() - dir * bodyRadius_;
+		frozenIce_->ApplyDamage(hitPos, dir, shatterDamage_, shatterRadius_);
+		GameEffect::Play("BossIceBreak", GetPos());
+		isFrozenIceBroken_ = true;
+		// しばらく散らばってから溶けて消える
+		isFrozenIceLeaving_ = true;
+		frozenIceTimer_ = shatterShowTime_;
+		frozenIceFadeTime_ = shatterFadeTime_;
+		frozenIceLeaveTransform_ = frozenIce_->worldTransform_.transform_;
 	}
 }
 
@@ -502,7 +511,15 @@ void Boss::Idle() {
 	}
 
 	// 同じ攻撃が続かないように選ぶ（柱落としと槍投げは別で選ぶので抽選に入れない）
-	int count = static_cast<int>(BossAttackType::kPillarRain);
+	// 3か所爆発は今は使わないので抽選に入れない（戻す時はここに足す）
+	const BossAttackType candidates[] = {
+		BossAttackType::kSlash,
+		BossAttackType::kMultipleStrikes,
+		BossAttackType::kShot,
+		BossAttackType::kShockWave,
+		BossAttackType::kMine,
+	};
+	int count = static_cast<int>(std::size(candidates));
 	std::uniform_int_distribution<int> dist(0, count - 1);
 	int index = dist(randomEngine_);
 	if (index == prevAttackIndex_ && count > 1) {
@@ -510,7 +527,7 @@ void Boss::Idle() {
 	}
 	prevAttackIndex_ = index;
 
-	StartAttack(static_cast<BossAttackType>(index));
+	StartAttack(candidates[index]);
 }
 
 void Boss::SecondPhaseMovie() {
@@ -524,18 +541,14 @@ void Boss::SecondPhaseMovie() {
 
 	switch (movieStep_) {
 	case MovieStep::kSlow:
-		// 最後の手を倒した瞬間をスローで見せる
-		if (movieTimer_ < phaseSlowHoldTime_) {
-			FpsCounter::SetTimeScale(phaseSlowTimeScale_);
-		} else {
-			// スローからだんだん元の速さへ
-			float t = (phaseSlowRecoverTime_ > 0.0f) ? (movieTimer_ - phaseSlowHoldTime_) / phaseSlowRecoverTime_ : 1.0f;
-			FpsCounter::SetTimeScale(BossUtility::Lerp(phaseSlowTimeScale_, 1.0f, BossUtility::EaseInCubic(t)));
+		// 最後の手を倒した瞬間をスローで見せる（暗転しきるまでスローのまま）
+		FpsCounter::SetTimeScale(phaseSlowTimeScale_);
 
-			if (t >= 1.0f) {
-				FpsCounter::SetTimeScale(1.0f);
-				StartMovieDescend();
-			}
+		// しばらく見せたら暗転して、真っ暗になったらムービーへ切り替える
+		if (movieTimer_ >= phaseSlowHoldTime_ + fadeOutTime_) {
+			FpsCounter::SetTimeScale(1.0f);
+			CutToMovie();
+			StartMovieDescend();
 		}
 		break;
 
@@ -660,16 +673,276 @@ void Boss::GetCameraTargets(std::vector<Vector3>& targets) const {
 }
 
 void Boss::DestroyUpdate() {
+	// 一時停止中は演出を進めない
+	if (GamePause::IsPaused()) { return; }
+
 	stateTimer_ += FpsCounter::GetGameDeltaTime();
 
-	// だんだん縮んで消える
-	float t = (destroyTime_ > 0.0f) ? stateTimer_ / destroyTime_ : 1.0f;
-	float scale = scale_ * (1.0f - BossUtility::EaseInCubic(t));
-	modelComponent_.worldTransform_.transform_.scale = { scale,scale,scale };
+	// 演出は実時間で進める（スロー中も止まらない）
+	float deltaTime = FpsCounter::GetDeltaTime();
+	movieTimer_ += deltaTime;
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
 
-	if (t >= 1.0f) {
-		isDead_ = true;
+	switch (movieStep_) {
+	case MovieStep::kDeathSlow:
+		// とどめの瞬間をスローで見せる（暗転しきるまでスローのまま）
+		FpsCounter::SetTimeScale(deathSlowTimeScale_);
+
+		// しばらく見せたら暗転して、真っ暗になったらムービーへ切り替える
+		if (movieTimer_ >= deathSlowHoldTime_ + fadeOutTime_) {
+			FpsCounter::SetTimeScale(1.0f);
+			CutToMovie();
+			// ボスはステージの中央で、カメラの方を向く
+			pos = { arenaCenter_.x, groundHeight_ + landHeight_, arenaCenter_.z };
+			modelComponent_.worldTransform_.transform_.rotate = { 0.0f,movieRotateY_,0.0f };
+			deathBasePos_ = pos;
+			deathBlastTimer_ = 0.0f;
+			ChangeMovieStep(MovieStep::kDeathShake);
+		}
+		break;
+
+	case MovieStep::kDeathShake:
+	{
+		float t = (deathShakeTime_ > 0.0f) ? BossUtility::Clamp01(movieTimer_ / deathShakeTime_) : 1.0f;
+
+		// 震える（最後に向けて強くなる）
+		float amount = deathShakeAmount_ * (0.3f + 0.7f * t);
+		pos.x = deathBasePos_.x + RandomRange(-amount, amount);
+		pos.y = deathBasePos_.y + RandomRange(-amount, amount);
+		pos.z = deathBasePos_.z + RandomRange(-amount, amount);
+
+		// 体のあちこちで小さく爆発する（だんだん間隔が短くなる）
+		deathBlastTimer_ -= deltaTime;
+		if (deathBlastTimer_ <= 0.0f) {
+			GameEffect::Play("MineBlast", RandomBodyPos());
+			CameraShake::Add(deathSmallShake_, 0.15f);
+			deathBlastTimer_ = BossUtility::Lerp(deathBlastIntervalStart_, deathBlastIntervalEnd_, t);
+		}
+
+		if (t >= 1.0f) {
+			// 大きな爆発で消える
+			pos = deathBasePos_;
+			isDead_ = true;
+			GameEffect::Play("ShockWaveRing", { pos.x, groundHeight_, pos.z });
+			GameEffect::Play("MineBlast", pos);
+			// 横に付いている手も一緒に消える
+			for (HandSide side : { HandSide::kLeft, HandSide::kRight }) {
+				BossHand* hand = handController_->GetHand(side);
+				GameEffect::Play("MineBlast", hand->GetPos());
+				hand->SetHidden(true);
+			}
+			if (shockWaveFire_) {
+				shockWaveFire_->SetEmitterPos({ pos.x, groundHeight_, pos.z });
+				shockWaveFire_->SetShapeEmit(deathBlastRadius_);
+				shockWaveFire_->SetEmitting(true);
+			}
+			CameraShake::Add(deathBigShake_, deathBigShakeTime_);
+			ChangeMovieStep(MovieStep::kDeathBlast);
+		}
+		break;
 	}
+
+	case MovieStep::kDeathBlast:
+		// 炎は少しだけ出す
+		if (shockWaveFire_ && movieTimer_ >= deathFireTime_) {
+			shockWaveFire_->SetEmitting(false);
+		}
+		if (movieTimer_ >= deathBlastTime_) {
+			ChangeMovieStep(MovieStep::kCameraReturn);
+		}
+		break;
+
+	case MovieStep::kCameraReturn:
+		// カメラが戻りきったら演出おしまい（この後にクリアの表示などを出す）
+		if (movieTimer_ >= cameraReturnTime_) {
+			ChangeMovieStep(MovieStep::kNone);
+			LogManager::GetInstance().Log("DeathMovie End", "Boss");
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void Boss::StartDeathMovie() {
+	// 前の演出の雄たけびが残らないようにする
+	roarTimer_ = 0.0f;
+	deathBasePos_ = GetPos();
+
+	// 凍ったまま倒された時は、その場に氷が残らないように砕く
+	ShatterIce();
+
+	// 突進でも弾でも、まずはスロー
+	ChangeMovieStep(MovieStep::kDeathSlow);
+}
+
+void Boss::CutToMovie() {
+	// -- 真っ暗な間に、ムービーに要らない物を全部消す --
+	// 弾・爆発・地雷・衝撃波（それぞれが自分で消える）
+	MovieCleanup::Request();
+	if (shockWaveFire_) {
+		shockWaveFire_->SetEmitting(false);
+	}
+
+	// ボスの氷と予告
+	isFrozenIceVisible_ = false;
+	isFrozenIceLeaving_ = false;
+	indicator_.Hide();
+	SetAttackHit(false);
+	throwPillars_.clear();
+
+	// 両手の氷と予告
+	for (HandSide side : { HandSide::kLeft, HandSide::kRight }) {
+		handController_->GetHand(side)->ClearForMovie();
+	}
+
+	// 柱・プレイヤー・カメラはシーンが片付ける
+	isMovieCut_ = true;
+
+	// ここから明るくしていく
+	isFadingIn_ = true;
+	fadeInTimer_ = 0.0f;
+}
+
+bool Boss::CanSkipMovie() const {
+	// スキップの途中は、もう受け付けない
+	if (isSkipping_) { return false; }
+	// とどめのスローの間はスキップできない（暗転してムービーに入ってから）
+	if (!IsMovie() || IsMovieSlow()) { return false; }
+	return true;
+}
+
+void Boss::SkipMovie() {
+	if (!CanSkipMovie()) { return; }
+	// 今の濃さから暗くし始める
+	skipStartFadeRate_ = GetScreenFadeRate();
+	isSkipping_ = true;
+	skipTimer_ = 0.0f;
+	LogManager::GetInstance().Log("SkipMovie", "Boss");
+}
+
+void Boss::UpdateSkip(float deltaTime) {
+	if (!isSkipping_) { return; }
+	skipTimer_ += deltaTime;
+	if (skipTimer_ < skipFadeTime_) { return; }
+
+	// 真っ暗になったら、ムービーの終わりへ飛ぶ
+	isSkipping_ = false;
+	FinishMovie();
+
+	// 真っ暗で待たずに、すぐに明るくし始める
+	isFadingIn_ = true;
+	fadeInTimer_ = blackHoldTime_;
+}
+
+void Boss::FinishMovie() {
+	// 途中で終わっていたら何もしない
+	if (!IsMovie()) { return; }
+
+	// 雄たけび（カメラの揺れ・画面のぼかし）を止める
+	roarTimer_ = 0.0f;
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	switch (state_) {
+	case State::kAppearance:
+		// 手を待機位置まで降ろしきって、戦闘開始
+		ChangeMovieStep(MovieStep::kNone);
+		handController_->FinishAppearance();
+		handController_->ClearAppearanceWidth();
+		ChangeState(State::kIdle);
+		break;
+
+	case State::kSecondPhaseMovie:
+		// まだ手が付いていなければ付けてから、ボスを着地した位置に置く
+		if (!handController_->IsAttachMode()) {
+			handController_->StartAttach(attachDropHeight_, attachTime_);
+		}
+		pos = { movieStartPos_.x, groundHeight_ + landHeight_, movieStartPos_.z };
+		handController_->FinishAppearance();
+		ChangeMovieStep(MovieStep::kNone);
+		StartSecondPhase();
+		break;
+
+	case State::kDestroy:
+		// 大きな爆発の前なら、ここで消す
+		if (!isDead_) {
+			pos = deathBasePos_;
+			isDead_ = true;
+			for (HandSide side : { HandSide::kLeft, HandSide::kRight }) {
+				handController_->GetHand(side)->SetHidden(true);
+			}
+		}
+		if (shockWaveFire_) {
+			shockWaveFire_->SetEmitting(false);
+		}
+		ChangeMovieStep(MovieStep::kNone);
+		LogManager::GetInstance().Log("DeathMovie End (Skip)", "Boss");
+		break;
+
+	default:
+		ChangeMovieStep(MovieStep::kNone);
+		break;
+	}
+}
+
+bool Boss::ConsumeMovieCut() {
+	bool isCut = isMovieCut_;
+	isMovieCut_ = false;
+	return isCut;
+}
+
+void Boss::UpdateFadeIn(float deltaTime) {
+	if (!isFadingIn_) { return; }
+	fadeInTimer_ += deltaTime;
+	if (fadeInTimer_ >= blackHoldTime_ + fadeInTime_) {
+		isFadingIn_ = false;
+	}
+}
+
+float Boss::GetScreenFadeRate() const {
+	// スキップした時は、今の濃さからさらに暗くする
+	if (isSkipping_) {
+		float t = (skipFadeTime_ > 0.0f) ? skipTimer_ / skipFadeTime_ : 1.0f;
+		return (std::max)(BossUtility::Clamp01(t), skipStartFadeRate_);
+	}
+
+	// スローの後、だんだん暗くなる
+	if (state_ == State::kSecondPhaseMovie && movieStep_ == MovieStep::kSlow) {
+		float t = (fadeOutTime_ > 0.0f) ? (movieTimer_ - phaseSlowHoldTime_) / fadeOutTime_ : 1.0f;
+		return BossUtility::Clamp01(t);
+	}
+	if (state_ == State::kDestroy && movieStep_ == MovieStep::kDeathSlow) {
+		float t = (fadeOutTime_ > 0.0f) ? (movieTimer_ - deathSlowHoldTime_) / fadeOutTime_ : 1.0f;
+		return BossUtility::Clamp01(t);
+	}
+
+	// 切り替えた後は、真っ暗のまま少し待ってから、だんだん明るくなる
+	if (isFadingIn_) {
+		if (fadeInTimer_ < blackHoldTime_) { return 1.0f; }
+		float t = (fadeInTime_ > 0.0f) ? (fadeInTimer_ - blackHoldTime_) / fadeInTime_ : 1.0f;
+		return 1.0f - BossUtility::Clamp01(t);
+	}
+	return 0.0f;
+}
+
+Vector3 Boss::RandomBodyPos() {
+	// 体の周りの球のどこか
+	float spread = bodyRadius_ * deathBlastSpread_;
+	Vector3 offset = { RandomRange(-1.0f, 1.0f), RandomRange(-1.0f, 1.0f), RandomRange(-1.0f, 1.0f) };
+	float length = std::sqrt(offset.x * offset.x + offset.y * offset.y + offset.z * offset.z);
+	if (length > 0.0001f) {
+		offset = { offset.x / length, offset.y / length, offset.z / length };
+	}
+	return GetPos() + offset * spread;
+}
+
+float Boss::GetDeathFlashRate() const {
+	// 大きな爆発の瞬間に真っ白になって、だんだん消える
+	if (state_ != State::kDestroy || movieStep_ != MovieStep::kDeathBlast) { return 0.0f; }
+	if (deathFlashTime_ <= 0.0f) { return 0.0f; }
+	float t = BossUtility::Clamp01(movieTimer_ / deathFlashTime_);
+	return 1.0f - BossUtility::EaseOutCubic(t);
 }
 
 void Boss::ChangeState(State state) {
@@ -704,9 +977,12 @@ void Boss::ChangeState(State state) {
 		movieStartPos_ = GetPos();
 		roarTimer_ = 0.0f;
 		if (isPhaseByBreak_) {
-			// 砕いた演出でスローはもう見せたので、すぐに降りてくる
+			// デバッグで第2フェーズから始める時は、スローも暗転も飛ばしてすぐに降りてくる
+			isPhaseByBreak_ = false;
+			CutToMovie();
+			isFadingIn_ = false;
 			StartMovieDescend();
-			LogManager::GetInstance().Log("PhaseChange (Break)", "Boss");
+			LogManager::GetInstance().Log("PhaseChange (Debug)", "Boss");
 		} else {
 			// まずはスロー
 			ChangeMovieStep(MovieStep::kSlow);
@@ -717,6 +993,8 @@ void Boss::ChangeState(State state) {
 	case State::kDestroy:
 		bodyCollider_.SetActive(false);
 		LogManager::GetInstance().Log("Dead", "Boss");
+		// 死亡演出を始める
+		StartDeathMovie();
 		break;
 
 	default:
@@ -745,7 +1023,7 @@ float Boss::GetMovieStepProgress() const {
 	float time = 0.0f;
 	switch (movieStep_) {
 	case MovieStep::kSlow:
-		time = phaseSlowHoldTime_ + phaseSlowRecoverTime_;
+		time = phaseSlowHoldTime_ + fadeOutTime_;
 		break;
 	case MovieStep::kDescend:
 		time = (state_ == State::kAppearance) ? appearanceTime_ : secondPhaseMovieTime_;
@@ -758,6 +1036,15 @@ float Boss::GetMovieStepProgress() const {
 		break;
 	case MovieStep::kCameraReturn:
 		time = cameraReturnTime_;
+		break;
+	case MovieStep::kDeathSlow:
+		time = deathSlowHoldTime_ + fadeOutTime_;
+		break;
+	case MovieStep::kDeathShake:
+		time = deathShakeTime_;
+		break;
+	case MovieStep::kDeathBlast:
+		time = deathBlastTime_;
 		break;
 	default:
 		return 0.0f;
@@ -1432,6 +1719,32 @@ void Boss::RegisterParam() {
 	debugParame_.Register("SecondPhaseMovieTime", secondPhaseMovieTime_, index++, subGroup);
 	debugParame_.Register("DestroyTime", destroyTime_, index++, subGroup);
 
+	// -- 暗転（第2フェーズ演出と死亡演出で同じ） --
+	subGroup = "Fade";
+	index = 0;
+	debugParame_.Register("FadeOutTime", fadeOutTime_, index++, subGroup);
+	debugParame_.Register("BlackHoldTime", blackHoldTime_, index++, subGroup);
+	debugParame_.Register("FadeInTime", fadeInTime_, index++, subGroup);
+	debugParame_.Register("SkipFadeTime", skipFadeTime_, index++, subGroup);
+
+	// -- 死亡演出 --
+	subGroup = "Death";
+	index = 0;
+	debugParame_.Register("SlowTimeScale", deathSlowTimeScale_, index++, subGroup);
+	debugParame_.Register("SlowHoldTime", deathSlowHoldTime_, index++, subGroup);
+	debugParame_.Register("ShakeTime", deathShakeTime_, index++, subGroup);
+	debugParame_.Register("ShakeAmount", deathShakeAmount_, index++, subGroup);
+	debugParame_.Register("BlastIntervalStart", deathBlastIntervalStart_, index++, subGroup);
+	debugParame_.Register("BlastIntervalEnd", deathBlastIntervalEnd_, index++, subGroup);
+	debugParame_.Register("BlastSpread", deathBlastSpread_, index++, subGroup);
+	debugParame_.Register("SmallShake", deathSmallShake_, index++, subGroup);
+	debugParame_.Register("BlastTime", deathBlastTime_, index++, subGroup);
+	debugParame_.Register("BlastRadius", deathBlastRadius_, index++, subGroup);
+	debugParame_.Register("FireTime", deathFireTime_, index++, subGroup);
+	debugParame_.Register("BigShake", deathBigShake_, index++, subGroup);
+	debugParame_.Register("BigShakeTime", deathBigShakeTime_, index++, subGroup);
+	debugParame_.Register("FlashTime", deathFlashTime_, index++, subGroup);
+
 	// -- 演出 --
 	subGroup = "Movie";
 	index = 0;
@@ -1451,7 +1764,6 @@ void Boss::RegisterParam() {
 	debugParame_.Register("CameraReturnTime", cameraReturnTime_, index++, subGroup);
 	debugParame_.Register("PhaseSlowTimeScale", phaseSlowTimeScale_, index++, subGroup);
 	debugParame_.Register("PhaseSlowHoldTime", phaseSlowHoldTime_, index++, subGroup);
-	debugParame_.Register("PhaseSlowRecoverTime", phaseSlowRecoverTime_, index++, subGroup);
 
 	// -- 待機・移動 --
 	subGroup = "Move";

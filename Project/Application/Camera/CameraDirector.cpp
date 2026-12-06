@@ -333,6 +333,18 @@ void CameraDirector::LatchBreakShot([[maybe_unused]] const Vector3& rotate, floa
 	breakStartDistance_ = currentDistance;
 }
 
+void CameraDirector::ResetForMovie() {
+	// 突進のズーム・寄り・引きを全部やめる
+	rushDistanceScale_ = 1.0f;
+	finalPullWeight_ = 0.0f;
+	finalFocusWeight_ = 0.0f;
+	chainShotWeight_ = 0.0f;
+	rushFocusWeight_ = 0.0f;
+	wasBreakFocus_ = false;
+	// 最初のフレームと同じように、追従の位置と演出カメラをすぐに合わせる
+	isFirstFrame_ = true;
+}
+
 bool CameraDirector::IsRushCameraActive() const {
 	// どれか1つでもまだ混ざっていたら、演出中
 	if (finalFocusWeight_ > controlLockThreshold_) { return true; }
@@ -350,6 +362,10 @@ CameraDirector::Pose CameraDirector::CalcMoviePose() const {
 	// 手が開くのに合わせて少し引く（最初に一気に動いて、最後はゆっくり止まる）
 	float openRate = BossUtility::EaseOutExpo(boss_->GetMovieOpenProgress());
 	Vector3 offset = BossUtility::Lerp(movieCameraOffset_, movieCameraOffsetOpen_, openRate);
+	// 死亡演出は専用の位置から見る
+	if (boss_->IsDeathMovie()) {
+		offset = deathCameraOffset_;
+	}
 
 	Pose pose;
 	pose.translate = {
@@ -377,6 +393,19 @@ void CameraDirector::UpdateMovieWeight(float deltaTime) {
 			movieWeight_ = (std::min)(movieWeight_ + add, 1.0f);
 		}
 		break;
+
+	case Boss::MovieStep::kDeathShake:
+	case Boss::MovieStep::kDeathBlast:
+	{
+		// 暗転して切り替えた時はいきなり演出カメラ、途中からはだんだん切り替える
+		if (isFirstFrame_) {
+			movieWeight_ = 1.0f;
+		} else {
+			float add = (deathBlendInTime_ > 0.0f) ? deltaTime / deathBlendInTime_ : 1.0f;
+			movieWeight_ = (std::min)(movieWeight_ + add, 1.0f);
+		}
+		break;
+	}
 
 	case Boss::MovieStep::kCameraReturn:
 		// 元の視点へだんだん戻す
@@ -512,6 +541,8 @@ void CameraDirector::RegisterParam() {
 	debugParame_.Register("BlendInTime", movieBlendInTime_, index++, subGroup);
 	debugParame_.Register("RoarShakeAmount", roarShakeAmount_, index++, subGroup);
 	debugParame_.Register("RoarBlurStrength", roarBlurStrength_, index++, subGroup);
+	debugParame_.Register("DeathCameraOffset", deathCameraOffset_, index++, subGroup);
+	debugParame_.Register("DeathBlendInTime", deathBlendInTime_, index++, subGroup);
 
 	debugParame_.Apply();
 }

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "HpContainer.h"
+#include "Application/Common/UiFade.h"
 
 using namespace GameEngine;
 
@@ -40,6 +41,8 @@ void HpContainer::Update() {
 			// 減っている分は黒
 			sprite->color_ = { 0.0f,0.0f,0.0f,1.0f };
 		}
+		// ムービー中は消して、終わったらフェードインする
+		sprite->color_.w *= UiFade::GetAlpha();
 
 		sprite->position_.x = i * (spacing_ + iconSize_.x);
 		sprite->size_ = iconSize_;
@@ -53,6 +56,9 @@ void HpContainer::Update() {
 }
 
 void HpContainer::Draw() {
+	// ムービー中は出さない
+	if (!UiFade::IsVisible()) { return; }
+
 	// 描画
 	for (auto& sprite : hpSprites_) {
 		renderQueue_->SubmitSprite(sprite.get());

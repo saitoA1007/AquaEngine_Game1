@@ -98,6 +98,11 @@ public:
 	/// </summary>
 	void Break();
 
+	/// <summary>
+	/// エフェクトを出さずに、すぐに消す（ムービーに入る時）
+	/// </summary>
+	void Clear();
+
 	// 使われているか（予告・落下・立っている・砕けている途中）
 	bool IsActive() const { return state_ != State::kNone; }
 	// 立っているか

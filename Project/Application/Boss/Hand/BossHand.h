@@ -309,6 +309,11 @@ public:
 	bool BreakFreeze();
 
 	/// <summary>
+	/// 氷や予告を全部すぐに消す（ムービーに入る時）
+	/// </summary>
+	void ClearForMovie();
+
+	/// <summary>
 	/// 無理やり凍らせる（デバッグ用）
 	/// </summary>
 	void ForceFreeze();
@@ -367,6 +372,10 @@ public:
 	const Vector3& GetPos() const { return modelComponent_.worldTransform_.transform_.translate; }
 	// どっちの手か
 	HandSide GetSide() const { return side_; }
+	// 降りてくる途中でも、待機位置まで降ろしきって待機にする（ムービーをスキップした時）
+	void FinishAppearance();
+	// 見えなくする（ボスの死亡演出で、本体と一緒に消える）
+	void SetHidden(bool isHidden) { isHidden_ = isHidden; }
 	// 凍結ゲージを取得
 	const FreezeGauge& GetFreezeGauge() const { return freezeGauge_; }
 	// HPを取得
@@ -394,6 +403,8 @@ public:
 private:
 	// どっちの手か
 	HandSide side_ = HandSide::kRight;
+	// 見えなくしているか
+	bool isHidden_ = false;
 	// 左なら1、右なら-1（ボスから見た左右）
 	float sideSign_ = 1.0f;
 
@@ -592,6 +603,8 @@ private:
 	void TakeDamage(float damage);
 	// 気絶する（もう起きない）
 	void EnterStun();
+	// 凍結の氷を砕く（突進で砕いた時と、凍ったまま倒された時）
+	void ShatterIce();
 
 	// 攻撃の当たり判定を出す・消す
 	void SetAttackHit(bool isActive, float radius = 0.0f);

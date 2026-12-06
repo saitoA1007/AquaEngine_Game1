@@ -176,6 +176,12 @@ void HandController::EndAppearance() {
 	}
 }
 
+void HandController::FinishAppearance() {
+	for (BossHand* hand : hands_) {
+		hand->FinishAppearance();
+	}
+}
+
 void HandController::SetAppearanceWidth(float closedWidth, float openRate) {
 	isAppearanceWidth_ = true;
 	appearanceWidth_ = closedWidth + (handParam_.homeOffset.x - closedWidth) * openRate;
@@ -207,6 +213,13 @@ void HandController::SelectAttack(float deltaTime) {
 	// 誰かが攻撃中なら終わるまで待つ
 	for (BossHand* hand : movableHands) {
 		if (!hand->IsIdle()) {
+			return;
+		}
+	}
+
+	// 片方が凍っている間は、もう片方も次の攻撃を選ばずに待つ（砕かれたら柱落とし、解けたら普段の攻撃へ）
+	for (BossHand* hand : hands_) {
+		if (hand->IsFreeze()) {
 			return;
 		}
 	}

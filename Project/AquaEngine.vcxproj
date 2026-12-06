@@ -209,6 +209,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\Scene\TitleScene.cpp" />
     <ClCompile Include="Application\Scene\Transition\Fade.cpp" />
     <ClCompile Include="Application\UI\Effects\DimmerUI.cpp" />
+    <ClCompile Include="Application\UI\Effects\ScreenFlashUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\ArrowUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\BossHudUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\HpBarUI.cpp" />
@@ -216,6 +217,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\UI\Effects\LetterboxUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\PillarGaugeUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\RushPromptUI.cpp" />
+    <ClCompile Include="Application\UI\Widgets\SkipGaugeUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\TimeUI.cpp" />
     <ClCompile Include="EngineSource\2D\Font.cpp" />
     <ClCompile Include="EngineSource\2D\FontManager.cpp" />
@@ -643,6 +645,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\Scene\TitleScene.h" />
     <ClInclude Include="Application\Scene\Transition\Fade.h" />
     <ClInclude Include="Application\UI\Effects\DimmerUI.h" />
+    <ClInclude Include="Application\UI\Effects\ScreenFlashUI.h" />
     <ClInclude Include="Application\UI\Widgets\ArrowUI.h" />
     <ClInclude Include="Application\UI\Widgets\BossHudUI.h" />
     <ClInclude Include="Application\UI\Widgets\HpBarUI.h" />
@@ -650,6 +653,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\UI\Effects\LetterboxUI.h" />
     <ClInclude Include="Application\UI\Widgets\PillarGaugeUI.h" />
     <ClInclude Include="Application\UI\Widgets\RushPromptUI.h" />
+    <ClInclude Include="Application\UI\Widgets\SkipGaugeUI.h" />
     <ClInclude Include="Application\UI\Widgets\TimeUI.h" />
     <ClInclude Include="EngineSource\2D\Font.h" />
     <ClInclude Include="EngineSource\2D\FontManager.h" />

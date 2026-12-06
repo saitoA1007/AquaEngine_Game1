@@ -247,6 +247,18 @@ void IcePillar::Break() {
 	landingCollider_.SetActive(false);
 }
 
+void IcePillar::Clear() {
+	// 何も出さずに、使われていない状態に戻す
+	state_ = State::kNone;
+	stateTimer_ = 0.0f;
+	isFrozen_ = false;
+	hitCount_ = 0;
+	thawTimer_ = 0.0f;
+	indicator_.Hide();
+	bodyCollider_.SetActive(false);
+	landingCollider_.SetActive(false);
+}
+
 void IcePillar::StartPull(const Vector3& holdPos, float pullTime) {
 	if (!CanPull()) { return; }
 	state_ = State::kPulled;
@@ -333,6 +345,8 @@ void IcePillar::Land() {
 
 	// 刺さった時の揺れ（同じ時に何本刺さっても、揺れは1回分）
 	CameraShake::Add(param_->landShake, param_->landShakeTime);
+	// 根元から砂埃
+	GameEffect::Play("PillarLandDust", groundPos_);
 
 	// 弾を受けられるようにして、刺さった瞬間だけダメージを出す
 	bodyCollider_.SetActive(true);

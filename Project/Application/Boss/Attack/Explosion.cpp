@@ -42,6 +42,12 @@ void Explosion::Initialize() {
 }
 
 void Explosion::Update() {
+	// ムービーに入る時は消える
+	if (MovieCleanup::IsRequested(cleanupCount_)) {
+		Destroy();
+		return;
+	}
+
 	float deltaTime = FpsCounter::GetGameDeltaTime();
 	timer_ += deltaTime;
 

@@ -6,6 +6,7 @@
 
 #include "Application/Boss/BossModels.h"
 #include "Application/Boss/Attack/AttackRangeIndicator.h"
+#include "Application/Common/MovieCleanup.h"
 
 /// <summary>
 /// 爆発（予兆を出してから爆発する）
@@ -25,6 +26,8 @@ public:
 	void Draw() override;
 
 private:
+	// 作られた時の、ムービーで消す合図の数（変わったら自分を消す）
+	uint32_t cleanupCount_ = MovieCleanup::GetCount();
 	// 状態
 	enum class State {
 		kWindup,  // 予兆

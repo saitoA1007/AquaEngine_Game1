@@ -7,15 +7,19 @@ using namespace GameEngine;
 #include "Application/Common/GamePause.h"
 #include "Application/Effect/GameEffect.h"
 #include "Application/Camera/CameraShake.h"
+#include "Application/Common/UiFade.h"
 #include "ParticleBehavior.h"
 
 #include <cmath>
+#include <algorithm>
 
 GameScene::~GameScene() {
 	// 出ているエフェクトを全部消す（エフェクトの管理はシーンをまたいで残るため）
 	GameEffect::StopAll();
 	// カメラの揺れも止める
 	CameraShake::Clear();
+	// UIは見える状態に戻す（シーンをまたいで残るため）
+	UiFade::SetAlpha(1.0f);
 }
 
 GameScene::GameScene() {
@@ -121,6 +125,19 @@ GameScene::GameScene() {
 	playerHp_->SetMaxHp(player_->GetMaxHp());
 	playerHp_->SetCurrentHp(player_->GetHp());
 
+	// ボスの死亡演出の閃光（UIより上に出すので最後に作る）
+	screenFlash_ = gameObjectManager_->AddObject<ScreenFlashUI>(boss_, whiteGH);
+
+	// ムービーをスキップする長押しの溜まり具合（暗転より上に出す）
+	skipGauge_ = gameObjectManager_->AddObject<SkipGaugeUI>(textureManager_->GetHandleByName("PillarRingGauge.png"));
+
+	// ムービー中のUIの調整値
+	uiFadeParame_.Register("FadeInTime", uiFadeInTime_, 0);
+	uiFadeParame_.Register("SkipHoldTime", skipHoldTime_, 1);
+	uiFadeParame_.Apply();
+	// 最初は登場ムービーなので消しておく
+	UiFade::SetAlpha(0.0f);
+
 	// カメラの調整値を登録
 	int index = 0;
 	debugParame_.Register("Offset", cameraOffset_, index++);
@@ -169,6 +186,14 @@ void GameScene::Update() {
 	// 平行光源も、変えたらすぐ反映する
 	lightParame_.ApplyIfDirty();
 	ApplySceneLight();
+	// 暗転してムービーに切り替えた瞬間に、柱を消して、プレイヤーを最初の位置に戻す
+	if (boss_->ConsumeMovieCut()) {
+		pillarManager_->ClearAll();
+		player_->ResetToStart();
+		cameraDirector_->ResetForMovie();
+		CameraShake::Clear();
+	}
+
 	// 追従カメラ更新
 	UpdateFollowCamera();
 	// 追従カメラに演出を足す
@@ -186,13 +211,10 @@ void GameScene::Update() {
 	// 突進のカメラ演出が戻りきるまでも動かさない
 	player_->SetCanControl(!boss_->IsMovie() && !cameraDirector_->IsRushCameraActive());
 
-	// 第2フェーズのムービーで、ボスが着地して手が降りてくる瞬間に、プレイヤーを最初の位置に戻す
-	// （手はプレイヤーの方を向くので、正面を向くように）
-	bool isAttach = (boss_->GetMovieStep() == Boss::MovieStep::kAttach);
-	if (isAttach && !wasAttach_) {
-		player_->ResetToStart();
-	}
-	wasAttach_ = isAttach;
+	// ムービー中はUIを消す
+	UpdateUiFade();
+	// 長押しでムービーをスキップ
+	UpdateSkip();
 
 	// プレイヤーのHPをUIに渡す
 	if (player_ && playerHp_) {
@@ -215,7 +237,7 @@ void GameScene::InputRegisterCommand() {
 	inputCommand_->RegisterCommand("DebugPause", { KeyBinding{ DIK_P, PressType::kTrigger } });
 	inputCommand_->RegisterCommand("Decision", { KeyBinding{ DIK_SPACE, PressType::kTrigger },PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kTrigger } });
 	// 入りのムービーを飛ばす
-	inputCommand_->RegisterCommand("SkipMovie", { KeyBinding{ DIK_SPACE, PressType::kTrigger },PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kTrigger } });
+	inputCommand_->RegisterCommand("SkipMovie", { KeyBinding{ DIK_SPACE, PressType::kPush },PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kPush } });
 	inputCommand_->RegisterCommand("SelectUp", { KeyBinding{ DIK_W, PressType::kTrigger },PadStickBinding{ PadSide::kLeft, {0.0f,1.0f} }, PadButtonBinding{ XINPUT_GAMEPAD_DPAD_UP, PressType::kTrigger } });
 	inputCommand_->RegisterCommand("SelectDown", { KeyBinding{ DIK_S, PressType::kTrigger },PadStickBinding{ PadSide::kLeft, {0.0f,-1.0f} }, PadButtonBinding{ XINPUT_GAMEPAD_DPAD_DOWN, PressType::kTrigger } });
 
@@ -264,6 +286,55 @@ void GameScene::ApplySceneLight() {
 	light->SetDirectionalDirction(direction);
 	light->SetDirectionalIntensity(lightIntensity_);
 	light->SetDirectionalColor(lightColor_);
+}
+
+void GameScene::UpdateUiFade() {
+	uiFadeParame_.ApplyIfDirty();
+
+	// とどめのスローの間は、暗転と一緒に薄くする
+	if (boss_->IsMovieSlow()) {
+		UiFade::SetAlpha((std::min)(UiFade::GetAlpha(), 1.0f - boss_->GetScreenFadeRate()));
+		return;
+	}
+
+	// ムービーが始まったらすぐ消す
+	if (boss_->IsMovie()) {
+		UiFade::SetAlpha(0.0f);
+		return;
+	}
+
+	// 終わったらだんだん出す（スローでも同じ速さで出るように実時間）
+	float alpha = UiFade::GetAlpha();
+	float add = (uiFadeInTime_ > 0.0f) ? FpsCounter::GetDeltaTime() / uiFadeInTime_ : 1.0f;
+	UiFade::SetAlpha((std::min)(alpha + add, 1.0f));
+}
+
+void GameScene::UpdateSkip() {
+	// スキップできない時は溜まりを戻す（押しっぱなしで入ってきた時は、一度離すまで数えない）
+	if (!boss_->CanSkipMovie()) {
+		skipHoldTimer_ = 0.0f;
+		isSkipReady_ = false;
+		skipGauge_->SetRate(0.0f);
+		return;
+	}
+
+	bool isHold = inputCommand_->IsCommandActive("SkipMovie");
+	if (!isHold) {
+		// 離したら溜まりを戻す
+		isSkipReady_ = true;
+		skipHoldTimer_ = 0.0f;
+	} else if (isSkipReady_) {
+		// 押している間だけ溜める（スローでも同じ速さになるように実時間）
+		skipHoldTimer_ += FpsCounter::GetDeltaTime();
+		if (skipHoldTimer_ >= skipHoldTime_) {
+			boss_->SkipMovie();
+			skipHoldTimer_ = 0.0f;
+			isSkipReady_ = false;
+		}
+	}
+
+	float rate = (skipHoldTime_ > 0.0f) ? skipHoldTimer_ / skipHoldTime_ : 0.0f;
+	skipGauge_->SetRate(rate);
 }
 
 void GameScene::UpdateFollowCamera() {

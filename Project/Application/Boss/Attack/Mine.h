@@ -7,6 +7,7 @@
 #include "Application/CollisionConfig.h"
 #include "Application/Boss/BossModels.h"
 #include "Application/Boss/Attack/AttackRangeIndicator.h"
+#include "Application/Common/MovieCleanup.h"
 
 /// <summary>
 /// 地雷（ボスから山なりに投げられて着地し、踏むか時間切れで爆発する）
@@ -54,6 +55,8 @@ public:
 	void Draw() override;
 
 private:
+	// 作られた時の、ムービーで消す合図の数（変わったら自分を消す）
+	uint32_t cleanupCount_ = MovieCleanup::GetCount();
 	// 状態
 	enum class State {
 		kFlying,  // 投げられて飛んでいる

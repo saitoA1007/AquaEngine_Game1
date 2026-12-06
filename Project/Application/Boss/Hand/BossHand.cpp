@@ -187,6 +187,9 @@ void BossHand::UpdateEffects() {
 }
 
 void BossHand::Draw() {
+	// 見えなくしている時は描画しない
+	if (isHidden_) { return; }
+
 	modelComponent_.DrawRaytracing(renderQueue_);
 	DrawIce();
 	indicator_.Draw(renderQueue_);
@@ -325,18 +328,7 @@ bool BossHand::BreakFreeze() {
 	if (state_ != State::kFreeze) { return false; }
 
 	// 氷を砕く（プレイヤー側から当たったことにする）
-	if (frozenIce_ && isFrozenIceVisible_ && !isFrozenIceBroken_) {
-		Vector3 dir = player_ ? BossUtility::DirectionXZ(player_->GetPos(), GetPos()) : Vector3{ 0.0f,0.0f,1.0f };
-		Vector3 hitPos = GetPos() - dir * param_->bodyRadius;
-		frozenIce_->ApplyDamage(hitPos, dir, param_->shatterDamage, param_->shatterRadius);
-		GameEffect::Play("IceBreak", GetPos());
-		isFrozenIceBroken_ = true;
-		// しばらく散らばってから溶けて消える
-		isFrozenIceLeaving_ = true;
-		frozenIceTimer_ = param_->shatterShowTime;
-		frozenIceFadeTime_ = param_->shatterFadeTime;
-		frozenIceLeaveTransform_ = frozenIce_->worldTransform_.transform_;
-	}
+	ShatterIce();
 
 	// 氷が砕けたら、残っている柱も全部砕ける
 	if (pillarManager_) {
@@ -531,6 +523,14 @@ void BossHand::StartAttach(float height, float time) {
 
 	// 横に付く位置の上から降りてくる
 	StartAppearance(height, time);
+}
+
+void BossHand::FinishAppearance() {
+	if (state_ != State::kAppearance) { return; }
+	// 降りきった位置に置いてから待機にする
+	appearanceTimer_ = appearanceTime_;
+	UpdateAppearance(0.0f);
+	state_ = State::kIdle;
 }
 
 void BossHand::EndAppearance() {
@@ -1003,7 +1003,39 @@ void BossHand::TakeDamage(float damage) {
 	}
 }
 
+void BossHand::ShatterIce() {
+	// 氷を砕く（プレイヤー側から当たったことにする）
+	if (frozenIce_ && isFrozenIceVisible_ && !isFrozenIceBroken_) {
+		Vector3 dir = player_ ? BossUtility::DirectionXZ(player_->GetPos(), GetPos()) : Vector3{ 0.0f,0.0f,1.0f };
+		Vector3 hitPos = GetPos() - dir * param_->bodyRadius;
+		frozenIce_->ApplyDamage(hitPos, dir, param_->shatterDamage, param_->shatterRadius);
+		GameEffect::Play("IceBreak", GetPos());
+		isFrozenIceBroken_ = true;
+		// しばらく散らばってから溶けて消える
+		isFrozenIceLeaving_ = true;
+		frozenIceTimer_ = param_->shatterShowTime;
+		frozenIceFadeTime_ = param_->shatterFadeTime;
+		frozenIceLeaveTransform_ = frozenIce_->worldTransform_.transform_;
+	}
+}
+
+void BossHand::ClearForMovie() {
+	// 凍結の氷と段階の氷を消す
+	isFrozenIceVisible_ = false;
+	isFrozenIceLeaving_ = false;
+	ice1Visibility_ = 0.0f;
+	ice2Visibility_ = 0.0f;
+	// 予告と攻撃の当たり判定も消す
+	indicator_.Hide();
+	SetAttackHit(false);
+}
+
 void BossHand::EnterStun() {
+	// 凍ったまま倒された時は、その場に氷が残らないように砕く
+	if (state_ == State::kFreeze) {
+		ShatterIce();
+	}
+
 	// その場で気絶（もう起きない）
 	state_ = State::kStun;
 	LogManager::GetInstance().Log("Stun", (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");

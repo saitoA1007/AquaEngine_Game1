@@ -238,6 +238,18 @@ void Player::ResetToStart() {
 	modelComponent_.worldTransform_.transform_.translate = startPos_;
 	modelComponent_.worldTransform_.transform_.rotate.y = startRotateY_;
 	targetRotateY_ = startRotateY_;
+
+	// 突進やヒットストップの途中でも、全部やめる
+	rushState_ = RushState::kNone;
+	rushTimer_ = 0.0f;
+	rushTarget_ = nullptr;
+	currentPillar_ = nullptr;
+	isFinalDash_ = false;
+	isDoubleBreak_ = false;
+	chainCount_ = 0;
+	hitStopState_ = HitStopState::kNone;
+	hitStopTimer_ = 0.0f;
+
 	modelComponent_.Update();
 }
 
@@ -522,9 +534,9 @@ void Player::UpdateHitStop() {
 	// 一時停止中は進めない（時間の速さも触らない）
 	if (GamePause::IsPaused()) { return; }
 
-	// ボスが第2フェーズ演出のスローをしている間は、そっちに任せて終わる
+	// ボスがとどめのスローをしている間は、時間の速さはそっちに任せる
+	// （ヒットストップは終わらせないので、砕いた時のカメラのまま暗転していく。ムービーに切り替わる時に終わる）
 	if (boss_ && boss_->IsControllingTimeScale()) {
-		hitStopState_ = HitStopState::kNone;
 		return;
 	}
 

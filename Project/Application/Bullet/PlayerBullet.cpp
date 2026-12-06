@@ -51,6 +51,12 @@ void PlayerBullet::Initialize() {
 }
 
 void PlayerBullet::Update() {
+	// ムービーに入る時は消える
+	if (MovieCleanup::IsRequested(cleanupCount_)) {
+		Destroy();
+		return;
+	}
+
 	float deltaTime = FpsCounter::GetGameDeltaTime();
 
 	// 進む

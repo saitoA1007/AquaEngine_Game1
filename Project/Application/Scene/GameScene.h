@@ -15,6 +15,8 @@
 #include "Application/Effect/BossMovieEffect.h"
 #include "Application/Boss/Pillar/PillarManager.h"
 #include "Application/UI/Widgets/PillarGaugeUI.h"
+#include "Application/UI/Effects/ScreenFlashUI.h"
+#include "Application/UI/Widgets/SkipGaugeUI.h"
 #include "Animator.h"
 
 #include <map>
@@ -75,6 +77,16 @@ private:
 	/// </summary>
 	void ApplySceneLight();
 
+	/// <summary>
+	/// ムービー中はUIを消して、終わったらフェードインさせる
+	/// </summary>
+	void UpdateUiFade();
+
+	/// <summary>
+	/// 長押しでムービーをスキップする
+	/// </summary>
+	void UpdateSkip();
+
 private: // シーン機能
 
 	// -- メインカメラ --
@@ -102,8 +114,6 @@ private: // シーン機能
 	std::unique_ptr<CameraDirector> cameraDirector_;
 	// 登場演出のパーティクル
 	std::unique_ptr<BossMovieEffect> bossMovieEffect_;
-	// 前のフレームで手が降りてくる途中だったか（降り始めた瞬間を見つける）
-	bool wasAttach_ = false;
 
 	// -- デバッグ用のやり直し --
 	// 次のシーンの名前（やり直す時は自分と同じGame）
@@ -133,6 +143,24 @@ private: // シーン機能
 
 	// 突進できる時の表示
 	RushPromptUI* rushPrompt_ = nullptr;
+
+	// ボスの死亡演出の閃光
+	ScreenFlashUI* screenFlash_ = nullptr;
+
+	// -- ムービー中のUI（hierarchyの UiFade でいじる） --
+	GameEngine::DebugParameter uiFadeParame_{ "UiFade" };
+	// ムービーが終わってからUIが出きるまでの時間（実時間）
+	float uiFadeInTime_ = 0.5f;
+
+	// -- ムービーのスキップ --
+	// 長押しの溜まり具合の表示
+	SkipGaugeUI* skipGauge_ = nullptr;
+	// スキップするのに長押しする時間（実時間）
+	float skipHoldTime_ = 1.0f;
+	// 長押ししている時間
+	float skipHoldTimer_ = 0.0f;
+	// 一度離したか（押しっぱなしのままムービーに入っても、すぐにはスキップしない）
+	bool isSkipReady_ = false;
 
 	// -- アニメーションデータ（オブジェクトはここを指すので、シーンが持っておく） --
 	std::map<std::string, AnimationData> playerAnimations_;

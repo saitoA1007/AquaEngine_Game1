@@ -34,6 +34,11 @@ public:
 	/// </summary>
 	void SetPillarManager(const PillarManager* pillarManager) { pillarManager_ = pillarManager; }
 
+	/// <summary>
+	/// 突進のカメラを全部やめて、すぐに演出カメラにする（暗転してムービーに切り替えた瞬間）
+	/// </summary>
+	void ResetForMovie();
+
 private:
 	// カメラの位置と回転
 	struct Pose {
@@ -201,6 +206,10 @@ private:
 	Vector3 movieCameraOffset_ = { 0.0f,1.0f,-12.0f };
 	// 手が開いた後（少し引いた後）の演出カメラの位置
 	Vector3 movieCameraOffsetOpen_ = { 0.0f,4.0f,-16.0f };
+	// ボスの死亡演出のカメラの位置（ボスの足元から）
+	Vector3 deathCameraOffset_ = { 0.0f,3.0f,-14.0f };
+	// ボスの死亡演出のカメラに切り替わる時間（実時間）
+	float deathBlendInTime_ = 0.6f;
 	// 雄たけびの時のカメラの揺れ幅
 	float roarShakeAmount_ = 0.25f;
 	// 雄たけびの時の画面のぼかしの強さ（一番強い時）
