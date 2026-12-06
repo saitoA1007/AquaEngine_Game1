@@ -110,7 +110,7 @@
             "Range": 3.0,
             "RecoveryTime": 1.0,
             "StepDistance": 1.0,
-            "StrikeCount": 5,
+            "StrikeCount": 6,
             "StrikeMoveTime": 0.25,
             "StrikeWindupTime": 0.5,
             "WindupTime": 0.3499999940395355

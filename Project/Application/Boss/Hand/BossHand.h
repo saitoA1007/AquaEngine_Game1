@@ -192,6 +192,8 @@ struct HandParam {
 	float pillarSwingTime = 0.15f;
 	// 硬直
 	float pillarRecoveryTime = 1.0f;
+	// 地面を殴れなかった時に、これだけ待ったら柱を降らせる
+	float pillarAttackWaitTime = 3.0f;
 
 	// -- 地面殴り（第2フェーズの柱落とし） --
 	// 振り上げる高さ

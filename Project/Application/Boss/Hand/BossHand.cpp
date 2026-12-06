@@ -179,7 +179,7 @@ void BossHand::UpdateEffects() {
 	const Vector3& pos = GetPos();
 	Vector3 groundPos = { pos.x, param_->groundHeight, pos.z };
 	// 凍っている間は冷気
-	GameEffect::UpdateLoop(frostEffect_, "FrostMist", state_ == State::kFreeze, pos);
+	GameEffect::UpdateLoop(frostEffect_, "FrostMistLarge", state_ == State::kFreeze, pos);
 	// 横払い・挟み撃ちで突っ込んでいる間は、真下の地面に砂埃
 	bool isAction = (state_ == State::kAttack && step_ == AttackStep::kAction);
 	GameEffect::UpdateLoop(sweepDustEffect_, "SweepDust", isAction && actionType_ == HandActionType::kPunch, groundPos);

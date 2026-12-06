@@ -519,7 +519,7 @@ private:
 	float slashCooldown_ = 1.5f;        // 次の攻撃まで
 
 	// -- 連撃(kMultipleStrikes) --
-	int32_t strikeCount_ = 5;             // 回数
+	int32_t strikeCount_ = 6;             // 回数
 	float strikeInterval_ = 0.55f;        // 次の手がげんこつを始めるまでの間（左右の手で交互に。1発の動きは手のSlamの値）
 	float strikeRecoveryTime_ = 1.0f;     // 硬直
 	float strikeCooldown_ = 1.5f;         // 次の攻撃まで

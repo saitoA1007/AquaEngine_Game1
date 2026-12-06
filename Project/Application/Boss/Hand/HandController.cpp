@@ -347,18 +347,24 @@ void HandController::StartPairAttack() {
 
 void HandController::StartPillarAttack() {
 	for (BossHand* hand : hands_) {
-		hand->StartAction(HandActionType::kPillarDrop);
+		// 前に殴った時の知らせが残っていたら消しておく
+		hand->ConsumePunchLanded();
+		// グーで地面を殴る（第2フェーズと同じ動き）
+		hand->StartAction(HandActionType::kGroundPunch);
 	}
-	// 手を掲げ終わったら落とす
+	// 殴ったら落とす（殴れなかった時のために、待ちすぎたら落とす）
 	isPillarDropWaiting_ = true;
-	pillarDropTimer_ = handParam_.pillarWindupTime;
+	pillarDropTimer_ = handParam_.pillarAttackWaitTime;
 }
 
 void HandController::UpdatePillarDrop() {
 	if (!isPillarDropWaiting_) { return; }
 
+	// どちらかの手が殴ったら落とす（両方とも聞いて、知らせを残さない）
+	bool isLeftLanded = hands_[0]->ConsumePunchLanded();
+	bool isRightLanded = hands_[1]->ConsumePunchLanded();
 	pillarDropTimer_ -= FpsCounter::GetGameDeltaTime();
-	if (pillarDropTimer_ > 0.0f) { return; }
+	if (!isLeftLanded && !isRightLanded && pillarDropTimer_ > 0.0f) { return; }
 
 	isPillarDropWaiting_ = false;
 	if (pillarManager_) {
@@ -484,12 +490,9 @@ void HandController::RegisterParam() {
 	// -- 柱落とし --
 	subGroup = "PillarAttack";
 	index = 0;
-	debugParame_.Register("RaiseHeight", p.pillarRaiseHeight, index++, subGroup);
-	debugParame_.Register("WindupTime", p.pillarWindupTime, index++, subGroup);
-	debugParame_.Register("SwingTime", p.pillarSwingTime, index++, subGroup);
-	debugParame_.Register("RecoveryTime", p.pillarRecoveryTime, index++, subGroup);
+	debugParame_.Register("WaitTime", p.pillarAttackWaitTime, index++, subGroup);
 
-	// -- 地面殴り（第2フェーズの柱落とし） --
+	// -- 地面殴り（柱落とし。第1フェーズも第2フェーズも同じ動き） --
 	subGroup = "GroundPunch";
 	index = 0;
 	debugParame_.Register("RaiseHeight", p.groundPunchRaiseHeight, index++, subGroup);
