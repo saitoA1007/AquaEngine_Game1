@@ -84,7 +84,7 @@
             },
             "SpawnCoolTime": 0.49000000953674316,
             "SpawnDistance": 0.5,
-            "SpawnMaxCount": 6,
+            "SpawnMaxCount": 4,
             "TextureEmit": {
                 "Enable": true,
                 "Texture": {
@@ -100,16 +100,16 @@
                 "EaseCurve": {
                     "_EaseCurve": [
                         {
-                            "inTangent": 2.765625,
+                            "inTangent": 0.2817857265472412,
                             "mode": "Free",
-                            "outTangent": 2.765625,
+                            "outTangent": 0.2817857265472412,
                             "time": 0.0,
-                            "value": 0.2825000286102295
+                            "value": 0.7549999952316284
                         },
                         {
-                            "inTangent": 0.7174999713897705,
+                            "inTangent": 0.24500000476837158,
                             "mode": "Linear",
-                            "outTangent": 0.7174999713897705,
+                            "outTangent": 0.24500000476837158,
                             "time": 1.0,
                             "value": 1.0
                         }
