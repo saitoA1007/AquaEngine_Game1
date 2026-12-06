@@ -1,0 +1,62 @@
+{
+    "Duration": 0.3,
+    "IsLoop": false,
+    "Tracks": [
+        {
+            "Name": "FX_MineFire",
+            "ParticleName": "FX_MineFire",
+            "ModelName": "plane.obj",
+            "MaxNum": 256,
+            "EmitMode": "Continuous",
+            "StartTime": 0.0,
+            "Duration": 0.3,
+            "Offset": [
+                0,
+                0,
+                0
+            ]
+        },
+        {
+            "Name": "FX_MineRing",
+            "ParticleName": "FX_MineRing",
+            "ModelName": "plane.obj",
+            "MaxNum": 4,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0,
+                0.05,
+                0
+            ]
+        },
+        {
+            "Name": "FX_MineBurstFlash",
+            "ParticleName": "FX_MineBurstFlash",
+            "ModelName": "plane.obj",
+            "MaxNum": 4,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0,
+                1.0,
+                0
+            ]
+        },
+        {
+            "Name": "FX_MineExplosion",
+            "ParticleName": "FX_MineExplosion",
+            "ModelName": "plane.obj",
+            "MaxNum": 64,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0,
+                0,
+                0
+            ]
+        }
+    ]
+}

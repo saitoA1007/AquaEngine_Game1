@@ -24,6 +24,7 @@
 class Player;
 class IcePillar;
 namespace GameEngine { class EffectObject; }
+namespace GameEngine { class ParticleBehavior; }
 class PillarManager;
 
 class Boss : public GameEngine::IGameObject, public IRushTarget {
@@ -109,6 +110,11 @@ public:
 	const FreezeGauge& GetFreezeGauge() const { return freezeGauge_; }
 	// 柱の管理を設定（砕かれた後に柱を落とす）
 	void SetPillarManager(PillarManager* pillarManager);
+
+	/// <summary>
+	/// 衝撃波の炎のパーティクルを設定（衝撃波に貸す）
+	/// </summary>
+	void SetShockWaveFire(GameEngine::ParticleBehavior* fire) { shockWaveFire_ = fire; }
 	// 手の指揮役を取得（突進の対象を探す時に使う）
 	HandController* GetHandController() { return handController_.get(); }
 	// 地面の高さを取得
@@ -612,6 +618,8 @@ private:
 	bool isHitAnimation_ = false;
 	// 柱の管理
 	PillarManager* pillarManager_ = nullptr;
+	// 衝撃波の炎のパーティクル（GameSceneが作る）
+	GameEngine::ParticleBehavior* shockWaveFire_ = nullptr;
 	// 次の突進のダメージの倍率（使ったら1に戻す）
 	float rushBonusRate_ = 1.0f;
 	// やられのアニメーションの再生時間

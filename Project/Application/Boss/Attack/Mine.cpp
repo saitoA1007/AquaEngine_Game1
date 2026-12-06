@@ -113,9 +113,8 @@ void Mine::Update() {
 }
 
 void Mine::Draw() {
-	if (state_ == State::kExplode) {
-		explosionModel_.DrawRaytracing(renderQueue_);
-	} else {
+	// 爆発の見た目はエフェクト（炎・リング・閃光）で出すので、爆発のモデルは描かない
+	if (state_ != State::kExplode) {
 		mineModel_.DrawRaytracing(renderQueue_);
 	}
 	indicator_.Draw(renderQueue_);
@@ -178,7 +177,7 @@ void Mine::ChangeState(State state) {
 
 	case State::kExplode:
 		indicator_.Hide();
-		GameEffect::Play("MineExplosion", position_);
+		GameEffect::Play("MineBlast", position_);
 		// 当たり判定を爆発用に変える
 		SetColliderType(CollisionTypeID::kBossAttack, param_.explosionRadius);
 		collider_.SetActive(true);

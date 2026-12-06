@@ -1001,7 +1001,7 @@ void Boss::UpdateShockWave() {
 
 			if (t >= 1.0f) {
 				indicator_.Hide();
-				gameObjectManager_->AddObject<ShockWave>(models_, Vector3{ pos.x, groundHeight_, pos.z }, shockWaveMaxRadius_, shockWaveSpeed_, shockWaveHeight_, shockWaveShake_);
+				gameObjectManager_->AddObject<ShockWave>(models_, Vector3{ pos.x, groundHeight_, pos.z }, shockWaveMaxRadius_, shockWaveSpeed_, shockWaveHeight_, shockWaveShake_, shockWaveFire_);
 				ChangeAttackStep(AttackStep::kRecovery);
 			}
 		}

@@ -116,6 +116,8 @@ private: // シーン機能
 	std::unique_ptr<PillarManager> pillarManager_;
 	// 柱の凍結ゲージの表示
 	PillarGaugeUI* pillarGauge_ = nullptr;
+	// 衝撃波の炎（広がる球の大きさに合わせて出すので、エフェクトではなくパーティクルを直接持つ）
+	GameEngine::ParticleBehavior* shockWaveFire_ = nullptr;
 
 	// プレイヤー
 	Player* player_ = nullptr;

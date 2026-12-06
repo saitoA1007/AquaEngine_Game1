@@ -7,6 +7,7 @@ using namespace GameEngine;
 #include "Application/Common/GamePause.h"
 #include "Application/Effect/GameEffect.h"
 #include "Application/Camera/CameraShake.h"
+#include "ParticleBehavior.h"
 
 #include <cmath>
 
@@ -92,6 +93,11 @@ GameScene::GameScene() {
 	boss_->SetPillarManager(pillarManager_.get());
 	player_->SetPillarManager(pillarManager_.get());
 	pillarManager_->SetBoss(boss_);
+
+	// 衝撃波の炎（見た目は Resources/Json/GameData/FX_ShockWaveFire.json）
+	shockWaveFire_ = gameObjectManager_->AddObject<ParticleBehavior>("FX_ShockWaveFire", 512, textureManager_, modelManager_->GetNameByModel("plane.obj"));
+	shockWaveFire_->SetEmitting(false);
+	boss_->SetShockWaveFire(shockWaveFire_);
 
 	// カメラの演出
 	cameraDirector_ = std::make_unique<CameraDirector>(player_, boss_, postEffectManager_);

@@ -1,18 +1,18 @@
 {
     "CameraDirector": {
         "BreakBoss": {
-            "FocusOffsetY": 1.690000057220459,
-            "FocusRatio": 0.6000000238418579,
-            "MinDistance": 21.549999237060547,
-            "Pitch": -13.569999694824219,
-            "YawAngle": 24.420000076293945
+            "FocusOffsetY": 1.7000000476837158,
+            "FocusRatio": 0.5799999833106995,
+            "MinDistance": 23.579999923706055,
+            "Pitch": -9.520000457763672,
+            "YawAngle": 29.6200008392334
         },
         "BreakHand": {
-            "FocusOffsetY": 1.440000057220459,
+            "FocusOffsetY": 1.4199999570846558,
             "FocusRatio": 0.36000001430511475,
-            "MinDistance": 9.779999732971191,
-            "Pitch": -7.010000228881836,
-            "YawAngle": 25.040000915527344
+            "MinDistance": 11.920000076293945,
+            "Pitch": -8.069999694824219,
+            "YawAngle": 28.56999969482422
         },
         "Framing": {
             "AspectRatio": 2.388000011444092,
@@ -31,7 +31,7 @@
             "CameraOffset": [
                 0.0,
                 2.9100000858306885,
-                -17.399999618530273
+                -19.260000228881836
             ],
             "CameraOffsetOpen": [
                 0.0,
