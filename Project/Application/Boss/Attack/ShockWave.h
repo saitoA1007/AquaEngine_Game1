@@ -11,7 +11,7 @@
 /// </summary>
 class ShockWave : public GameEngine::IGameObject {
 public:
-	ShockWave(const BossModels& models, const Vector3& center, float maxRadius, float speed, float height);
+	ShockWave(const BossModels& models, const Vector3& center, float maxRadius, float speed, float height, float shakeStrength = 0.0f);
 	~ShockWave() = default;
 
 	// 初期化処理
@@ -41,4 +41,6 @@ private:
 	float height_ = 0.5f;
 	// 色
 	Vector4 color_ = { 0.6f,0.9f,1.0f,1.0f };
+	// 出始めのカメラの揺れ幅（広がるにつれて弱くなる）
+	float shakeStrength_ = 0.0f;
 };

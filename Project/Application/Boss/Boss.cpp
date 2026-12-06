@@ -10,7 +10,9 @@
 #include "Application/Boss/Attack/ShockWave.h"
 #include "Application/Boss/BossUtility.h"
 #include "Application/Common/GamePause.h"
+#include "Application/Effect/GameEffect.h"
 #include "Application/Boss/Pillar/PillarManager.h"
+#include "Application/Camera/CameraShake.h"
 
 #include <cmath>
 #include <algorithm>
@@ -146,7 +148,12 @@ void Boss::Update() {
 
 		// 両手とも気絶したら第2フェーズへ
 		if (state_ == State::kIdle && handController_->IsAllStun()) {
-			ChangeState(State::kSecondPhaseMovie);
+			if (player_ && (player_->IsRushing() || player_->IsHitStop())) {
+				// 突進で砕いて倒した時は、砕いた演出（突進・スロー）が終わるまで待つ
+				isPhaseByBreak_ = true;
+			} else {
+				ChangeState(State::kSecondPhaseMovie);
+			}
 		}
 	} else {
 		// 第2フェーズは手がボスの横に付く（向きに合わせる）
@@ -206,6 +213,9 @@ void Boss::Update() {
 
 	// 凍結の氷
 	UpdateIce(FpsCounter::GetGameDeltaTime());
+
+	// 凍っている間は冷気
+	GameEffect::UpdateLoop(frostEffect_, "FrostMistLarge", state_ == State::kFreeze, GetPos());
 }
 
 void Boss::Draw() {
@@ -231,6 +241,7 @@ void Boss::BreakFreeze() {
 		Vector3 dir = player_ ? BossUtility::DirectionXZ(player_->GetPos(), GetPos()) : Vector3{ 0.0f,0.0f,1.0f };
 		Vector3 hitPos = GetPos() - dir * bodyRadius_;
 		frozenIce_->ApplyDamage(hitPos, dir, shatterDamage_, shatterRadius_);
+		GameEffect::Play("BossIceBreak", GetPos());
 		isFrozenIceBroken_ = true;
 		// しばらく散らばってから溶けて消える
 		isFrozenIceLeaving_ = true;
@@ -303,6 +314,9 @@ void Boss::Attack() {
 		break;
 	case BossAttackType::kPillarRain:
 		UpdatePillarRain();
+		break;
+	case BossAttackType::kPillarThrow:
+		UpdatePillarThrow();
 		break;
 	default:
 		EndAttack(1.0f);
@@ -480,7 +494,14 @@ void Boss::Idle() {
 		return;
 	}
 
-	// 同じ攻撃が続かないように選ぶ（柱落としは決まった時だけ出すので抽選に入れない）
+	// 槍投げはたまに選ぶ（続けては出さない。引き抜ける槍が足りない時は出さない）
+	bool canThrow = pillarManager_ && attackType_ != BossAttackType::kPillarThrow && pillarManager_->CountPullable() >= pillarThrowCount_;
+	if (canThrow && RandomRange(0.0f, 1.0f) < pillarThrowRate_) {
+		StartAttack(BossAttackType::kPillarThrow);
+		return;
+	}
+
+	// 同じ攻撃が続かないように選ぶ（柱落としと槍投げは別で選ぶので抽選に入れない）
 	int count = static_cast<int>(BossAttackType::kPillarRain);
 	std::uniform_int_distribution<int> dist(0, count - 1);
 	int index = dist(randomEngine_);
@@ -513,12 +534,7 @@ void Boss::SecondPhaseMovie() {
 
 			if (t >= 1.0f) {
 				FpsCounter::SetTimeScale(1.0f);
-				// 本体をステージの中央の上に置いてから降ろし始める
-				movieStartPos_ = { arenaCenter_.x, groundHeight_ + secondPhaseStartHeight_, arenaCenter_.z };
-				modelComponent_.worldTransform_.transform_.translate = movieStartPos_;
-				// 演出の間はカメラの方を向く
-				modelComponent_.worldTransform_.transform_.rotate = { 0.0f,movieRotateY_,0.0f };
-				ChangeMovieStep(MovieStep::kDescend);
+				StartMovieDescend();
 			}
 		}
 		break;
@@ -570,6 +586,15 @@ void Boss::SecondPhaseMovie() {
 	default:
 		break;
 	}
+}
+
+void Boss::StartMovieDescend() {
+	// 本体をステージの中央の上に置いてから降ろし始める
+	movieStartPos_ = { arenaCenter_.x, groundHeight_ + secondPhaseStartHeight_, arenaCenter_.z };
+	modelComponent_.worldTransform_.transform_.translate = movieStartPos_;
+	// 演出の間はカメラの方を向く
+	modelComponent_.worldTransform_.transform_.rotate = { 0.0f,movieRotateY_,0.0f };
+	ChangeMovieStep(MovieStep::kDescend);
 }
 
 void Boss::Wander(float deltaTime) {
@@ -665,10 +690,16 @@ void Boss::ChangeState(State state) {
 		handController_->EndAppearance();
 		handController_->ClearAppearanceWidth();
 		movieStartPos_ = GetPos();
-		// まずはスロー
 		roarTimer_ = 0.0f;
-		ChangeMovieStep(MovieStep::kSlow);
-		LogManager::GetInstance().Log("PhaseChange Slow", "Boss");
+		if (isPhaseByBreak_) {
+			// 砕いた演出でスローはもう見せたので、すぐに降りてくる
+			StartMovieDescend();
+			LogManager::GetInstance().Log("PhaseChange (Break)", "Boss");
+		} else {
+			// まずはスロー
+			ChangeMovieStep(MovieStep::kSlow);
+			LogManager::GetInstance().Log("PhaseChange Slow", "Boss");
+		}
 		break;
 
 	case State::kDestroy:
@@ -773,7 +804,7 @@ Vector3 Boss::GetMovieLookTarget() const {
 
 void Boss::StartAttack(BossAttackType type) {
 	// 選択された攻撃の種類に応じた文字列をログとして吐き出す
-	const char* attackNames[] = { "Slash", "MultipleStrikes", "Shot", "ShockWave", "ThreeExplosion", "Mine", "PillarRain" };
+	const char* attackNames[] = { "Slash", "MultipleStrikes", "Shot", "ShockWave", "ThreeExplosion", "Mine", "PillarRain", "PillarThrow" };
 	LogManager::GetInstance().Log(std::string("Attack : ") + attackNames[static_cast<int>(type)], "Boss");
 
 	attackType_ = type;
@@ -847,73 +878,36 @@ void Boss::UpdateSlash() {
 }
 
 void Boss::UpdateMultipleStrikes() {
-	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
 	float deltaTime = FpsCounter::GetGameDeltaTime();
+	BossHand* leftHand = handController_->GetHand(HandSide::kLeft);
+	BossHand* rightHand = handController_->GetHand(HandSide::kRight);
 
 	switch (attackStep_) {
 	case AttackStep::kWindup:
 		// すぐに1発目へ
 		attackCount_ = 0;
 		attackSubTimer_ = 0.0f;
-		moveStartPos_ = pos;
 		ChangeAttackStep(AttackStep::kAction);
 		break;
 
 	case AttackStep::kAction:
 	{
-		attackSubTimer_ += deltaTime;
-		float telegraphStart = strikeMoveTime_;
-		float hitStart = telegraphStart + strikeWindupTime_;
-		float hitEnd = hitStart + strikeHitTime_;
+		LookAtPlayer();
 
-		if (attackSubTimer_ < telegraphStart) {
-			// -- 寄る --
-			// 殴る範囲の中心がプレイヤーに重なる位置（プレイヤーの手前）を目指す
-			Vector3 playerPos = GetPlayerGroundPos();
-			attackDir_ = BossUtility::DirectionXZ(pos, playerPos, attackDir_);
-			Vector3 target = playerPos + attackDir_ * (-strikeOffset_);
-			target.y = pos.y;
-			ClampToArena(target);
-
-			float t = (strikeMoveTime_ > 0.0f) ? attackSubTimer_ / strikeMoveTime_ : 1.0f;
-			pos = BossUtility::Lerp(moveStartPos_, target, BossUtility::EaseOutCubic(t));
-			modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(attackDir_);
-
-		} else if (attackSubTimer_ < hitStart) {
-			// -- 予兆 --
-			// 寄りきった瞬間のプレイヤーの位置を殴る場所に決める（ここからはもう追わない）
-			if (!indicator_.IsVisible()) {
-				Vector3 playerPos = GetPlayerGroundPos();
-				attackDir_ = BossUtility::DirectionXZ(pos, playerPos, attackDir_);
-				modelComponent_.worldTransform_.transform_.rotate.y = BossUtility::DirectionToRotateY(attackDir_);
-				strikePos_ = playerPos;
-				indicator_.SetCircle(strikePos_, strikeRadius_);
-				indicator_.Show();
+		// 左右の手で交互に、プレイヤーへげんこつを落とす（手が戻ってくるまでは待つ）
+		attackSubTimer_ -= deltaTime;
+		if (attackCount_ < strikeCount_ && attackSubTimer_ <= 0.0f) {
+			BossHand* hand = (attackCount_ % 2 == 0) ? leftHand : rightHand;
+			if (hand->IsIdle()) {
+				hand->StartAction(HandActionType::kSlam);
+				attackCount_++;
+				attackSubTimer_ = strikeInterval_;
 			}
-			indicator_.SetProgress((attackSubTimer_ - telegraphStart) / strikeWindupTime_);
+		}
 
-		} else if (attackSubTimer_ < hitEnd) {
-			// -- 攻撃 --
-			// 殴った瞬間に少し踏み込む
-			if (!attackCollider_.IsActive()) {
-				pos += attackDir_ * strikeStepDistance_;
-				ClampToArena(pos);
-				indicator_.Hide();
-				SetAttackHit(true, strikeRadius_);
-			}
-			// 当たり判定は決めた場所から動かさない
-			attackCollider_.SetWorldPosition(strikePos_);
-
-		} else {
-			// -- 次の1発へ --
-			SetAttackHit(false);
-			attackCount_++;
-			attackSubTimer_ = 0.0f;
-			moveStartPos_ = pos;
-
-			if (attackCount_ >= strikeCount_) {
-				ChangeAttackStep(AttackStep::kRecovery);
-			}
+		// 全部落として、両手とも戻ってきたら硬直へ
+		if (attackCount_ >= strikeCount_ && leftHand->IsIdle() && rightHand->IsIdle()) {
+			ChangeAttackStep(AttackStep::kRecovery);
 		}
 		break;
 	}
@@ -922,6 +916,10 @@ void Boss::UpdateMultipleStrikes() {
 		if (attackStepTimer_ >= strikeRecoveryTime_) {
 			EndAttack(strikeCooldown_);
 		}
+		break;
+
+	default:
+		ChangeAttackStep(AttackStep::kRecovery);
 		break;
 	}
 }
@@ -991,7 +989,7 @@ void Boss::UpdateShockWave() {
 
 			if (t >= 1.0f) {
 				indicator_.Hide();
-				gameObjectManager_->AddObject<ShockWave>(models_, Vector3{ pos.x, groundHeight_, pos.z }, shockWaveMaxRadius_, shockWaveSpeed_, shockWaveHeight_);
+				gameObjectManager_->AddObject<ShockWave>(models_, Vector3{ pos.x, groundHeight_, pos.z }, shockWaveMaxRadius_, shockWaveSpeed_, shockWaveHeight_, shockWaveShake_);
 				ChangeAttackStep(AttackStep::kRecovery);
 			}
 		}
@@ -1074,46 +1072,158 @@ void Boss::UpdateMine() {
 }
 
 void Boss::UpdatePillarRain() {
+	BossHand* leftHand = handController_->GetHand(HandSide::kLeft);
+	BossHand* rightHand = handController_->GetHand(HandSide::kRight);
+
 	switch (attackStep_) {
 	case AttackStep::kWindup:
 	{
-		// 浮き上がって溜める
-		float t = BossUtility::Clamp01(attackStepTimer_ / pillarWindupTime_);
-		attackOffsetY_ = pillarRaiseHeight_ * BossUtility::EaseOutCubic(t);
+		// 横に付いた両手で地面を殴る（殴った瞬間に柱を降らせる）
+		if (isAttackStepFirstFrame_) {
+			// 前に殴った時の知らせが残っていたら消しておく
+			leftHand->ConsumePunchLanded();
+			rightHand->ConsumePunchLanded();
+			leftHand->StartAction(HandActionType::kGroundPunch);
+			rightHand->StartAction(HandActionType::kGroundPunch);
+		}
+		LookAtPlayer();
 
-		if (attackStepTimer_ >= pillarWindupTime_) {
-			// 沈み始めと同時に柱を降らせる
+		// どちらかの手が殴ったら降らせる（両方とも聞いて、知らせを残さない）
+		bool isLeftLanded = leftHand->ConsumePunchLanded();
+		bool isRightLanded = rightHand->ConsumePunchLanded();
+		// 手が殴れなかった時のために、待ちすぎたら降らせる
+		if (isLeftLanded || isRightLanded || attackStepTimer_ >= pillarRainWaitTime_) {
 			if (pillarManager_) {
 				pillarManager_->StartRain();
 			}
 			isPillarAttackPending_ = false;
-			ChangeAttackStep(AttackStep::kAction);
-		}
-		break;
-	}
-
-	case AttackStep::kAction:
-	{
-		// 勢いよく沈む
-		float t = BossUtility::Clamp01(attackStepTimer_ / pillarSwingTime_);
-		attackOffsetY_ = pillarRaiseHeight_ * (1.0f - BossUtility::EaseInCubic(t));
-
-		if (attackStepTimer_ >= pillarSwingTime_) {
-			attackOffsetY_ = 0.0f;
 			ChangeAttackStep(AttackStep::kRecovery);
 		}
 		break;
 	}
 
 	case AttackStep::kRecovery:
+		// もう片方の手が後から殴った知らせは使わない
+		leftHand->ConsumePunchLanded();
+		rightHand->ConsumePunchLanded();
 		if (attackStepTimer_ >= pillarRecoveryTime_) {
 			EndAttack(pillarCooldown_);
 		}
 		break;
 
 	default:
+		ChangeAttackStep(AttackStep::kRecovery);
 		break;
 	}
+}
+
+void Boss::UpdatePillarThrow() {
+	float deltaTime = FpsCounter::GetGameDeltaTime();
+	LookAtPlayer();
+
+	switch (attackStep_) {
+	case AttackStep::kWindup:
+		// 近くの槍を引き抜いて、頭の上に並べる
+		if (isAttackStepFirstFrame_) {
+			throwPillars_.clear();
+			throwIndex_ = 0;
+			if (pillarManager_) {
+				pillarManager_->SelectPullPillars(pillarThrowCount_, GetPos(), throwPillars_);
+			}
+			// 引き抜ける槍が無ければやめる
+			if (throwPillars_.empty()) {
+				EndAttack(pillarThrowCooldown_);
+				break;
+			}
+			for (int32_t i = 0; i < static_cast<int32_t>(throwPillars_.size()); i++) {
+				throwPillars_[i]->StartPull(GetThrowHoldPos(i), pillarPullTime_);
+			}
+		}
+
+		// 持つ位置をボスに合わせる
+		for (int32_t i = 0; i < static_cast<int32_t>(throwPillars_.size()); i++) {
+			throwPillars_[i]->SetHoldPos(GetThrowHoldPos(i));
+		}
+
+		if (attackStepTimer_ >= pillarPullTime_) {
+			attackSubTimer_ = 0.0f;
+			ChangeAttackStep(AttackStep::kAction);
+		}
+		break;
+
+	case AttackStep::kAction:
+	{
+		// 持つ位置をボスに合わせる
+		for (int32_t i = 0; i < static_cast<int32_t>(throwPillars_.size()); i++) {
+			throwPillars_[i]->SetHoldPos(GetThrowHoldPos(i));
+		}
+
+		// 途中で砕かれた槍は飛ばす
+		int32_t count = static_cast<int32_t>(throwPillars_.size());
+		while (throwIndex_ < count && !throwPillars_[throwIndex_]->IsHeld()) {
+			throwIndex_++;
+		}
+		// 全部投げたら硬直へ
+		if (throwIndex_ >= count) {
+			indicator_.Hide();
+			ChangeAttackStep(AttackStep::kRecovery);
+			break;
+		}
+
+		// 1本ずつ、狙う線を出してから投げる（狙いは投げる瞬間に決める）
+		IcePillar* pillar = throwPillars_[throwIndex_];
+		attackSubTimer_ += deltaTime;
+		Vector3 from = pillar->GetCenter();
+		Vector3 target = player_ ? player_->GetBodyCenter() : GetPlayerGroundPos();
+		Vector3 lineDir = BossUtility::DirectionXZ(from, target, attackDir_);
+		indicator_.SetRect({ from.x, groundHeight_, from.z }, lineDir, pillarThrowLineLength_, pillarThrowLineWidth_);
+		indicator_.SetProgress(BossUtility::Clamp01(attackSubTimer_ / pillarAimTime_));
+		indicator_.Show();
+
+		if (attackSubTimer_ >= pillarAimTime_) {
+			Vector3 dir = target - from;
+			dir.Normalize();
+			pillar->Throw(dir, pillarThrowSpeed_);
+			throwIndex_++;
+			attackSubTimer_ = 0.0f;
+			indicator_.Hide();
+		}
+		break;
+	}
+
+	case AttackStep::kRecovery:
+		if (attackStepTimer_ >= pillarThrowRecoveryTime_) {
+			throwPillars_.clear();
+			EndAttack(pillarThrowCooldown_);
+		}
+		break;
+
+	default:
+		ChangeAttackStep(AttackStep::kRecovery);
+		break;
+	}
+}
+
+Vector3 Boss::GetThrowHoldPos(int32_t index) const {
+	// ボスの右の向き
+	float rotateY = modelComponent_.worldTransform_.transform_.rotate.y;
+	Vector3 right = { std::cos(rotateY), 0.0f, -std::sin(rotateY) };
+
+	// 真ん中を0にして、左右に並べる
+	float center = (static_cast<float>(throwPillars_.size()) - 1.0f) * 0.5f;
+	float offset = (static_cast<float>(index) - center) * pillarHoldSpacing_;
+	Vector3 pos = GetPos();
+	return { pos.x + right.x * offset, pos.y + pillarHoldHeight_, pos.z + right.z * offset };
+}
+
+void Boss::ReleaseThrowPillars() {
+	for (IcePillar* pillar : throwPillars_) {
+		if (pillar->IsHeld()) {
+			pillar->Break();
+		}
+	}
+	throwPillars_.clear();
+	indicator_.Hide();
 }
 
 void Boss::EndAttack(float cooldown) {
@@ -1144,6 +1254,8 @@ void Boss::StartSecondPhase() {
 void Boss::EnterFreeze() {
 	// 柱落としの途中で凍ったら、高さは元に戻す
 	attackOffsetY_ = 0.0f;
+	// 槍投げの途中で凍ったら、持っている槍は砕ける
+	ReleaseThrowPillars();
 	// 攻撃中でもその場で止まる
 	isBreakFreeze_ = false;
 	isThawWaiting_ = false;
@@ -1353,12 +1465,7 @@ void Boss::RegisterParam() {
 	subGroup = "MultipleStrikes";
 	index = 0;
 	debugParame_.Register("StrikeCount", strikeCount_, index++, subGroup);
-	debugParame_.Register("StrikeMoveTime", strikeMoveTime_, index++, subGroup);
-	debugParame_.Register("StrikeWindupTime", strikeWindupTime_, index++, subGroup);
-	debugParame_.Register("HitTime", strikeHitTime_, index++, subGroup);
-	debugParame_.Register("Radius", strikeRadius_, index++, subGroup);
-	debugParame_.Register("Offset", strikeOffset_, index++, subGroup);
-	debugParame_.Register("StepDistance", strikeStepDistance_, index++, subGroup);
+	debugParame_.Register("Interval", strikeInterval_, index++, subGroup);
 	debugParame_.Register("RecoveryTime", strikeRecoveryTime_, index++, subGroup);
 	debugParame_.Register("Cooldown", strikeCooldown_, index++, subGroup);
 
@@ -1385,6 +1492,7 @@ void Boss::RegisterParam() {
 	debugParame_.Register("Height", shockWaveHeight_, index++, subGroup);
 	debugParame_.Register("RecoveryTime", shockWaveRecoveryTime_, index++, subGroup);
 	debugParame_.Register("Cooldown", shockWaveCooldown_, index++, subGroup);
+	debugParame_.Register("Shake", shockWaveShake_, index++, subGroup);
 
 	// -- 3か所爆発 --
 	subGroup = "ThreeExplosion";
@@ -1407,14 +1515,6 @@ void Boss::RegisterParam() {
 	debugParame_.Register("ThrowInterval", mineThrowInterval_, index++, subGroup);
 	debugParame_.Register("ThrowHeight", mineThrowHeight_, index++, subGroup);
 
-	// -- 柱落とし --
-	subGroup = "PillarRain";
-	index = 0;
-	debugParame_.Register("RaiseHeight", pillarRaiseHeight_, index++, subGroup);
-	debugParame_.Register("WindupTime", pillarWindupTime_, index++, subGroup);
-	debugParame_.Register("SwingTime", pillarSwingTime_, index++, subGroup);
-	debugParame_.Register("RecoveryTime", pillarRecoveryTime_, index++, subGroup);
-	debugParame_.Register("Cooldown", pillarCooldown_, index++, subGroup);
 	debugParame_.Register("FlightTime", mineParam_.flightTime, index++, subGroup);
 	debugParame_.Register("ArcHeight", mineParam_.arcHeight, index++, subGroup);
 	debugParame_.Register("SpinSpeed", mineParam_.spinSpeed, index++, subGroup);
@@ -1426,6 +1526,28 @@ void Boss::RegisterParam() {
 	debugParame_.Register("ExplosionActiveTime", mineParam_.explosionActiveTime, index++, subGroup);
 	debugParame_.Register("LifeTime", mineParam_.lifeTime, index++, subGroup);
 	debugParame_.Register("Scale", mineParam_.scale, index++, subGroup);
+
+	// -- 柱落とし --
+	subGroup = "PillarRain";
+	index = 0;
+	debugParame_.Register("WaitTime", pillarRainWaitTime_, index++, subGroup);
+	debugParame_.Register("RecoveryTime", pillarRecoveryTime_, index++, subGroup);
+	debugParame_.Register("Cooldown", pillarCooldown_, index++, subGroup);
+
+	// -- 槍投げ --
+	subGroup = "PillarThrow";
+	index = 0;
+	debugParame_.Register("Rate", pillarThrowRate_, index++, subGroup);
+	debugParame_.Register("Count", pillarThrowCount_, index++, subGroup);
+	debugParame_.Register("PullTime", pillarPullTime_, index++, subGroup);
+	debugParame_.Register("HoldHeight", pillarHoldHeight_, index++, subGroup);
+	debugParame_.Register("HoldSpacing", pillarHoldSpacing_, index++, subGroup);
+	debugParame_.Register("AimTime", pillarAimTime_, index++, subGroup);
+	debugParame_.Register("Speed", pillarThrowSpeed_, index++, subGroup);
+	debugParame_.Register("LineWidth", pillarThrowLineWidth_, index++, subGroup);
+	debugParame_.Register("LineLength", pillarThrowLineLength_, index++, subGroup);
+	debugParame_.Register("RecoveryTime", pillarThrowRecoveryTime_, index++, subGroup);
+	debugParame_.Register("Cooldown", pillarThrowCooldown_, index++, subGroup);
 
 	// -- 凍結 --
 	subGroup = "Freeze";
@@ -1536,7 +1658,7 @@ void Boss::DrawIce() {
 void Boss::DrawDebugGui() {
 #ifdef USE_IMGUI
 	const char* stateNames[] = { "Appearance", "Idle", "Attack", "Move", "Freeze", "SecondPhaseMovie", "Destroy" };
-	const char* attackNames[] = { "Slash", "MultipleStrikes", "Shot", "ShockWave", "ThreeExplosion", "Mine", "PillarRain" };
+	const char* attackNames[] = { "Slash", "MultipleStrikes", "Shot", "ShockWave", "ThreeExplosion", "Mine", "PillarRain", "PillarThrow" };
 
 	ImGui::Begin("Boss");
 	ImGui::Text("Phase : %s", (phase_ == Phase::kFirst) ? "First" : "Second");

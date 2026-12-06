@@ -1,0 +1,20 @@
+{
+    "Duration": 1.0,
+    "IsLoop": true,
+    "Tracks": [
+        {
+            "Name": "FX_SweepDust",
+            "ParticleName": "FX_SweepDust",
+            "ModelName": "plane.obj",
+            "MaxNum": 64,
+            "EmitMode": "Continuous",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ]
+}

@@ -11,6 +11,7 @@ enum class BossAttackType {
 	kThreeExplosion,  // ステージのランダム箇所に3発同時爆発
 	kMine,            // 2つ地雷設置
 	kPillarRain,      // 浮き上がって沈むと同時に柱を降らせる（第2フェーズの最初と、砕かれた後だけ。抽選には入れない）
+	kPillarThrow,     // 立っている槍を3本引き抜いて、順番に飛ばす（たまに選ぶ。続けては出さない）
 
 	kCount,
 };

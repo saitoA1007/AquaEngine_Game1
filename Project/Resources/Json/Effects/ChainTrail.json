@@ -1,0 +1,20 @@
+{
+    "Duration": 1.0,
+    "IsLoop": true,
+    "Tracks": [
+        {
+            "Name": "FX_ChainTrail",
+            "ParticleName": "FX_ChainTrail",
+            "ModelName": "plane.obj",
+            "MaxNum": 128,
+            "EmitMode": "Continuous",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ]
+}

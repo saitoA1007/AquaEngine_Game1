@@ -22,6 +22,8 @@
 #include "Application/Player/IRushTarget.h"
 
 class Player;
+class IcePillar;
+namespace GameEngine { class EffectObject; }
 class PillarManager;
 
 class Boss : public GameEngine::IGameObject, public IRushTarget {
@@ -175,6 +177,8 @@ private:
 	/// 第2フェーズ演出
 	/// </summary>
 	void SecondPhaseMovie();
+	// 第2フェーズ演出で、本体を中央の上に置いて降ろし始める
+	void StartMovieDescend();
 
 	/// <summary>
 	/// 第1フェーズで手の基準をゆっくり動かす
@@ -220,6 +224,11 @@ private:
 	void UpdateThreeExplosion();
 	void UpdateMine();
 	void UpdatePillarRain();
+	void UpdatePillarThrow();
+	// 槍投げで、i本目の槍を持つ位置（ボスの頭の上に横に並べる）
+	Vector3 GetThrowHoldPos(int32_t index) const;
+	// 槍投げで持っている槍を全部砕く（攻撃が途中で止まった時）
+	void ReleaseThrowPillars();
 
 	/// <summary>
 	/// 攻撃を終える（次の攻撃までの間隔を入れて待機へ）
@@ -419,6 +428,8 @@ private:
 	float attachTime_ = 0.8f;
 	// 両手が付いてから雄たけびまでの間
 	float attachWaitTime_ = 0.3f;
+	// 最後の手を突進で砕いて倒したか（砕いた演出が終わってから、スローを飛ばして演出に入る）
+	bool isPhaseByBreak_ = false;
 	// 降り始めた位置
 	Vector3 movieStartPos_ = { 0.0f,0.0f,0.0f };
 	// 第2フェーズで本体がいる高さ（地面から）
@@ -509,15 +520,9 @@ private:
 
 	// -- 連撃(kMultipleStrikes) --
 	int32_t strikeCount_ = 5;             // 回数
-	float strikeMoveTime_ = 0.25f;        // 1発ごとにプレイヤーへ寄る時間
-	float strikeWindupTime_ = 0.65f;      // 1発ごとの予兆（動き続ければ範囲から抜けられる長さ）
-	float strikeHitTime_ = 0.12f;         // 1発ごとの当たり判定の時間
-	float strikeRadius_ = 2.0f;           // 1発の範囲
-	float strikeOffset_ = 2.5f;           // 体の前のどこを殴るか
-	float strikeStepDistance_ = 1.0f;     // 1発ごとに踏み込む距離
+	float strikeInterval_ = 0.55f;        // 次の手がげんこつを始めるまでの間（左右の手で交互に。1発の動きは手のSlamの値）
 	float strikeRecoveryTime_ = 1.0f;     // 硬直
 	float strikeCooldown_ = 1.5f;         // 次の攻撃まで
-	Vector3 strikePos_ = { 0.0f,0.0f,0.0f }; // 今の1発で殴る場所（予兆が始まった時に決める）
 
 	// -- 射撃(kShot) --
 	int32_t shotCount_ = 10;          // 撃つ数
@@ -538,6 +543,7 @@ private:
 	float shockWaveHeight_ = 0.3f;       // 見た目の高さ
 	float shockWaveRecoveryTime_ = 1.0f; // 硬直
 	float shockWaveCooldown_ = 2.0f;     // 次の攻撃まで
+	float shockWaveShake_ = 0.4f;        // 広がり始めのカメラの揺れ幅（広がるにつれて弱くなる）
 
 	// -- 3か所爆発(kThreeExplosion) --
 	int32_t explosionCount_ = 3;          // 数
@@ -556,15 +562,30 @@ private:
 	float mineThrowInterval_ = 0.2f;    // 1個ずつ投げる間隔
 	float mineThrowHeight_ = 2.0f;      // ボスの位置からどれだけ上から投げるか
 
-	// -- 柱落とし(kPillarRain) --
-	float pillarRaiseHeight_ = 3.0f;     // 浮き上がる高さ
-	float pillarWindupTime_ = 0.8f;      // 溜め（浮き上がる時間）
-	float pillarSwingTime_ = 0.15f;      // 沈む時間（沈み始めと同時に柱が降る）
+	Mine::Param mineParam_;             // 地雷の調整用の値
+
+	// -- 柱落とし(kPillarRain)（横に付いた両手で地面を殴って降らせる） --
+	float pillarRainWaitTime_ = 3.0f;    // 手が殴れなかった時に、これだけ待ったら降らせる
 	float pillarRecoveryTime_ = 1.0f;    // 硬直
 	float pillarCooldown_ = 1.5f;        // 次の攻撃まで
 	float attackOffsetY_ = 0.0f;         // 攻撃中の高さのずれ（普段の高さに足す）
 	bool isPillarAttackPending_ = false; // 次の攻撃で柱を落とすか（第2フェーズの最初と、砕かれた後）
-	Mine::Param mineParam_;             // 地雷の調整用の値
+	GameEngine::EffectObject* frostEffect_ = nullptr; // 凍っている時の冷気のエフェクト
+
+	// -- 槍投げ(kPillarThrow) --
+	float pillarThrowRate_ = 0.2f;       // 攻撃を選ぶ時に、この攻撃になる確率(0~1)
+	int32_t pillarThrowCount_ = 3;       // 引き抜く本数
+	float pillarPullTime_ = 0.8f;        // 引き抜いて持つ位置に着くまでの時間
+	float pillarHoldHeight_ = 6.0f;      // ボスのどれだけ上で持つか
+	float pillarHoldSpacing_ = 4.0f;     // 持っている槍同士の間隔
+	float pillarAimTime_ = 0.7f;         // 1本ごとの狙う時間（予告の線が溜まる時間）
+	float pillarThrowSpeed_ = 40.0f;     // 飛ぶ速さ
+	float pillarThrowLineWidth_ = 1.5f;  // 予告の線の幅
+	float pillarThrowLineLength_ = 40.0f; // 予告の線の長さ
+	float pillarThrowRecoveryTime_ = 0.8f; // 硬直
+	float pillarThrowCooldown_ = 1.5f;   // 次の攻撃まで
+	std::vector<IcePillar*> throwPillars_; // 持っている槍
+	int32_t throwIndex_ = 0;             // 次に投げる槍の番号
 
 	// -- 凍結 --
 	// 凍結ゲージ

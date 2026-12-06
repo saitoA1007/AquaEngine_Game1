@@ -2,6 +2,9 @@
 #include "IcePillar.h"
 #include "FPSCounter.h"
 #include "Application/CollisionConfig.h"
+#include "Application/Camera/CameraShake.h"
+#include "Application/Boss/BossUtility.h"
+#include "Application/Effect/GameEffect.h"
 
 #include <algorithm>
 #include <random>
@@ -40,6 +43,12 @@ IcePillar::IcePillar(GameEngine::Model* model, GameEngine::Model* circleModel, G
 	landingData.typeID = static_cast<uint32_t>(CollisionTypeID::kBossAttack);
 	landingData.object = this;
 	landingCollider_.SetUserData(landingData);
+	// 投げられて飛んでいる時は、プレイヤーに当たったら砕ける
+	landingCollider_.SetOnCollisionEnterCallback([this](const CollisionResult&) {
+		if (state_ == State::kThrown) {
+			Break();
+		}
+	});
 	landingCollider_.SetActive(false);
 }
 
@@ -106,6 +115,28 @@ void IcePillar::Update() {
 		}
 		break;
 
+	case State::kPulled:
+	{
+		// 地面から浮き上がって、持たれる位置へ（着いたらそこに付いていく）
+		float t = (pullTime_ > 0.0f) ? BossUtility::Clamp01(stateTimer_ / pullTime_) : 1.0f;
+		pos = BossUtility::Lerp(pullStartPos_, holdPos_, BossUtility::EaseOutCubic(t));
+		break;
+	}
+
+	case State::kThrown:
+	{
+		// まっすぐ飛ぶ
+		float move = throwSpeed_ * deltaTime;
+		pos += throwDir_ * move;
+		throwMoved_ += move;
+
+		// 地面に当たるか、遠くまで飛んだら砕ける
+		if (GetThrownCenter().y <= param_->groundHeight || throwMoved_ >= param_->throwMaxDistance) {
+			Break();
+		}
+		break;
+	}
+
 	case State::kBreaking:
 	{
 		// 縮んで消える
@@ -123,7 +154,7 @@ void IcePillar::Update() {
 
 	// 見た目を合わせる
 	modelComponent_.worldTransform_.transform_.scale = { scale * widthScale,scale * heightScale,scale * widthScale };
-	modelComponent_.worldTransform_.transform_.rotate = { 0.0f,rotateY_,0.0f };
+	modelComponent_.worldTransform_.transform_.rotate = { rotateX_,rotateY_,0.0f };
 	modelComponent_.Update();
 	iceComponent_.worldTransform_.transform_ = modelComponent_.worldTransform_.transform_;
 	float iceScale = scale * param_->iceScale;
@@ -131,11 +162,19 @@ void IcePillar::Update() {
 	iceComponent_.Update();
 	indicator_.Update();
 
+	// 凍っている間は冷気
+	GameEffect::UpdateLoop(frostEffect_, "FrostMist", IsFrozen(), GetCenter());
+
 	// 当たり判定を合わせる
 	bodyCollider_.SetRadius(param_->colliderRadius * param_->scale * param_->widthScale);
 	bodyCollider_.SetWorldPosition(GetColliderPos());
 	landingCollider_.SetRadius(param_->landingRadius);
 	landingCollider_.SetWorldPosition(GetCenter());
+	// 投げられている間は、飛んでいる柱の真ん中で当たる
+	if (state_ == State::kThrown) {
+		landingCollider_.SetRadius(param_->throwHitRadius);
+		landingCollider_.SetWorldPosition(GetThrownCenter());
+	}
 }
 
 void IcePillar::Draw() {
@@ -162,6 +201,7 @@ void IcePillar::StartDrop(const Vector3& groundPos, float startDelay) {
 	state_ = State::kWarning;
 	stateTimer_ = 0.0f;
 	startDelay_ = startDelay;
+	rotateX_ = 0.0f;
 	indicator_.Hide();
 	isFrozen_ = false;
 	hitCount_ = 0;
@@ -184,12 +224,62 @@ void IcePillar::Break() {
 		return;
 	}
 
+	// 持たれている・投げられている時も砕ける
+	if (state_ == State::kPulled || state_ == State::kThrown) {
+		Vector3 center = (state_ == State::kThrown) ? GetThrownCenter() : GetCenter();
+		GameEffect::Play("PillarBreak", center);
+		if (state_ == State::kThrown) {
+			CameraShake::Add(param_->throwBreakShake, param_->throwBreakShakeTime);
+		}
+		state_ = State::kBreaking;
+		stateTimer_ = 0.0f;
+		bodyCollider_.SetActive(false);
+		landingCollider_.SetActive(false);
+		return;
+	}
+
 	if (state_ != State::kStanding) { return; }
+	GameEffect::Play("PillarBreak", GetCenter());
 	state_ = State::kBreaking;
 	stateTimer_ = 0.0f;
 	isFrozen_ = false;
 	bodyCollider_.SetActive(false);
 	landingCollider_.SetActive(false);
+}
+
+void IcePillar::StartPull(const Vector3& holdPos, float pullTime) {
+	if (!CanPull()) { return; }
+	state_ = State::kPulled;
+	stateTimer_ = 0.0f;
+	pullStartPos_ = modelComponent_.worldTransform_.transform_.translate;
+	holdPos_ = holdPos;
+	pullTime_ = pullTime;
+	// 持たれている間は弾も受けない
+	bodyCollider_.SetActive(false);
+	landingCollider_.SetActive(false);
+}
+
+void IcePillar::Throw(const Vector3& dir, float speed) {
+	if (state_ != State::kPulled) { return; }
+	state_ = State::kThrown;
+	stateTimer_ = 0.0f;
+	throwDir_ = dir;
+	throwSpeed_ = speed;
+	throwMoved_ = 0.0f;
+
+	// 柱の先を飛ぶ向きへ向ける
+	rotateY_ = BossUtility::DirectionToRotateY(dir);
+	rotateX_ = param_->throwPitch;
+
+	// 飛んでいる間はプレイヤーに当たる
+	landingCollider_.SetActive(true);
+}
+
+Vector3 IcePillar::GetThrownCenter() const {
+	// 根元から、飛ぶ向きに柱の半分だけ進んだ所
+	const Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+	float halfLength = param_->centerHeight * param_->scale * param_->heightScale;
+	return pos + throwDir_ * halfLength;
 }
 
 Vector3 IcePillar::GetCenter() const {
@@ -240,6 +330,9 @@ void IcePillar::Land() {
 	state_ = State::kStanding;
 	stateTimer_ = 0.0f;
 	indicator_.Hide();
+
+	// 刺さった時の揺れ（同じ時に何本刺さっても、揺れは1回分）
+	CameraShake::Add(param_->landShake, param_->landShakeTime);
 
 	// 弾を受けられるようにして、刺さった瞬間だけダメージを出す
 	bodyCollider_.SetActive(true);

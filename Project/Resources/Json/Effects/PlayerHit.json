@@ -1,0 +1,20 @@
+{
+    "Duration": 0.1,
+    "IsLoop": false,
+    "Tracks": [
+        {
+            "Name": "FX_PlayerHit",
+            "ParticleName": "FX_PlayerHit",
+            "ModelName": "plane.obj",
+            "MaxNum": 32,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ]
+}

@@ -92,7 +92,7 @@
             "kind": "Effect",
             "name": "HighLumMask",
             "params": {
-                "highLumMask": 0.800000011920929
+                "highLumMask": 0.6
             },
             "passName": "HighLumMaskPass",
             "pos": [
@@ -137,7 +137,7 @@
             "kind": "Effect",
             "name": "Bloom",
             "params": {
-                "intensity": 1.0
+                "intensity": 1.2
             },
             "passName": "",
             "pos": [

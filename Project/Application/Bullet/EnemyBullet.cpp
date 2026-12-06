@@ -4,6 +4,7 @@
 #include "Application/CollisionConfig.h"
 #include "Application/Player/Player.h"
 #include "Application/Boss/BossUtility.h"
+#include "Application/Effect/GameEffect.h"
 
 using namespace GameEngine;
 
@@ -42,6 +43,11 @@ EnemyBullet::EnemyBullet(GameEngine::Model* model, const Player* target, const D
 	}
 }
 
+EnemyBullet::~EnemyBullet() {
+	// 軌跡を止める（出ている粒は自然に消える）
+	GameEffect::Stop(trailEffect_);
+}
+
 void EnemyBullet::Initialize() {
 
 }
@@ -75,6 +81,9 @@ void EnemyBullet::Update() {
 
 	// 当たり判定を合わせる
 	collider_.SetWorldPosition(pos);
+
+	// 軌跡
+	GameEffect::UpdateLoop(trailEffect_, "EnemyBulletTrail", true, pos);
 
 	// 更新処理
 	modelComponent_.Update();

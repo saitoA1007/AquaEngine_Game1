@@ -39,6 +39,16 @@ PillarManager::PillarManager(GameEngine::GameObjectManager* gameObjectManager, G
 	debugParame_.Register("LandingRadius", param_.landingRadius, index++, subGroup);
 	debugParame_.Register("LandingHitTime", param_.landingHitTime, index++, subGroup);
 	debugParame_.Register("GroundHeight", param_.groundHeight, index++, subGroup);
+	debugParame_.Register("LandShake", param_.landShake, index++, subGroup);
+	debugParame_.Register("LandShakeTime", param_.landShakeTime, index++, subGroup);
+
+	subGroup = "Throw";
+	index = 0;
+	debugParame_.Register("HitRadius", param_.throwHitRadius, index++, subGroup);
+	debugParame_.Register("Pitch", param_.throwPitch, index++, subGroup);
+	debugParame_.Register("MaxDistance", param_.throwMaxDistance, index++, subGroup);
+	debugParame_.Register("BreakShake", param_.throwBreakShake, index++, subGroup);
+	debugParame_.Register("BreakShakeTime", param_.throwBreakShakeTime, index++, subGroup);
 
 	subGroup = "Body";
 	index = 0;
@@ -125,6 +135,36 @@ IcePillar* PillarManager::FindNearestFrozen(const Vector3& pos, float maxDistanc
 		}
 	}
 	return nearest;
+}
+
+int32_t PillarManager::CountPullable() const {
+	int32_t count = 0;
+	for (IcePillar* pillar : pillars_) {
+		if (pillar->CanPull()) {
+			count++;
+		}
+	}
+	return count;
+}
+
+void PillarManager::SelectPullPillars(int32_t count, const Vector3& nearPos, std::vector<IcePillar*>& outPillars) const {
+	outPillars.clear();
+
+	// 引き抜ける柱を集める
+	std::vector<IcePillar*> candidates;
+	for (IcePillar* pillar : pillars_) {
+		if (pillar->CanPull()) {
+			candidates.push_back(pillar);
+		}
+	}
+
+	// 近い順に並べて、前から選ぶ
+	std::sort(candidates.begin(), candidates.end(), [&nearPos](IcePillar* a, IcePillar* b) {
+		return BossUtility::DistanceXZ(a->GetGroundPos(), nearPos) < BossUtility::DistanceXZ(b->GetGroundPos(), nearPos);
+	});
+	for (int32_t i = 0; i < count && i < static_cast<int32_t>(candidates.size()); i++) {
+		outPillars.push_back(candidates[i]);
+	}
 }
 
 IcePillar* PillarManager::FindFreePillar() const {

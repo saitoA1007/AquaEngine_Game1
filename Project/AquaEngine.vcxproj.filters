@@ -832,6 +832,12 @@
     <ClCompile Include="Application\UI\Widgets\PillarGaugeUI.cpp">
       <Filter>Application\UI\Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="Application\Effect\GameEffect.cpp">
+      <Filter>Application\Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Camera\CameraShake.cpp">
+      <Filter>Application\Camera</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\CollisionConfig.h">
@@ -1587,6 +1593,12 @@
     </ClInclude>
     <ClInclude Include="Application\UI\Widgets\PillarGaugeUI.h">
       <Filter>Application\UI\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Effect\GameEffect.h">
+      <Filter>Application\Effect</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Camera\CameraShake.h">
+      <Filter>Application\Camera</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

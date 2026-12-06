@@ -1,0 +1,125 @@
+{
+    "FX_RushAura": {
+        "Emitter": {
+            "SpawnMaxCount": 2,
+            "SpawnCoolTime": 0.02,
+            "IsLoop": false,
+            "IsBillBoard": true,
+            "IsActiveBlendAdd": true,
+            "IsEmitByDistance": false,
+            "SpawnDistance": 0.5,
+            "Defalut": {
+                "LifeTime": 0.3,
+                "EmittePos": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "Rotate": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "Scale": [
+                    0.35,
+                    0.35,
+                    0.35
+                ],
+                "Color": [
+                    0.78,
+                    1.0,
+                    0.35,
+                    1.0
+                ]
+            },
+            "TextureEmit": {
+                "Enable": true,
+                "Texture": {
+                    "_TextureName": "circle.png"
+                }
+            },
+            "ShapeEmit": {
+                "Enable": true,
+                "Shape": {
+                    "_ShapeType": "Sphere",
+                    "_radius": 0.6,
+                    "_emitFromShell": false,
+                    "_boxSize": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                }
+            },
+            "DirectionEmit": {
+                "Enable": true,
+                "Direction": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "MinSpeed": 0.5,
+                "MaxSpeed": 1.5,
+                "SpreadAngle": 180.0
+            },
+            "LifeTimeEmit": {
+                "Enable": true,
+                "MinLifeTime": 0.2,
+                "MaxLifeTime": 0.3
+            }
+        },
+        "Particle": {
+            "SizeOverLifeTime": {
+                "Enable": true,
+                "EaseCurve": {
+                    "_EaseCurve": [
+                        {
+                            "time": 0.0,
+                            "value": 0.0,
+                            "inTangent": 1.0,
+                            "outTangent": 1.0,
+                            "mode": "Linear"
+                        },
+                        {
+                            "time": 1.0,
+                            "value": 1.0,
+                            "inTangent": 1.0,
+                            "outTangent": 1.0,
+                            "mode": "Linear"
+                        }
+                    ]
+                },
+                "SeparateAxesEndSize": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "EndSize": 0.0,
+                "SeparateAxes": false
+            },
+            "AlphaOverLifeTime": {
+                "Enable": true,
+                "EaseCurve": {
+                    "_EaseCurve": [
+                        {
+                            "time": 0.0,
+                            "value": 0.0,
+                            "inTangent": 1.0,
+                            "outTangent": 1.0,
+                            "mode": "Linear"
+                        },
+                        {
+                            "time": 1.0,
+                            "value": 1.0,
+                            "inTangent": 1.0,
+                            "outTangent": 1.0,
+                            "mode": "Linear"
+                        }
+                    ]
+                },
+                "EndAlpha": 0.0
+            }
+        },
+        "SceneName": "Game"
+    }
+}

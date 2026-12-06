@@ -1,14 +1,28 @@
 {
     "CameraDirector": {
+        "BreakBoss": {
+            "FocusOffsetY": 1.690000057220459,
+            "FocusRatio": 0.6000000238418579,
+            "MinDistance": 21.549999237060547,
+            "Pitch": -13.569999694824219,
+            "YawAngle": 24.420000076293945
+        },
+        "BreakHand": {
+            "FocusOffsetY": 1.440000057220459,
+            "FocusRatio": 0.36000001430511475,
+            "MinDistance": 9.779999732971191,
+            "Pitch": -7.010000228881836,
+            "YawAngle": 25.040000915527344
+        },
         "Framing": {
-            "AspectRatio": 1.7680000066757202,
-            "BoxHeight": 3.5,
+            "AspectRatio": 2.388000011444092,
+            "BoxHeight": 3.059999942779541,
             "EnemyBoxSize": 2.0,
-            "FovY": 0.5099999904632568,
-            "Margin": 7.449999809265137,
-            "MaxDistance": 150.0,
-            "MinDistance": 15.0,
-            "PillarBoxSize": 2.0,
+            "FovY": 0.5299999713897705,
+            "Margin": 7.289999961853027,
+            "MaxDistance": 150.72999572753906,
+            "MinDistance": 17.809999465942383,
+            "PillarBoxSize": 2.259999990463257,
             "PlayerBoxSize": 2.0,
             "Speed": 3.0
         },
@@ -32,6 +46,7 @@
             "ChainBlendSpeed": 10.0,
             "ChainDistance": 42.75,
             "ChainFollowSpeed": 7.5,
+            "ControlLockThreshold": 0.05000000074505806,
             "FinalAngleBlendTime": 0.10000000149011612,
             "FinalFrameMargin": 1.5,
             "FinalMinDistance": 14.800000190734863,

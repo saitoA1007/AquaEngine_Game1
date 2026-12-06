@@ -1,0 +1,60 @@
+{
+    "BigRock_B.obj_1": {
+        "Collider": {
+            "ColliderData": {
+                "_ColliderShapeType": "Hemisphere",
+                "_anchorPoint": [
+                    0.5,
+                    0.5,
+                    0.5
+                ],
+                "_boxSize": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "_radius": 1.0,
+                "_rotate": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            }
+        },
+        "IsActiveCollider": false,
+        "Material": {
+            "Color": [
+                0.12156862765550613,
+                0.125490203499794,
+                0.12941177189350128,
+                1.0
+            ],
+            "Metalic": 0.10000000149011612,
+            "Roughness": 0.019999999552965164,
+            "SpecularColor": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ]
+        },
+        "SceneName": "Game",
+        "WorldWorldTransform": {
+            "Rotate": [
+                0.0,
+                4.895999908447266,
+                0.0
+            ],
+            "Scale": [
+                7.099999904632568,
+                7.099999904632568,
+                7.099999904632568
+            ],
+            "Translate": [
+                76.78800201416016,
+                0.0,
+                -50.79999923706055
+            ]
+        }
+    }
+}

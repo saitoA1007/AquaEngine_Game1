@@ -1,32 +1,30 @@
 #pragma once
 #include <Engine.h>
 #include "DebugParameter.h"
-#include "GameObjectManager.h"
-#include "ParticleBehavior.h"
 
 class Boss;
+namespace GameEngine { class EffectObject; }
 
 /// <summary>
-/// 手やボスの登場演出のパーティクル
+/// 手やボスの登場演出のエフェクト
 /// 雄たけびの間、紫と水色の粒が足元からふわっと舞い上がる
+/// 見た目は Resources/Json/Effects/BossMovieMist.json（エフェクトエディタで編集）
 /// </summary>
 class BossMovieEffect {
 public:
-	BossMovieEffect(const Boss* boss, GameEngine::GameObjectManager* gameObjectManager, GameEngine::TextureManager* textureManager, GameEngine::Model* particleModel);
+	BossMovieEffect(const Boss* boss);
 	~BossMovieEffect() = default;
 
 	/// <summary>
-	/// 更新処理（パーティクルを出す・止める）
+	/// 更新処理（エフェクトを出す・止める）
 	/// </summary>
 	void Update();
 
 private:
 	// ボス（演出の状態と位置を見る）
 	const Boss* boss_ = nullptr;
-	// 紫の粒
-	GameEngine::ParticleBehavior* purpleMist_ = nullptr;
-	// 水色の粒
-	GameEngine::ParticleBehavior* cyanMist_ = nullptr;
+	// 出しているエフェクト（出していない時はnullptr）
+	GameEngine::EffectObject* mistEffect_ = nullptr;
 
 	// パラメータ機能
 	GameEngine::DebugParameter debugParame_{ "BossMovieEffect" };
@@ -34,6 +32,4 @@ private:
 	float emitRoarThreshold_ = 0.05f;
 	// 足元からどれだけ上で出すか
 	float emitHeight_ = 0.0f;
-	// パーティクルの最大数（1色分）
-	uint32_t maxParticleCount_ = 128;
 };

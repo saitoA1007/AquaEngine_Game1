@@ -1,0 +1,20 @@
+{
+    "Duration": 0.1,
+    "IsLoop": false,
+    "Tracks": [
+        {
+            "Name": "FX_BulletHit",
+            "ParticleName": "FX_BulletHit",
+            "ModelName": "plane.obj",
+            "MaxNum": 16,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ]
+}

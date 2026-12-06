@@ -2,6 +2,7 @@
 #include "Mine.h"
 #include "FPSCounter.h"
 #include "Application/Boss/BossUtility.h"
+#include "Application/Effect/GameEffect.h"
 
 #include <algorithm>
 
@@ -41,6 +42,11 @@ Mine::Mine(const BossModels& models, const Vector3& startPosition, const Vector3
 	indicator_.Show();
 }
 
+Mine::~Mine() {
+	// 軌跡を止める（出ている粒は自然に消える）
+	GameEffect::Stop(trailEffect_);
+}
+
 void Mine::Initialize() {
 
 }
@@ -49,6 +55,9 @@ void Mine::Update() {
 	float deltaTime = FpsCounter::GetGameDeltaTime();
 	timer_ += deltaTime;
 	lifeTimer_ += deltaTime;
+
+	// 投げられている間は軌跡
+	GameEffect::UpdateLoop(trailEffect_, "MineTrail", state_ == State::kFlying, mineModel_.worldTransform_.transform_.translate);
 
 	switch (state_) {
 	case State::kFlying:
@@ -169,6 +178,7 @@ void Mine::ChangeState(State state) {
 
 	case State::kExplode:
 		indicator_.Hide();
+		GameEffect::Play("MineExplosion", position_);
 		// 当たり判定を爆発用に変える
 		SetColliderType(CollisionTypeID::kBossAttack, param_.explosionRadius);
 		collider_.SetActive(true);

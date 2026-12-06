@@ -7,6 +7,8 @@
 #include "Application/Boss/BossUtility.h"
 #include "Application/Boss/Pillar/PillarManager.h"
 #include "LogManager.h"
+#include "Application/Camera/CameraShake.h"
+#include "Application/Effect/GameEffect.h"
 #include <cmath>
 #include <algorithm>
 
@@ -168,6 +170,20 @@ void BossHand::Update() {
 
 	// 氷を手に合わせる
 	UpdateIce(deltaTime);
+
+	// エフェクト
+	UpdateEffects();
+}
+
+void BossHand::UpdateEffects() {
+	const Vector3& pos = GetPos();
+	Vector3 groundPos = { pos.x, param_->groundHeight, pos.z };
+	// 凍っている間は冷気
+	GameEffect::UpdateLoop(frostEffect_, "FrostMist", state_ == State::kFreeze, pos);
+	// 横払い・挟み撃ちで突っ込んでいる間は、真下の地面に砂埃
+	bool isAction = (state_ == State::kAttack && step_ == AttackStep::kAction);
+	GameEffect::UpdateLoop(sweepDustEffect_, "SweepDust", isAction && actionType_ == HandActionType::kPunch, groundPos);
+	GameEffect::UpdateLoop(pincerDustEffect_, "PincerDust", isAction && actionType_ == HandActionType::kPincer, groundPos);
 }
 
 void BossHand::Draw() {
@@ -181,7 +197,7 @@ void BossHand::StartAction(HandActionType type, float startDelay) {
 	if (state_ != State::kIdle) { return; }
 
 	// 選択された攻撃に応じて手ごとにグループを分けてログ
-	const char* actionNames[] = { "Slam", "Punch", "ShotHoming", "Shot", "Pincer", "PairShot", "PillarDrop" };
+	const char* actionNames[] = { "Slam", "Punch", "ShotHoming", "Shot", "Pincer", "PairShot", "PillarDrop", "GroundPunch" };
 	std::string handName = (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand";
 	LogManager::GetInstance().Log(std::string("Action : ") + actionNames[static_cast<int>(type)], handName);
 
@@ -208,6 +224,10 @@ void BossHand::StartAction(HandActionType type, float startDelay) {
 		// 手を開いたまま掲げる
 		PlayAnimation("Idle", true);
 		break;
+	case HandActionType::kGroundPunch:
+		// グーで殴る
+		PlayAnimation("Slam", false, true);
+		break;
 	default:
 		// 射撃は全部指鉄砲
 		PlayAnimation("Shot", false, true);
@@ -215,6 +235,83 @@ void BossHand::StartAction(HandActionType type, float startDelay) {
 	}
 
 	ChangeStep(AttackStep::kWait);
+}
+
+bool BossHand::ConsumePunchLanded() {
+	bool isLanded = isPunchLanded_;
+	isPunchLanded_ = false;
+	return isLanded;
+}
+
+void BossHand::RemoveWindupShake() {
+	modelComponent_.worldTransform_.transform_.translate -= windupShakeOffset_;
+	windupShakeOffset_ = { 0.0f,0.0f,0.0f };
+}
+
+void BossHand::AddWindupShake(float rate) {
+	// 最初は小さく、最後に一気に大きくなる
+	float amount = param_->slamShakeMax * rate * rate;
+	float time = stepTimer_ * param_->slamShakeSpeed;
+	windupShakeOffset_ = { std::sin(time) * amount, 0.0f, std::cos(time * 1.3f) * amount };
+	modelComponent_.worldTransform_.transform_.translate += windupShakeOffset_;
+}
+
+void BossHand::UpdateGroundPunch(float deltaTime) {
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+
+	switch (step_) {
+	case AttackStep::kWindup:
+	{
+		// 揺れを外してから動かす
+		RemoveWindupShake();
+
+		// 今の位置から振り上げる
+		if (isStepFirstFrame_) {
+			actionStartPos_ = pos;
+			actionTargetPos_ = { pos.x, pos.y + param_->groundPunchRaiseHeight, pos.z };
+		}
+		float t = BossUtility::Clamp01(stepTimer_ / param_->groundPunchWindupTime);
+		pos = BossUtility::Lerp(actionStartPos_, actionTargetPos_, BossUtility::EaseOutCubic(t));
+
+		// 振り下ろす直前に向かって、だんだん大きく揺れる
+		AddWindupShake(t);
+
+		if (stepTimer_ >= param_->groundPunchWindupTime) {
+			ChangeStep(AttackStep::kAction);
+		}
+		break;
+	}
+
+	case AttackStep::kAction:
+	{
+		// 真下へ一気に振り下ろす
+		float groundY = param_->groundHeight + param_->bodyRadius;
+		pos.y -= param_->groundPunchFallSpeed * deltaTime;
+		if (pos.y <= groundY) {
+			pos.y = groundY;
+			// ズドン
+			GameEffect::Play("FistImpact", { pos.x, param_->groundHeight, pos.z });
+			CameraShake::Add(param_->groundPunchShake, param_->groundPunchShakeTime);
+			SetAttackHit(true, param_->slamRadius);
+			isPunchLanded_ = true;
+			ChangeStep(AttackStep::kRecovery);
+		}
+		break;
+	}
+
+	case AttackStep::kRecovery:
+		// 当たり判定は少しの間だけ
+		if (stepTimer_ >= param_->slamHitTime) {
+			SetAttackHit(false);
+		}
+		if (stepTimer_ >= param_->groundPunchRecoveryTime) {
+			BeginReturn();
+		}
+		break;
+
+	default:
+		break;
+	}
 }
 
 bool BossHand::ConsumeBroken() {
@@ -232,6 +329,7 @@ bool BossHand::BreakFreeze() {
 		Vector3 dir = player_ ? BossUtility::DirectionXZ(player_->GetPos(), GetPos()) : Vector3{ 0.0f,0.0f,1.0f };
 		Vector3 hitPos = GetPos() - dir * param_->bodyRadius;
 		frozenIce_->ApplyDamage(hitPos, dir, param_->shatterDamage, param_->shatterRadius);
+		GameEffect::Play("IceBreak", GetPos());
 		isFrozenIceBroken_ = true;
 		// しばらく散らばってから溶けて消える
 		isFrozenIceLeaving_ = true;
@@ -352,6 +450,9 @@ void BossHand::UpdateAttack(float deltaTime) {
 	case HandActionType::kPillarDrop:
 		UpdatePillarDrop(deltaTime);
 		break;
+	case HandActionType::kGroundPunch:
+		UpdateGroundPunch(deltaTime);
+		break;
 	default:
 		break;
 	}
@@ -446,6 +547,9 @@ void BossHand::UpdateSlam(float deltaTime) {
 	{
 		float t = stepTimer_ / param_->slamWindupTime;
 
+		// 揺れを外してから動かす
+		RemoveWindupShake();
+
 		// 途中まではプレイヤーを追いかける
 		if (isStepFirstFrame_ || t < param_->slamTrackRatio) {
 			actionTargetPos_ = GetPlayerGroundPos();
@@ -459,6 +563,9 @@ void BossHand::UpdateSlam(float deltaTime) {
 		indicator_.SetCircle(actionTargetPos_, param_->slamRadius);
 		indicator_.SetProgress(t);
 		indicator_.Show();
+
+		// 落ちる直前に向かって、だんだん大きく揺れる
+		AddWindupShake(BossUtility::Clamp01(t));
 
 		if (stepTimer_ >= param_->slamWindupTime) {
 			ChangeStep(AttackStep::kAction);
@@ -480,6 +587,8 @@ void BossHand::UpdateSlam(float deltaTime) {
 			if (pos.y <= groundY) {
 				pos.y = groundY;
 				isSlamLanded_ = true;
+				GameEffect::Play("FistImpact", { pos.x, param_->groundHeight, pos.z });
+				CameraShake::Add(param_->slamLandShake, param_->slamLandShakeTime);
 				stepTimer_ = 0.0f;
 				indicator_.Hide();
 				SetAttackHit(true, param_->slamRadius);
@@ -818,6 +927,8 @@ void BossHand::UpdateReturn(float deltaTime) {
 }
 
 void BossHand::ChangeStep(AttackStep step) {
+	// 構えている間の揺れは、段階が変わったら外す
+	RemoveWindupShake();
 	step_ = step;
 	stepTimer_ = 0.0f;
 	isStepFirstFrame_ = true;

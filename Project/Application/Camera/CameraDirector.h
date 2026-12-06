@@ -26,6 +26,9 @@ public:
 	/// <param name="camera">追従の位置・回転が入っているカメラ</param>
 	void Update(GameEngine::Camera* camera);
 
+	// 突進のカメラ演出（寄る・引く・砕いた時のカット）がまだ戻りきっていないか（戻るまでプレイヤーを動かさない）
+	bool IsRushCameraActive() const;
+
 	/// <summary>
 	/// 柱の管理を設定（凍った柱も写す範囲に入れる）
 	/// </summary>
@@ -190,6 +193,8 @@ private:
 	Vector3 chainFocus_ = { 0.0f,0.0f,0.0f };
 	// 今の見る位置のずらし具合
 	float rushFocusWeight_ = 0.0f;
+	// 突進の演出が戻ったとみなす混ぜ具合（これより小さくなったらプレイヤーを動かせる）
+	float controlLockThreshold_ = 0.05f;
 
 	// -- 演出 --
 	// 演出カメラの位置（見る相手の足元から）

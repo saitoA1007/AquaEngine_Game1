@@ -5,6 +5,7 @@
 #include "Collider.h"
 
 class Player;
+namespace GameEngine { class EffectObject; }
 
 /// <summary>
 /// ボスと手が撃つ弾
@@ -34,7 +35,7 @@ public:
 	};
 
 	EnemyBullet(GameEngine::Model* model, const Player* target, const Desc& desc);
-	~EnemyBullet() = default;
+	~EnemyBullet();
 
 	// 初期化処理
 	void Initialize() override;
@@ -48,6 +49,8 @@ public:
 private:
 	// モデル
 	GameEngine::ModelComponent modelComponent_;
+	// 軌跡のエフェクト
+	GameEngine::EffectObject* trailEffect_ = nullptr;
 	// 当たり判定
 	GameEngine::SphereCollider collider_;
 

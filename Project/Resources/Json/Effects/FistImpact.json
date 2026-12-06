@@ -1,0 +1,20 @@
+{
+    "Duration": 0.1,
+    "IsLoop": false,
+    "Tracks": [
+        {
+            "Name": "FX_FistImpact",
+            "ParticleName": "FX_FistImpact",
+            "ModelName": "plane.obj",
+            "MaxNum": 48,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ]
+}

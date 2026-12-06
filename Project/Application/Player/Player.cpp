@@ -11,6 +11,7 @@
 #include "Application/CollisionConfig.h"
 #include "LogManager.h"
 #include "Application/Common/GamePause.h"
+#include "Application/Effect/GameEffect.h"
 #include "Application/Boss/Pillar/PillarManager.h"
 
 #include <vector>
@@ -79,6 +80,10 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	debugParame_.Register("BlinkSpeed", blinkSpeed_, index++, "Health");
 	debugParame_.Apply();
 
+	// 最初の位置と向きを覚えておく（ムービーの時に戻す）
+	startPos_ = modelComponent_.worldTransform_.transform_.translate;
+	startRotateY_ = modelComponent_.worldTransform_.transform_.rotate.y;
+
 	// HPを満タンにする
 	hp_ = maxHp_;
 
@@ -134,6 +139,9 @@ void Player::Update() {
 
 	// ステージの外に出ない（突進中・跳ね返り中も）
 	ClampToArena();
+
+	// エフェクト
+	UpdateEffects();
 
 	// 当たり判定を合わせる
 	bodyCollider_.SetRadius(bodyRadius_);
@@ -216,6 +224,23 @@ Vector2 Player::GetLeftStick() const {
 	return stick;
 }
 
+void Player::UpdateEffects() {
+	Vector3 bodyPos = GetBodyCenter();
+	// 突進の溜め
+	GameEffect::UpdateLoop(chargeEffect_, "RushCharge", IsRushWindup(), bodyPos);
+	// 突進中の体
+	GameEffect::UpdateLoop(rushAuraEffect_, "RushAura", IsRushDash(), bodyPos);
+	// 連鎖の軌跡
+	GameEffect::UpdateLoop(chainTrailEffect_, "ChainTrail", IsChainDash(), bodyPos);
+}
+
+void Player::ResetToStart() {
+	modelComponent_.worldTransform_.transform_.translate = startPos_;
+	modelComponent_.worldTransform_.transform_.rotate.y = startRotateY_;
+	targetRotateY_ = startRotateY_;
+	modelComponent_.Update();
+}
+
 void Player::Rotate() {
 	// 離したらその角度で止まる
 	if (!isMoveInput_) { return; }
@@ -256,6 +281,7 @@ void Player::Shoot() {
 
 	// 弾を生成
 	gameObjectManager_->AddObject<PlayerBullet>(bulletModel_, shootPos, forward, bulletSpeed_, bulletLifeTime_, bulletScale_);
+	GameEffect::Play("MuzzleFlash", shootPos);
 
 	// 次に撃てるまでの時間をセット
 	shootTimer_ = shootInterval_;
@@ -408,6 +434,8 @@ void Player::UpdateRush() {
 
 		// 相手が溜め中に動いても追えるように、下がりきってから行き先を決める
 		if (t >= 1.0f) {
+			// 飛び出す時の砂埃
+			GameEffect::Play("RushDust", { pos.x, rushGroundY_, pos.z });
 			// ぴゅーん（凍った柱があれば、まずは一番近い柱へ）
 			BeginNextDash(true);
 		}
@@ -561,6 +589,7 @@ void Player::TakeDamage(int32_t damage, const std::string& cause) {
 
 	hp_ = (std::max)(hp_ - damage, 0);
 	damageInvincibleTimer_ = damageInvincibleTime_;
+	GameEffect::Play("PlayerHit", GetBodyCenter());
 	LogManager::GetInstance().Log("Damage : HP " + std::to_string(hp_) + " / " + std::to_string(maxHp_) + " (by " + cause + ")", "Player");
 
 	// 0になったらやられた（ゲームオーバーはまだ無いのでログだけ）

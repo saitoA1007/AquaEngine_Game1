@@ -5,15 +5,24 @@ using namespace GameEngine;
 
 #include "PostProcess/PostEffectData.h"
 #include "Application/Common/GamePause.h"
+#include "Application/Effect/GameEffect.h"
+#include "Application/Camera/CameraShake.h"
 
 #include <cmath>
 
 GameScene::~GameScene() {
+	// 出ているエフェクトを全部消す（エフェクトの管理はシーンをまたいで残るため）
+	GameEffect::StopAll();
+	// カメラの揺れも止める
+	CameraShake::Clear();
 }
 
 GameScene::GameScene() {
 	// 入力コマンド設定s
 	InputRegisterCommand();
+
+	// エフェクトをどこからでも出せるようにする
+	GameEffect::SetManager(effectsManager_);
 
 	// 背景を設定
 	uint32_t skyboxGH = textureManager_->GetHandleByName("night_sky_1k.dds");
@@ -85,8 +94,7 @@ GameScene::GameScene() {
 	cameraDirector_->SetPillarManager(pillarManager_.get());
 
 	// 登場演出のパーティクル（板ポリに丸い画像を貼る）
-	auto* particleModel = modelManager_->GetNameByModel("plane.obj");
-	bossMovieEffect_ = std::make_unique<BossMovieEffect>(boss_, gameObjectManager_, textureManager_, particleModel);
+	bossMovieEffect_ = std::make_unique<BossMovieEffect>(boss_);
 
 	// UIを生成（白い画像に色を付けて使う）
 	uint32_t whiteGH = textureManager_->GetHandleByName("white2x2.png");
@@ -144,9 +152,22 @@ void GameScene::Update() {
 	bossMovieEffect_->Update();
 	// 柱を落とす
 	pillarManager_->Update();
+	// エフェクトを進める（一時停止中は止める）
+	if (!GamePause::IsPaused()) {
+		effectsManager_->Update();
+	}
 
 	// 演出中はプレイヤーを動かさない
-	player_->SetCanControl(!boss_->IsMovie());
+	// 突進のカメラ演出が戻りきるまでも動かさない
+	player_->SetCanControl(!boss_->IsMovie() && !cameraDirector_->IsRushCameraActive());
+
+	// 第2フェーズのムービーで、ボスが着地して手が降りてくる瞬間に、プレイヤーを最初の位置に戻す
+	// （手はプレイヤーの方を向くので、正面を向くように）
+	bool isAttach = (boss_->GetMovieStep() == Boss::MovieStep::kAttach);
+	if (isAttach && !wasAttach_) {
+		player_->ResetToStart();
+	}
+	wasAttach_ = isAttach;
 
 	// プレイヤーのHPをUIに渡す
 	if (player_ && playerHp_) {
@@ -157,7 +178,8 @@ void GameScene::Update() {
 }
 
 void GameScene::Draw() {
-	
+	// エフェクト
+	effectsManager_->Draw();
 }
 
 void GameScene::InputRegisterCommand() {

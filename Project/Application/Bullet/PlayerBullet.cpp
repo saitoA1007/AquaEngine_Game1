@@ -2,6 +2,7 @@
 #include "PlayerBullet.h"
 #include "FPSCounter.h"
 #include "Application/CollisionConfig.h"
+#include "Application/Effect/GameEffect.h"
 
 #include <cmath>
 
@@ -35,8 +36,14 @@ PlayerBullet::PlayerBullet(GameEngine::Model* model, const Vector3& position, co
 	// 敵に当たったら消える
 	collider_.SetOnCollisionEnterCallback([this](const CollisionResult&) {
 		collider_.SetActive(false);
+		GameEffect::Play("BulletHit", modelComponent_.worldTransform_.transform_.translate);
 		Destroy();
 	});
+}
+
+PlayerBullet::~PlayerBullet() {
+	// 軌跡を止める（出ている粒は自然に消える）
+	GameEffect::Stop(trailEffect_);
 }
 
 void PlayerBullet::Initialize() {
@@ -51,6 +58,9 @@ void PlayerBullet::Update() {
 
 	// 当たり判定を弾に合わせる
 	collider_.SetWorldPosition(modelComponent_.worldTransform_.transform_.translate);
+
+	// 軌跡
+	GameEffect::UpdateLoop(trailEffect_, "PlayerBulletTrail", true, modelComponent_.worldTransform_.transform_.translate);
 
 	// 寿命が切れたら消える
 	lifeTime_ -= deltaTime;

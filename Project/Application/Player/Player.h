@@ -16,6 +16,7 @@
 class Boss;
 class PillarManager;
 class IcePillar;
+namespace GameEngine { class EffectObject; }
 
 class Player : public GameEngine::IGameObject {
 public:
@@ -92,6 +93,11 @@ public:
 	// 操作できるかを設定（演出中は止める）
 	void SetCanControl(bool canControl) { canControl_ = canControl; }
 
+	/// <summary>
+	/// 最初の位置と向きに戻す（ムービーが始まる時）
+	/// </summary>
+	void ResetToStart();
+
 	// -- カメラ演出用 --
 	// 突進の溜め中か
 	bool IsRushWindup() const { return rushState_ == RushState::kWindup; }
@@ -124,6 +130,9 @@ private:
 	bool isMoveInput_ = false;
 	// 向きたい角度
 	float targetRotateY_ = 0.0f;
+	// 最初の位置と向き（ゲーム開始時の値を覚えておく）
+	Vector3 startPos_ = { 0.0f,0.0f,0.0f };
+	float startRotateY_ = 0.0f;
 	// スティックが反応しない範囲（0~1）
 	float stickDeadZone_ = 0.25f;
 
@@ -216,6 +225,14 @@ private:
 	bool isDoubleBreak_ = false;
 	// 柱を連鎖してから最後の相手へ飛んだか（直行の時はfalse）
 	bool isChainFinish_ = false;
+
+	// -- エフェクト（出していない時はnullptr） --
+	// 突進の溜め
+	GameEngine::EffectObject* chargeEffect_ = nullptr;
+	// 突進中の体
+	GameEngine::EffectObject* rushAuraEffect_ = nullptr;
+	// 連鎖の軌跡
+	GameEngine::EffectObject* chainTrailEffect_ = nullptr;
 	// 最後に飛んだ相手がボス本体か
 	bool isBreakTargetBoss_ = false;
 	// 最後の相手へ飛んだ回数
@@ -286,6 +303,8 @@ private:
 	Vector2 GetLeftStick() const;
 	// 向きの更新
 	void Rotate();
+	// エフェクト（溜め・突進中の体・連鎖の軌跡）を出す・止める
+	void UpdateEffects();
 
 	// 弾を撃つ
 	void Shoot();

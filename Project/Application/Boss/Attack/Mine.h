@@ -11,6 +11,8 @@
 /// <summary>
 /// 地雷（ボスから山なりに投げられて着地し、踏むか時間切れで爆発する）
 /// </summary>
+namespace GameEngine { class EffectObject; }
+
 class Mine : public GameEngine::IGameObject {
 public:
 	// 調整用の値（ボスが持ってエディタに登録する）
@@ -40,7 +42,7 @@ public:
 	};
 
 	Mine(const BossModels& models, const Vector3& startPosition, const Vector3& landingPosition, const Param& param);
-	~Mine() = default;
+	~Mine();
 
 	// 初期化処理
 	void Initialize() override;
@@ -82,6 +84,8 @@ private:
 	Vector3 position_ = { 0.0f,0.0f,0.0f };
 	// 投げられた位置
 	Vector3 startPosition_ = { 0.0f,0.0f,0.0f };
+	// 投げられている間の軌跡のエフェクト
+	GameEngine::EffectObject* trailEffect_ = nullptr;
 
 	// 作動中の色
 	Vector4 armedColor_ = { 1.0f,0.24f,0.94f,1.0f };

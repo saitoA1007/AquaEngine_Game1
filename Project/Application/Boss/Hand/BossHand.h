@@ -19,6 +19,7 @@
 #include "Application/Player/IRushTarget.h"
 
 class Player;
+namespace GameEngine { class EffectObject; }
 class PillarManager;
 
 // 左右どっちの手か
@@ -36,6 +37,7 @@ enum class HandActionType {
 	kPincer,     // 挟み撃ち（片手分）
 	kPairShot,   // 交互射撃（片手分）
 	kPillarDrop, // 柱落とし（片手分。手を掲げて振り下ろす）
+	kGroundPunch, // 地面殴り（第2フェーズの柱落とし。その場で振り上げてグーで地面を殴る）
 
 	kCount,
 };
@@ -98,6 +100,14 @@ struct HandParam {
 	float slamHitTime = 0.15f;
 	// 硬直
 	float slamRecoveryTime = 0.8f;
+	// 構えている間の揺れの最大の幅（落ちる直前に一番大きくなる）
+	float slamShakeMax = 0.35f;
+	// 構えている間の揺れの速さ
+	float slamShakeSpeed = 45.0f;
+	// 着地した時のカメラの揺れ幅
+	float slamLandShake = 0.5f;
+	// 着地した時のカメラの揺れる時間
+	float slamLandShakeTime = 0.25f;
 
 	// -- パンチ（一直線の突進） --
 	// プレイヤーからどれだけ横で構えるか
@@ -182,6 +192,20 @@ struct HandParam {
 	float pillarSwingTime = 0.15f;
 	// 硬直
 	float pillarRecoveryTime = 1.0f;
+
+	// -- 地面殴り（第2フェーズの柱落とし） --
+	// 振り上げる高さ
+	float groundPunchRaiseHeight = 4.0f;
+	// 振り上げる時間（揺れがだんだん大きくなる）
+	float groundPunchWindupTime = 0.8f;
+	// 振り下ろす速さ
+	float groundPunchFallSpeed = 50.0f;
+	// 殴った後の硬直
+	float groundPunchRecoveryTime = 0.8f;
+	// 殴った時のカメラの揺れ幅
+	float groundPunchShake = 0.8f;
+	// 殴った時のカメラの揺れる時間
+	float groundPunchShakeTime = 0.35f;
 
 	// -- 弾共通 --
 	// 弾の大きさ
@@ -333,6 +357,8 @@ public:
 	bool IsRecovering() const { return state_ == State::kRecover; }
 	// 砕かれたか（1回聞いたら元に戻る。HandControllerが柱攻撃を出すのに使う）
 	bool ConsumeBroken();
+	// 地面殴りで地面を殴ったか（1回聞いたら元に戻る。ボスが柱を降らせるのに使う）
+	bool ConsumePunchLanded();
 	// 攻撃の後に待機位置へ戻っているところか
 	bool IsReturning() const { return state_ == State::kAttack && step_ == AttackStep::kReturn; }
 	// 位置を取得
@@ -422,6 +448,10 @@ private:
 	float shotTimer_ = 0.0f;
 	// たたきつけが地面に着いたか
 	bool isSlamLanded_ = false;
+	// 地面殴りで地面を殴ったことを、まだボスに知らせていないか
+	bool isPunchLanded_ = false;
+	// 構えている間の揺れのずれ（毎フレーム外してから付け直す）
+	Vector3 windupShakeOffset_ = { 0.0f,0.0f,0.0f };
 
 	// -- 移動に関する変数 --
 	// 待機位置
@@ -497,6 +527,14 @@ private:
 	bool isBrokenNotice_ = false;
 	// 第2フェーズでボスの横に付いているか
 	bool isAttached_ = false;
+
+	// -- エフェクト（出していない時はnullptr） --
+	// 凍っている時の冷気
+	GameEngine::EffectObject* frostEffect_ = nullptr;
+	// 横払いの砂埃
+	GameEngine::EffectObject* sweepDustEffect_ = nullptr;
+	// 挟み撃ちの砂埃
+	GameEngine::EffectObject* pincerDustEffect_ = nullptr;
 	// 柱の管理
 	PillarManager* pillarManager_ = nullptr;
 	// 次の突進のダメージの倍率（使ったら1に戻す）
@@ -530,6 +568,11 @@ private:
 	void UpdatePincer(float deltaTime);
 	void UpdatePairShot(float deltaTime);
 	void UpdatePillarDrop(float deltaTime);
+	void UpdateGroundPunch(float deltaTime);
+	// 構えている間の揺れを外す（位置を動かす前に呼ぶ）
+	void RemoveWindupShake();
+	// 構えている間の揺れを付ける（rateは0~1。大きいほど大きく揺れる）
+	void AddWindupShake(float rate);
 	// 待機位置へ戻る
 	void UpdateReturn(float deltaTime);
 
@@ -557,6 +600,8 @@ private:
 	void ClampToArena(Vector3& pos) const;
 	// 挟み撃ちの真ん中を、両手の構えがステージに入る所まで内側に寄せる
 	void ClampPincerCenter(Vector3& center) const;
+	// エフェクト（冷気・砂埃）を出す・止める
+	void UpdateEffects();
 
 	// 弾を撃つ
 	void FireBullet(const Vector3& position, const Vector3& direction, float speed, float waitTime, bool isAimOnRelease, float homingTurnSpeed, float homingTime);

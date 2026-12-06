@@ -7,6 +7,7 @@
 #include "Application/Boss/BossUtility.h"
 #include "Application/Boss/Pillar/PillarManager.h"
 #include "Application/Common/GamePause.h"
+#include "Application/Camera/CameraShake.h"
 
 #include <cmath>
 #include <algorithm>
@@ -47,6 +48,11 @@ void CameraDirector::Update(GameEngine::Camera* camera) {
 	// 雄たけび（カメラの揺れと画面のぼかし）
 	ApplyRoarShake(pose);
 	UpdateRoarBlur();
+
+	// 衝撃などの揺れ（一時停止中は止める）
+	if (!GamePause::IsPaused()) {
+		pose.translate += CameraShake::Update(deltaTime);
+	}
 
 	camera->transform_.translate = pose.translate;
 	camera->transform_.rotate = pose.rotate;
@@ -327,6 +333,15 @@ void CameraDirector::LatchBreakShot([[maybe_unused]] const Vector3& rotate, floa
 	breakStartDistance_ = currentDistance;
 }
 
+bool CameraDirector::IsRushCameraActive() const {
+	// どれか1つでもまだ混ざっていたら、演出中
+	if (finalFocusWeight_ > controlLockThreshold_) { return true; }
+	if (finalPullWeight_ > controlLockThreshold_) { return true; }
+	if (chainShotWeight_ > controlLockThreshold_) { return true; }
+	if (rushFocusWeight_ > controlLockThreshold_) { return true; }
+	return false;
+}
+
 CameraDirector::Pose CameraDirector::CalcMoviePose() const {
 	// 見る相手の足元から見上げる
 	Vector3 target = boss_->GetMovieLookTarget();
@@ -456,6 +471,7 @@ void CameraDirector::RegisterParam() {
 	debugParame_.Register("ChainDistance", chainDistance_, index++, subGroup);
 	debugParame_.Register("ChainFollowSpeed", chainFollowSpeed_, index++, subGroup);
 	debugParame_.Register("ChainBlendSpeed", chainBlendSpeed_, index++, subGroup);
+	debugParame_.Register("ControlLockThreshold", controlLockThreshold_, index++, subGroup);
 
 	// -- 砕いた時のカット（手とボスで分ける） --
 	subGroup = "BreakHand";

@@ -1,0 +1,34 @@
+{
+    "Duration": 0.1,
+    "IsLoop": false,
+    "Tracks": [
+        {
+            "Name": "FX_BossIceBreak",
+            "ParticleName": "FX_BossIceBreak",
+            "ModelName": "plane.obj",
+            "MaxNum": 96,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "Name": "FX_BossIceFlash",
+            "ParticleName": "FX_BossIceFlash",
+            "ModelName": "plane.obj",
+            "MaxNum": 4,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ]
+}

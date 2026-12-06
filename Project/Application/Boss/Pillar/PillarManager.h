@@ -42,6 +42,17 @@ public:
 	// 落としている途中の柱があるか
 	bool IsRaining() const;
 
+	// ボスが引き抜ける柱（立っていて凍っていない）の数
+	int32_t CountPullable() const;
+
+	/// <summary>
+	/// ボスが引き抜く柱を、近い順に選ぶ（凍っている柱は選ばない）
+	/// </summary>
+	/// <param name="count">選ぶ本数</param>
+	/// <param name="nearPos">この位置に近い柱から選ぶ</param>
+	/// <param name="outPillars">選んだ柱</param>
+	void SelectPullPillars(int32_t count, const Vector3& nearPos, std::vector<IcePillar*>& outPillars) const;
+
 	/// <summary>
 	/// 一番近い凍った柱を探す（無ければnullptr）
 	/// </summary>

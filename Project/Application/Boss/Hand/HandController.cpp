@@ -3,6 +3,7 @@
 #include "FPSCounter.h"
 #include "ImguiManager.h"
 #include "Application/Player/Player.h"
+#include "Application/Boss/BossUtility.h"
 #include "Application/Boss/Pillar/PillarManager.h"
 
 #include <vector>
@@ -44,9 +45,17 @@ void HandController::Update(const Vector3& bossPos, bool canAttack, float bossRo
 
 	// 第2フェーズは、ボスの向きに合わせて横に付く
 	if (isAttachMode_) {
+		// 演出中はボスがカメラの方を向いていて、終わるとプレイヤーの方を向くので、
+		// 手はいつもプレイヤーの方を向いた時の位置に付ける（演出の前後で左右が入れ替わらないように）
+		float faceRotateY = bossRotateY;
+		if (player_) {
+			Vector3 toPlayer = BossUtility::DirectionXZ(bossPos, player_->GetPos(), { std::sin(bossRotateY), 0.0f, std::cos(bossRotateY) });
+			faceRotateY = BossUtility::DirectionToRotateY(toPlayer);
+		}
+
 		// ボスの前と右（ボスの右手はボスの右側）
-		Vector3 forward = { std::sin(bossRotateY), 0.0f, std::cos(bossRotateY) };
-		Vector3 right = { std::cos(bossRotateY), 0.0f, -std::sin(bossRotateY) };
+		Vector3 forward = { std::sin(faceRotateY), 0.0f, std::cos(faceRotateY) };
+		Vector3 right = { std::cos(faceRotateY), 0.0f, -std::sin(faceRotateY) };
 		const Vector3& offset = handParam_.attachOffset;
 		for (int i = 0; i < 2; i++) {
 			float sign = (hands_[i]->GetSide() == HandSide::kRight) ? 1.0f : -1.0f;
@@ -415,6 +424,10 @@ void HandController::RegisterParam() {
 	debugParame_.Register("Radius", p.slamRadius, index++, subGroup);
 	debugParame_.Register("HitTime", p.slamHitTime, index++, subGroup);
 	debugParame_.Register("RecoveryTime", p.slamRecoveryTime, index++, subGroup);
+	debugParame_.Register("ShakeMax", p.slamShakeMax, index++, subGroup);
+	debugParame_.Register("ShakeSpeed", p.slamShakeSpeed, index++, subGroup);
+	debugParame_.Register("LandShake", p.slamLandShake, index++, subGroup);
+	debugParame_.Register("LandShakeTime", p.slamLandShakeTime, index++, subGroup);
 
 	// -- 薙ぎ払い --
 	subGroup = "Punch";
@@ -475,6 +488,16 @@ void HandController::RegisterParam() {
 	debugParame_.Register("WindupTime", p.pillarWindupTime, index++, subGroup);
 	debugParame_.Register("SwingTime", p.pillarSwingTime, index++, subGroup);
 	debugParame_.Register("RecoveryTime", p.pillarRecoveryTime, index++, subGroup);
+
+	// -- 地面殴り（第2フェーズの柱落とし） --
+	subGroup = "GroundPunch";
+	index = 0;
+	debugParame_.Register("RaiseHeight", p.groundPunchRaiseHeight, index++, subGroup);
+	debugParame_.Register("WindupTime", p.groundPunchWindupTime, index++, subGroup);
+	debugParame_.Register("FallSpeed", p.groundPunchFallSpeed, index++, subGroup);
+	debugParame_.Register("RecoveryTime", p.groundPunchRecoveryTime, index++, subGroup);
+	debugParame_.Register("Shake", p.groundPunchShake, index++, subGroup);
+	debugParame_.Register("ShakeTime", p.groundPunchShakeTime, index++, subGroup);
 
 	// -- 体力 --
 	subGroup = "Health";

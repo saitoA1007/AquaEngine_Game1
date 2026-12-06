@@ -2,16 +2,18 @@
 #include "ShockWave.h"
 #include "FPSCounter.h"
 #include "Application/CollisionConfig.h"
+#include "Application/Camera/CameraShake.h"
 
 using namespace GameEngine;
 
-ShockWave::ShockWave(const BossModels& models, const Vector3& center, float maxRadius, float speed, float height) :
+ShockWave::ShockWave(const BossModels& models, const Vector3& center, float maxRadius, float speed, float height, float shakeStrength) :
 	modelComponent_(models.sphere) {
 
 	center_ = center;
 	maxRadius_ = maxRadius;
 	speed_ = speed;
 	height_ = height;
+	shakeStrength_ = shakeStrength;
 
 	modelComponent_.worldTransform_.Initialize({ {0.0f,0.0f,0.0f},{0.0f,0.0f,0.0f},center_ });
 	modelComponent_.materialData_->color = color_;
@@ -37,6 +39,10 @@ void ShockWave::Update() {
 
 	// 広がる
 	radius_ += speed_ * deltaTime;
+
+	// 広がっている間は揺らす（広がるにつれて弱くする）
+	float shakeRate = (maxRadius_ > 0.0f) ? 1.0f - radius_ / maxRadius_ : 0.0f;
+	CameraShake::Add(shakeStrength_ * shakeRate, 0.1f);
 
 	// 平べったい円にする
 	modelComponent_.worldTransform_.transform_.scale = { radius_, height_, radius_ };

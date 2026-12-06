@@ -7,6 +7,8 @@
 
 #include "Application/Boss/Attack/AttackRangeIndicator.h"
 
+namespace GameEngine { class EffectObject; }
+
 // 柱の調整用の値（PillarManagerが持ってエディタに登録する）
 struct PillarParam {
 	// -- 凍結 --
@@ -28,6 +30,22 @@ struct PillarParam {
 	float landingHitTime = 0.1f;
 	// 地面の高さ
 	float groundHeight = 0.0f;
+	// 刺さった時のカメラの揺れ幅
+	float landShake = 0.4f;
+	// 刺さった時のカメラの揺れる時間
+	float landShakeTime = 0.25f;
+
+	// -- 投げられた時（ボスの槍投げ） --
+	// 当たり判定の半径
+	float throwHitRadius = 1.2f;
+	// 飛ぶ時の傾き（柱の先を進む方向へ向ける。向きが逆なら符号を変える）
+	float throwPitch = 1.5708f;
+	// これだけ飛んだら砕ける
+	float throwMaxDistance = 90.0f;
+	// 砕けた時のカメラの揺れ幅
+	float throwBreakShake = 0.25f;
+	// 砕けた時のカメラの揺れる時間
+	float throwBreakShakeTime = 0.2f;
 
 	// -- 見た目・当たり判定 --
 	// 柱の大きさ
@@ -96,6 +114,29 @@ public:
 	Vector3 GetTopPos() const;
 	// 落ちる前か（予告・落下中）
 	bool IsDropping() const { return state_ == State::kWarning || state_ == State::kFalling; }
+	// ボスが引き抜けるか（立っていて、凍っていない）
+	bool CanPull() const { return state_ == State::kStanding && !isFrozen_; }
+	// ボスに引き抜かれて浮いているか（まだ投げられていない）
+	bool IsHeld() const { return state_ == State::kPulled; }
+
+	/// <summary>
+	/// ボスに引き抜かれる（地面から浮き上がって、持つ位置まで動く）
+	/// </summary>
+	/// <param name="holdPos">持たれる位置</param>
+	/// <param name="pullTime">持つ位置に着くまでの時間</param>
+	void StartPull(const Vector3& holdPos, float pullTime);
+
+	/// <summary>
+	/// 持たれる位置を変える（ボスに合わせて毎フレーム）
+	/// </summary>
+	void SetHoldPos(const Vector3& holdPos) { holdPos_ = holdPos; }
+
+	/// <summary>
+	/// 投げられる（まっすぐ飛んで、プレイヤーか地面に当たるか、遠くまで飛んだら砕ける）
+	/// </summary>
+	/// <param name="dir">飛ぶ向き</param>
+	/// <param name="speed">飛ぶ速さ</param>
+	void Throw(const Vector3& dir, float speed);
 	// 凍結ゲージの溜まり具合(0~1)
 	float GetFreezeRate() const;
 	// 解けるまでの残り時間の割合(0~1)
@@ -112,7 +153,12 @@ private:
 		kFalling,  // 落ちている
 		kStanding, // 立っている
 		kBreaking, // 砕けて消えている途中
+		kPulled,   // ボスに引き抜かれて浮いている
+		kThrown,   // ボスに投げられて飛んでいる
 	};
+
+	// 投げられて飛んでいる時の、柱の真ん中の位置
+	Vector3 GetThrownCenter() const;
 
 	// 弾が当たった
 	void OnCollision(const GameEngine::CollisionResult& result);
@@ -148,6 +194,22 @@ private:
 	Vector3 groundPos_ = { 0.0f,0.0f,0.0f };
 	// 向き（落ちるたびにばらばらにする）
 	float rotateY_ = 0.0f;
+	// 傾き（投げられた時に先を進む方向へ向ける）
+	float rotateX_ = 0.0f;
+
+	// -- ボスに引き抜かれる・投げられる --
+	// 引き抜かれ始めた位置
+	Vector3 pullStartPos_ = { 0.0f,0.0f,0.0f };
+	// 持たれる位置
+	Vector3 holdPos_ = { 0.0f,0.0f,0.0f };
+	// 持つ位置に着くまでの時間
+	float pullTime_ = 0.8f;
+	// 飛ぶ向き
+	Vector3 throwDir_ = { 0.0f,0.0f,1.0f };
+	// 飛ぶ速さ
+	float throwSpeed_ = 40.0f;
+	// 飛んだ距離
+	float throwMoved_ = 0.0f;
 
 	// -- 凍結 --
 	// 凍っているか
@@ -156,4 +218,6 @@ private:
 	int32_t hitCount_ = 0;
 	// 解けるまでの残り時間
 	float thawTimer_ = 0.0f;
+	// 凍っている時の冷気のエフェクト
+	GameEngine::EffectObject* frostEffect_ = nullptr;
 };

@@ -3,10 +3,12 @@
 #include "ModelComponent.h"
 #include "Collider.h"
 
+namespace GameEngine { class EffectObject; }
+
 class PlayerBullet : public GameEngine::IGameObject {
 public:
 	PlayerBullet(GameEngine::Model* model, const Vector3& position, const Vector3& direction, float speed, float lifeTime, float scale);
-	~PlayerBullet() = default;
+	~PlayerBullet();
 
 	// 初期化処理
 	void Initialize() override;
@@ -28,6 +30,8 @@ private:
 	Vector3 direction_ = { 0.0f,0.0f,1.0f };
 	// 弾の色（自機の色に合わせたライムグリーン）
 	Vector4 color_ = { 0.78f,1.0f,0.35f,1.0f };
+	// 軌跡のエフェクト
+	GameEngine::EffectObject* trailEffect_ = nullptr;
 
 	// 速さ
 	float speed_ = 0.0f;

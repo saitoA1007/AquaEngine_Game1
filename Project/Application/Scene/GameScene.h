@@ -102,6 +102,8 @@ private: // シーン機能
 	std::unique_ptr<CameraDirector> cameraDirector_;
 	// 登場演出のパーティクル
 	std::unique_ptr<BossMovieEffect> bossMovieEffect_;
+	// 前のフレームで手が降りてくる途中だったか（降り始めた瞬間を見つける）
+	bool wasAttach_ = false;
 	// 凍らせられる柱の管理
 	std::unique_ptr<PillarManager> pillarManager_;
 	// 柱の凍結ゲージの表示
