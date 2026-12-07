@@ -25,6 +25,8 @@
 #include "Application/UI/Effects/DamageVignetteUI.h"
 #include "Application/UI/Widgets/SkipGaugeUI.h"
 #include "Application/UI/Widgets/MovieNameUI.h"
+#include "Application/Stage/IceFloor.h"
+#include "Application/Stage/SkyDome.h"
 #include "Animator.h"
 
 #include <map>
@@ -161,6 +163,11 @@ private: // シーン機能
 	PillarGaugeUI* pillarGauge_ = nullptr;
 	// 衝撃波の炎（広がる球の大きさに合わせて出すので、エフェクトではなくパーティクルを直接持つ）
 	GameEngine::ParticleBehavior* shockWaveFire_ = nullptr;
+
+	// 氷の床（ステージの床の上に重ねて描く）
+	IceFloor* iceFloor_ = nullptr;
+	// 回り続ける天球
+	SkyDome* skyDome_ = nullptr;
 
 	// プレイヤー
 	Player* player_ = nullptr;

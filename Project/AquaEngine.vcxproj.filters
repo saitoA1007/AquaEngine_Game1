@@ -871,6 +871,12 @@
     <ClCompile Include="Application\UI\Widgets\ChainCounterUI.cpp">
       <Filter>Application\UI\Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="Application\Stage\IceFloor.cpp">
+      <Filter>Application\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Stage\SkyDome.cpp">
+      <Filter>Application\Stage</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\CollisionConfig.h">
@@ -1665,6 +1671,12 @@
     </ClInclude>
     <ClInclude Include="Application\UI\Widgets\ChainCounterUI.h">
       <Filter>Application\UI\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Stage\IceFloor.h">
+      <Filter>Application\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Stage\SkyDome.h">
+      <Filter>Application\Stage</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

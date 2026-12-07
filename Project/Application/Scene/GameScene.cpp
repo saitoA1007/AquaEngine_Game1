@@ -41,6 +41,8 @@ GameScene::GameScene() {
 	// 背景を設定
 	uint32_t skyboxGH = textureManager_->GetHandleByName("night_sky_1k.dds");
 	renderQueue_->SetSkyboxTexture(skyboxGH);
+	// 回り続ける天球（床に映る星も一緒に流れる）
+	skyDome_ = gameObjectManager_->AddObject<SkyDome>(modelManager_->GetNameByModel("skyDome.obj"), textureManager_->GetHandleByName("NightSky_Equirect.png"));
 
 	// メインカメラの初期化
 	mainCamera_ = std::make_unique<Camera>();
@@ -102,6 +104,9 @@ GameScene::GameScene() {
 	boss_->SetPillarManager(pillarManager_.get());
 	player_->SetPillarManager(pillarManager_.get());
 	pillarManager_->SetBoss(boss_);
+
+	// 氷の床（下にあるステージの床を、氷越しに見せる）
+	iceFloor_ = gameObjectManager_->AddObject<IceFloor>(modelManager_->GetNameByModel("ArenaFloor.obj"));
 
 	// 衝撃波の炎（見た目は Resources/Json/GameData/FX_ShockWaveFire.json）
 	shockWaveFire_ = gameObjectManager_->AddObject<ParticleBehavior>("FX_ShockWaveFire", 512, textureManager_, modelManager_->GetNameByModel("plane.obj"));
@@ -497,6 +502,8 @@ void GameScene::HideAll() {
 	for (IcePillar* pillar : pillarManager_->GetPillars()) {
 		static_cast<IGameObject*>(pillar)->SetActive(false);
 	}
+	// 氷の床も描かない
+	iceFloor_->SetActive(false);
 }
 
 void GameScene::UpdateSkip() {
