@@ -37,6 +37,9 @@ GameScene::GameScene() {
 	// やり直しで第2フェーズからと頼まれていたら、最初の更新で始める（次からはまた第1フェーズから）
 	isStartSecondPhase_ = (startPhase_ == 2);
 	startPhase_ = 1;
+	// タイトルから始めるか（次に作り直した時は、頼まれなければタイトルから）
+	bool isTitle = isStartTitle_ && !isStartSecondPhase_;
+	isStartTitle_ = true;
 
 	// 背景を設定
 	uint32_t skyboxGH = textureManager_->GetHandleByName("night_sky_1k.dds");
@@ -177,6 +180,9 @@ GameScene::GameScene() {
 	resultTextures.labelRetry = textureManager_->GetHandleByName("ResultLabel_Retry.png");
 	resultTextures.labelTitle = textureManager_->GetHandleByName("ResultLabel_Title.png");
 	resultTextures.cursor = textureManager_->GetHandleByName("ResultCursor.png");
+	resultTextures.clearLettersFill = textureManager_->GetHandleByName("ResultClearLetters_Fill.png");
+	resultTextures.clearLettersOutline = textureManager_->GetHandleByName("ResultClearLetters_Outline.png");
+	resultTextures.clearGlowBand = textureManager_->GetHandleByName("ResultClearGlowBand.png");
 	result_ = gameObjectManager_->AddObject<ResultUI>(inputCommand_, resultTextures);
 
 	// 結果の流れの調整値
@@ -187,6 +193,17 @@ GameScene::GameScene() {
 
 	// ムービーをスキップする長押しの溜まり具合（暗転より上に出す）
 	skipGauge_ = gameObjectManager_->AddObject<SkipGaugeUI>(textureManager_->GetHandleByName("PillarRingGauge.png"));
+
+	// タイトルのカメラとUI（暗転を持っているので一番上に出す）
+	titleCamera_ = std::make_unique<TitleCamera>();
+	TitleUI::Textures titleTextures;
+	titleTextures.white = whiteGH;
+	titleTextures.optionBar = textureManager_->GetHandleByName("ResultOptionBar.png");
+	titleTextures.cursor = textureManager_->GetHandleByName("ResultCursor.png");
+	titleTextures.logo = textureManager_->GetHandleByName("TitleLogo_Temp.png");
+	titleTextures.labelStart = textureManager_->GetHandleByName("TitleLabel_Start.png");
+	titleTextures.labelQuit = textureManager_->GetHandleByName("TitleLabel_Quit.png");
+	titleUI_ = gameObjectManager_->AddObject<TitleUI>(inputCommand_, titleTextures);
 
 	// ムービー中のUIの調整値
 	uiFadeParame_.Register("FadeInTime", uiFadeInTime_, 0);
@@ -204,6 +221,11 @@ GameScene::GameScene() {
 	debugParame_.Register("Yaw", cameraYaw_, index++);
 	debugParame_.Register("IsAutoLookAt", isAutoLookAt_, index++);
 	debugParame_.Apply();
+
+	// タイトルから始める時は、プレイヤー・ボス・手を止めて隠す
+	if (isTitle) {
+		EnterTitle();
+	}
 }
 
 void GameScene::Initialize() {
@@ -223,6 +245,7 @@ void GameScene::Update() {
 	if (restartPhase != 0) {
 		startPhase_ = restartPhase;
 		nextSceneName_ = "Game";
+		isStartTitle_ = false;
 		GamePause::SetPause(false);
 		isFinished_ = true;
 	}
@@ -245,6 +268,17 @@ void GameScene::Update() {
 	// 平行光源も、変えたらすぐ反映する
 	lightParame_.ApplyIfDirty();
 	ApplySceneLight();
+	// タイトルの間は、タイトルだけ動かす
+	if (flowState_ != FlowState::kBattle) {
+		UpdateTitle();
+		// エフェクトは進める
+		if (!GamePause::IsPaused()) {
+			effectsManager_->Update();
+		}
+		mainCamera_->Update();
+		return;
+	}
+
 	// 暗転してムービーに切り替えた瞬間に、柱を消して、プレイヤーを最初の位置に戻す
 	if (boss_->ConsumeMovieCut()) {
 		pillarManager_->ClearAll();
@@ -434,7 +468,9 @@ void GameScene::UpdateResult() {
 		// 選んだら暗転していく
 		ResultUI::Choice choice = result_->ConsumeChoice();
 		if (choice != ResultUI::Choice::kNone) {
-			nextSceneName_ = (choice == ResultUI::Choice::kRetry) ? "Game" : "Title";
+			// タイトルへの時も、Gameを作り直してタイトルから始める
+			nextSceneName_ = "Game";
+			isStartTitle_ = (choice == ResultUI::Choice::kTitle);
 			resultState_ = ResultState::kFadeOut;
 			resultTimer_ = 0.0f;
 		}
@@ -586,4 +622,75 @@ void GameScene::UpdateFollowCamera() {
 	// 見下ろす
 	mainCamera_->transform_.rotate.x = cameraPitch_;
 	mainCamera_->transform_.rotate.y = cameraYaw_;
+}
+
+void GameScene::EnterTitle() {
+	flowState_ = FlowState::kTitle;
+
+	// プレイヤー・ボス・手は、スタートするまで動かさない・描かない
+	SetBattleObjectsActive(false);
+
+	// HUDは消しておく
+	UiFade::SetAlpha(0.0f);
+
+	// タイトルを出す
+	titleUI_->Show();
+}
+
+void GameScene::UpdateTitle() {
+	// タイトルの間はHUDを消しておく
+	UiFade::SetAlpha(0.0f);
+
+	switch (flowState_) {
+	case FlowState::kTitle:
+	{
+		// 上から回って見下ろす
+		titleCamera_->Update(mainCamera_.get());
+
+		TitleUI::Choice choice = titleUI_->ConsumeChoice();
+		if (choice == TitleUI::Choice::kStart) {
+			// 真っ暗になったので、本番を始める
+			StartBattle();
+			flowState_ = FlowState::kStartBattle;
+		} else if (choice == TitleUI::Choice::kQuit) {
+			// アプリを閉じる
+			PostQuitMessage(0);
+		}
+		break;
+	}
+
+	case FlowState::kStartBattle:
+		// ボスの暗転に切り替わったので、タイトルの暗転を外す
+		titleUI_->Hide();
+		UpdateFollowCamera();
+		cameraDirector_->Update(mainCamera_.get());
+		flowState_ = FlowState::kBattle;
+		break;
+
+	default:
+		break;
+	}
+}
+
+void GameScene::StartBattle() {
+	// 隠していた物を戻す
+	SetBattleObjectsActive(true);
+
+	// プレイヤーとカメラを最初の状態にする
+	player_->ResetToStart();
+	cameraDirector_->ResetForMovie();
+	UpdateFollowCamera();
+
+	// 真っ暗から登場ムービーを始める
+	boss_->RestartAppearance();
+}
+
+void GameScene::SetBattleObjectsActive(bool isActive) {
+	player_->SetActive(isActive);
+	boss_->SetActive(isActive);
+	HandController* hands = boss_->GetHandController();
+	if (hands) {
+		static_cast<IGameObject*>(hands->GetHand(HandSide::kLeft))->SetActive(isActive);
+		static_cast<IGameObject*>(hands->GetHand(HandSide::kRight))->SetActive(isActive);
+	}
 }

@@ -25,6 +25,8 @@
 #include "Application/UI/Effects/DamageVignetteUI.h"
 #include "Application/UI/Widgets/SkipGaugeUI.h"
 #include "Application/UI/Widgets/MovieNameUI.h"
+#include "Application/UI/Widgets/TitleUI.h"
+#include "Application/Camera/TitleCamera.h"
 #include "Application/Stage/IceFloor.h"
 #include "Application/Stage/SkyDome.h"
 #include "Animator.h"
@@ -122,6 +124,26 @@ private:
 	/// </summary>
 	bool IsAnyButtonHeld() const;
 
+	/// <summary>
+	/// タイトルに入る（プレイヤー・ボス・手を止めて隠す）
+	/// </summary>
+	void EnterTitle();
+
+	/// <summary>
+	/// タイトルの更新（カメラを回して、選んだ物に応じて本番を始める・やめる）
+	/// </summary>
+	void UpdateTitle();
+
+	/// <summary>
+	/// 本番を始める（真っ暗な間に、隠していた物を戻して登場ムービーから）
+	/// </summary>
+	void StartBattle();
+
+	/// <summary>
+	/// プレイヤー・ボス・手を動かす・描くか
+	/// </summary>
+	void SetBattleObjectsActive(bool isActive);
+
 private: // シーン機能
 
 	// -- メインカメラ --
@@ -155,6 +177,8 @@ private: // シーン機能
 	std::string nextSceneName_ = "Title";
 	// やり直した時に、どのフェーズから始めるか（シーンを作り直しても残るようにstatic）
 	inline static int32_t startPhase_ = 1;
+	// シーンを作り直した時に、タイトルから始めるか（リトライの時は飛ばす。作り直しても残るようにstatic）
+	inline static bool isStartTitle_ = true;
 	// 第2フェーズから始めるのを、最初の更新で行うか
 	bool isStartSecondPhase_ = false;
 	// 凍らせられる柱の管理
@@ -168,6 +192,19 @@ private: // シーン機能
 	IceFloor* iceFloor_ = nullptr;
 	// 回り続ける天球
 	SkyDome* skyDome_ = nullptr;
+
+	// -- タイトル --
+	// 今の段階
+	enum class FlowState {
+		kTitle,       // タイトル
+		kStartBattle, // 本番を始めた直後（タイトルの暗転を外す）
+		kBattle,      // 本番
+	};
+	FlowState flowState_ = FlowState::kBattle;
+	// タイトルのカメラ
+	std::unique_ptr<TitleCamera> titleCamera_;
+	// タイトルのUI
+	TitleUI* titleUI_ = nullptr;
 
 	// プレイヤー
 	Player* player_ = nullptr;

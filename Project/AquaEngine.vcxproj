@@ -187,6 +187,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\Bullet\PlayerBullet.cpp" />
     <ClCompile Include="Application\Camera\CameraDirector.cpp" />
     <ClCompile Include="Application\Camera\CameraShake.cpp" />
+    <ClCompile Include="Application\Camera\TitleCamera.cpp" />
     <ClCompile Include="Application\Demo\FructureDemo.cpp" />
     <ClCompile Include="Application\Demo\IceDemo.cpp" />
     <ClCompile Include="Application\Demo\PBRDemo.cpp">
@@ -229,6 +230,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\UI\Widgets\RushPromptUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\SkipGaugeUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\TimeUI.cpp" />
+    <ClCompile Include="Application\UI\Widgets\TitleUI.cpp" />
     <ClCompile Include="EngineSource\2D\Font.cpp" />
     <ClCompile Include="EngineSource\2D\FontManager.cpp" />
     <ClCompile Include="EngineSource\2D\ImGuiManager.cpp" />
@@ -640,6 +642,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\Bullet\PlayerBullet.h" />
     <ClInclude Include="Application\Camera\CameraDirector.h" />
     <ClInclude Include="Application\Camera\CameraShake.h" />
+    <ClInclude Include="Application\Camera\TitleCamera.h" />
     <ClInclude Include="Application\Demo\FructureDemo.h" />
     <ClInclude Include="Application\Demo\IceDemo.h" />
     <ClInclude Include="Application\Demo\PBRDemo.h" />
@@ -675,6 +678,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\UI\Widgets\RushPromptUI.h" />
     <ClInclude Include="Application\UI\Widgets\SkipGaugeUI.h" />
     <ClInclude Include="Application\UI\Widgets\TimeUI.h" />
+    <ClInclude Include="Application\UI\Widgets\TitleUI.h" />
     <ClInclude Include="EngineSource\2D\Font.h" />
     <ClInclude Include="EngineSource\2D\FontManager.h" />
     <ClInclude Include="EngineSource\2D\ImGuiManager.h" />

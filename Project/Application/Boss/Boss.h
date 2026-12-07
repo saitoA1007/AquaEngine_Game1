@@ -94,6 +94,11 @@ public:
 	/// </summary>
 	void StartFromSecondPhase();
 
+	/// <summary>
+	/// 真っ暗から、登場ムービーを最初からやり直す（タイトルからスタートした時）
+	/// </summary>
+	void RestartAppearance();
+
 	// デバッグのボタンで頼まれた、やり直すフェーズ（0は頼まれていない。1は第1フェーズ、2は第2フェーズ。1回聞いたら0に戻る）
 	int32_t ConsumeRestartRequest();
 

@@ -806,6 +806,15 @@ void Boss::CutToMovie() {
 	fadeInTimer_ = 0.0f;
 }
 
+void Boss::RestartAppearance() {
+	// 登場を最初から
+	ChangeState(State::kAppearance);
+
+	// 真っ暗のまま少し待ってから、だんだん明るくする
+	isFadingIn_ = true;
+	fadeInTimer_ = 0.0f;
+}
+
 bool Boss::CanSkipMovie() const {
 	// スキップの途中は、もう受け付けない
 	if (isSkipping_) { return false; }

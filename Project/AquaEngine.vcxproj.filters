@@ -877,6 +877,12 @@
     <ClCompile Include="Application\Stage\SkyDome.cpp">
       <Filter>Application\Stage</Filter>
     </ClCompile>
+    <ClCompile Include="Application\Camera\TitleCamera.cpp">
+      <Filter>Application\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\UI\Widgets\TitleUI.cpp">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\CollisionConfig.h">
@@ -1677,6 +1683,12 @@
     </ClInclude>
     <ClInclude Include="Application\Stage\SkyDome.h">
       <Filter>Application\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Camera\TitleCamera.h">
+      <Filter>Application\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\UI\Widgets\TitleUI.h">
+      <Filter>Application\UI\Widgets</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
