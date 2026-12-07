@@ -31,8 +31,8 @@ private:
 
 	// 進む方向
 	Vector3 direction_ = { 0.0f,0.0f,1.0f };
-	// 弾の色（自機の色に合わせたライムグリーン）
-	Vector4 color_ = { 0.78f,1.0f,0.35f,1.0f };
+	// 弾の色（氷の水色）
+	Vector4 color_ = { 0.75f,0.93f,1.0f,1.0f };
 	// 軌跡のエフェクト
 	GameEngine::EffectObject* trailEffect_ = nullptr;
 

@@ -264,6 +264,8 @@ private:
 	void ShatterIce();
 	// 体のどこか（小さい爆発を起こす位置）
 	Vector3 RandomBodyPos();
+	// 弾を撃つ位置（目の位置）
+	Vector3 GetMuzzlePos() const;
 
 	/// <summary>
 	/// 攻撃を始める
@@ -612,6 +614,7 @@ private:
 	float shotWindupTime_ = 0.5f;     // 予兆
 	float shotInterval_ = 0.08f;      // 撃つ間隔
 	float shotSpeed_ = 14.0f;         // 弾の速さ
+	Vector3 shotMuzzleOffset_ = { 0.0f,0.5f,2.0f }; // 撃つ位置（目の位置。ボスから見て右・上・前）
 	float shotScale_ = 0.4f;          // 弾の大きさ
 	float shotLifeTime_ = 5.0f;       // 弾の寿命
 	float shotRecoveryTime_ = 0.6f;   // 硬直

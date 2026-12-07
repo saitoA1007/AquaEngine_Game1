@@ -66,6 +66,8 @@ public:
 	bool IsChainDash() const { return rushState_ == RushState::kRush && currentPillar_ != nullptr; }
 	// 最後の相手へ飛んだ回数（カメラが新しいカットに切り替えるのに使う）
 	uint32_t GetFinalDashCount() const { return finalDashCount_; }
+	// 今の突進でつないだ柱の数（次の突進を始めると0に戻る）
+	int32_t GetChainCount() const { return chainCount_; }
 	// 最後の相手へ飛ぶ進み具合(0~1。当たった後は1)
 	float GetFinalDashProgress() const;
 	// 突進の相手の今の位置（相手がいなければ突進の相手の位置）

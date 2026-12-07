@@ -1243,8 +1243,10 @@ void Boss::UpdateShot() {
 		// 短い時間差でプレイヤーに向けて撃つ（追尾しない）
 		attackSubTimer_ -= deltaTime;
 		if (attackSubTimer_ <= 0.0f) {
-			Vector3 dir = BossUtility::DirectionXZ(GetPos(), GetPlayerGroundPos());
-			FireBullet(GetPos() + dir * bodyRadius_, dir);
+			// 目の位置から撃つ（上下は弾がプレイヤーの体の高さに合わせる）
+			Vector3 muzzle = GetMuzzlePos();
+			Vector3 dir = BossUtility::DirectionXZ(muzzle, GetPlayerGroundPos());
+			FireBullet(muzzle, dir);
 
 			attackCount_++;
 			attackSubTimer_ = shotInterval_;
@@ -1686,8 +1688,22 @@ void Boss::FireBullet(const Vector3& position, const Vector3& direction) {
 	desc.speed = shotSpeed_;
 	desc.lifeTime = shotLifeTime_;
 	desc.scale = shotScale_;
+	desc.groundHeight = groundHeight_;
 
 	gameObjectManager_->AddObject<EnemyBullet>(models_.bullet, player_, desc);
+}
+
+Vector3 Boss::GetMuzzlePos() const {
+	// ボスの向きの前・右（右は前を時計回りに90度）
+	float rotateY = modelComponent_.worldTransform_.transform_.rotate.y;
+	Vector3 forward = { std::sin(rotateY), 0.0f, std::cos(rotateY) };
+	Vector3 right = { std::cos(rotateY), 0.0f, -std::sin(rotateY) };
+	const Vector3& pos = GetPos();
+	return {
+		pos.x + right.x * shotMuzzleOffset_.x + forward.x * shotMuzzleOffset_.z,
+		pos.y + shotMuzzleOffset_.y,
+		pos.z + right.z * shotMuzzleOffset_.x + forward.z * shotMuzzleOffset_.z,
+	};
 }
 
 void Boss::RegisterParam() {
@@ -1803,6 +1819,7 @@ void Boss::RegisterParam() {
 	debugParame_.Register("WindupTime", shotWindupTime_, index++, subGroup);
 	debugParame_.Register("Interval", shotInterval_, index++, subGroup);
 	debugParame_.Register("Speed", shotSpeed_, index++, subGroup);
+	debugParame_.Register("MuzzleOffset", shotMuzzleOffset_, index++, subGroup);
 	debugParame_.Register("Scale", shotScale_, index++, subGroup);
 	debugParame_.Register("LifeTime", shotLifeTime_, index++, subGroup);
 	debugParame_.Register("RecoveryTime", shotRecoveryTime_, index++, subGroup);

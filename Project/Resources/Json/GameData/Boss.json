@@ -45,8 +45,8 @@
         "Death": {
             "BigShake": 0.800000011920929,
             "BigShakeTime": 0.6000000238418579,
-            "BlastIntervalEnd": 0.07999999821186066,
-            "BlastIntervalStart": 0.30000001192092896,
+            "BlastIntervalEnd": 0.10000000149011612,
+            "BlastIntervalStart": 0.3499999940395355,
             "BlastRadius": 6.0,
             "BlastSpread": 1.0,
             "BlastTime": 1.5,
@@ -83,7 +83,7 @@
             "ArcHeight": 6.0,
             "ArmTime": 1.0,
             "Cooldown": 1.5,
-            "Count": 2,
+            "Count": 8,
             "ExplosionActiveTime": 0.30000001192092896,
             "ExplosionRadius": 5.0,
             "FlightTime": 1.5,
@@ -121,7 +121,7 @@
             "PhaseSlowRecoverTime": 0.30000001192092896,
             "PhaseSlowTimeScale": 0.15000000596046448,
             "RoarAttackTime": 0.20000000298023224,
-            "RoarDecayPower": 2.0,
+            "RoarDecayPower": 3.0,
             "RoarTime": 2.0,
             "SecondPhaseStartHeight": 25.0
         },
@@ -158,7 +158,7 @@
             "FloatAmplitude": 0.5,
             "FloatHeight": 8.0,
             "FloatSpeed": 1.0,
-            "SecondPhaseMovieTime": 2.0,
+            "SecondPhaseMovieTime": 3.0,
             "WanderAngle": 1.0499999523162842,
             "WanderDistance": 10.0,
             "WanderInterval": 3.0,
@@ -226,8 +226,13 @@
         "Shot": {
             "Cooldown": 1.2000000476837158,
             "Count": 10,
-            "Interval": 0.07999999821186066,
+            "Interval": 0.15000000596046448,
             "LifeTime": 5.0,
+            "MuzzleOffset": [
+                0.0,
+                0.5,
+                2.0
+            ],
             "RecoveryTime": 0.6000000238418579,
             "Scale": 0.4000000059604645,
             "Speed": 15.0,

@@ -59,7 +59,7 @@ GameScene::GameScene() {
 
 	// プレイヤーを生成
 	auto* playerModel = modelManager_->GetNameByModel("Player.gltf");
-	auto* bulletModel = modelManager_->GetNameByModel("sphere.obj");
+	auto* bulletModel = modelManager_->GetNameByModel("PlayerIceBullet.obj");
 	player_ = gameObjectManager_->AddObject<Player>(inputCommand_, playerModel, gameObjectManager_, bulletModel);
 
 	// アニメーションデータを取得（AnimationsRegister.json に登録した名前）
@@ -86,7 +86,7 @@ GameScene::GameScene() {
 	bossModels.bossAnimations = &bossAnimations_;
 	bossModels.handAnimationsR = &handAnimationsR_;
 	bossModels.handAnimationsL = &handAnimationsL_;
-	bossModels.bullet = modelManager_->GetNameByModel("sphere.obj");
+	bossModels.bullet = modelManager_->GetNameByModel("BossBullet.obj");
 	bossModels.sphere = modelManager_->GetNameByModel("sphere.obj");
 	bossModels.mine = modelManager_->GetNameByModel("cube.obj");
 	bossModels.rangeCircle = modelManager_->GetNameByModel("sphere.obj");
@@ -123,6 +123,9 @@ GameScene::GameScene() {
 	// 砕いた時の「BREAK!」の演出（ボスのHPより奥に出すので先に作る）
 	breakOverlay_ = gameObjectManager_->AddObject<BreakOverlayUI>(player_, textureManager_->GetHandleByName("BreakChevron.png"),
 		textureManager_->GetHandleByName("BreakText.png"), whiteGH);
+
+	// 柱をつないだ数（「3 CHAIN」）
+	chainCounter_ = gameObjectManager_->AddObject<ChainCounterUI>(player_, textureManager_->GetHandleByName("ChainDigits.png"), textureManager_->GetHandleByName("ChainLabel.png"));
 
 	bossHud_ = gameObjectManager_->AddObject<BossHudUI>(boss_, whiteGH,
 		textureManager_->GetHandleByName("HpName_Lef.png"), textureManager_->GetHandleByName("HpName_Rai.png"), textureManager_->GetHandleByName("HpName_Sen.png"),

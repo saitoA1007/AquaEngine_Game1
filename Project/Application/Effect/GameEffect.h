@@ -39,6 +39,21 @@ public:
 	static void Stop(GameEngine::EffectObject*& effect);
 
 	/// <summary>
+	/// 親の行列にくっついて、粒ごと一緒に動くエフェクトを出す
+	/// 粒は親の行列から見た位置で動くので、エフェクト自体は原点で出す
+	/// </summary>
+	/// <param name="name">エフェクトの名前（ループ再生のもの）</param>
+	/// <param name="parentMatrix">くっつく先の行列（エフェクトを止めるまで消さないこと）</param>
+	/// <returns>出したエフェクト（出せなかったらnullptr）</returns>
+	static GameEngine::EffectObject* PlayFollow(const std::string& name, const Matrix4x4* parentMatrix);
+
+	/// <summary>
+	/// くっついて動くエフェクトを止める（粒もすぐ消して、親を外す）
+	/// </summary>
+	/// <param name="effect">止めるエフェクト（nullptrに戻る）</param>
+	static void StopFollow(GameEngine::EffectObject*& effect);
+
+	/// <summary>
 	/// 全部のエフェクトをすぐに消す（シーンを抜ける時）
 	/// </summary>
 	static void StopAll();

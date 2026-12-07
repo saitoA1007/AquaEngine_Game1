@@ -19,6 +19,7 @@
             "BoxHeight": 3.059999942779541,
             "EnemyBoxSize": 2.0,
             "FovY": 0.5299999713897705,
+            "IncludeFrozenPillars": false,
             "Margin": 7.289999961853027,
             "MaxDistance": 150.72999572753906,
             "MinDistance": 17.809999465942383,
@@ -38,6 +39,13 @@
                 7.840000152587891,
                 -25.0
             ],
+            "DeathBlendInTime": 0.6000000238418579,
+            "DeathCameraOffset": [
+                0.0,
+                8.630000114440918,
+                -28.889999389648438
+            ],
+            "ResultBlurStrength": 6.0,
             "RoarBlurStrength": 4.0,
             "RoarShakeAmount": 0.25
         },

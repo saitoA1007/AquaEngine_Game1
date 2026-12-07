@@ -868,6 +868,9 @@
     <ClCompile Include="Application\UI\Widgets\ResultUI.cpp">
       <Filter>Application\UI\Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="Application\UI\Widgets\ChainCounterUI.cpp">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\CollisionConfig.h">
@@ -1658,6 +1661,9 @@
       <Filter>Application\UI\Widgets</Filter>
     </ClInclude>
     <ClInclude Include="Application\UI\Widgets\ResultUI.h">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\UI\Widgets\ChainCounterUI.h">
       <Filter>Application\UI\Widgets</Filter>
     </ClInclude>
   </ItemGroup>

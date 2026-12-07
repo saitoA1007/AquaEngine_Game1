@@ -15,6 +15,7 @@
 #include "Application/UI/Widgets/MinimapUI.h"
 #include "Application/UI/Widgets/BreakOverlayUI.h"
 #include "Application/UI/Widgets/ResultUI.h"
+#include "Application/UI/Widgets/ChainCounterUI.h"
 #include "Application/UI/Widgets/RushPromptUI.h"
 #include "Application/Camera/CameraDirector.h"
 #include "Application/Effect/BossMovieEffect.h"
@@ -181,6 +182,8 @@ private: // シーン機能
 
 	// 砕いた時の「BREAK!」の演出
 	BreakOverlayUI* breakOverlay_ = nullptr;
+	// 柱をつないだ数（「3 CHAIN」）
+	ChainCounterUI* chainCounter_ = nullptr;
 
 	// -- 結果の画面（hierarchyの ResultFlow でいじる） --
 	// 結果の流れの段階

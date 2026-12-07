@@ -35,6 +35,26 @@ void GameEffect::Stop(GameEngine::EffectObject*& effect) {
 	}
 }
 
+GameEngine::EffectObject* GameEffect::PlayFollow(const std::string& name, const Matrix4x4* parentMatrix) {
+	if (!effectsManager_) { return nullptr; }
+
+	// 原点で出して、粒を親の行列にくっつける
+	EffectObject* effect = effectsManager_->Play(name, { 0.0f,0.0f,0.0f });
+	if (effect) {
+		effect->SetParent(parentMatrix);
+	}
+	return effect;
+}
+
+void GameEffect::StopFollow(GameEngine::EffectObject*& effect) {
+	if (effect) {
+		// 親がいなくなると粒が原点に飛ぶので、残さずすぐ消す
+		effect->StopImmediate();
+		effect->SetParent(nullptr);
+		effect = nullptr;
+	}
+}
+
 void GameEffect::StopAll() {
 	if (!effectsManager_) { return; }
 	effectsManager_->StopAll();

@@ -1114,6 +1114,7 @@ void BossHand::FireBullet(const Vector3& position, const Vector3& direction, flo
 	desc.isAimOnRelease = isAimOnRelease;
 	desc.homingTurnSpeed = homingTurnSpeed;
 	desc.homingTime = homingTime;
+	desc.groundHeight = param_->groundHeight;
 
 	gameObjectManager_->AddObject<EnemyBullet>(models_.bullet, player_, desc);
 

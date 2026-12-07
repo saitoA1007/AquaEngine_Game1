@@ -33,6 +33,10 @@ public:
 		float homingTurnSpeed = 0.0f;
 		// 追尾する時間(秒)
 		float homingTime = 0.0f;
+		// 上下もプレイヤーの体の高さに向けて狙うか
+		bool isAimHeight = true;
+		// 地面の高さ（これより下に行ったら消える）
+		float groundHeight = -1000.0f;
 	};
 
 	EnemyBullet(GameEngine::Model* model, const Player* target, const Desc& desc);
@@ -80,6 +84,12 @@ private:
 
 	// 追尾
 	void Homing(float deltaTime);
+
+	// 横の向きはそのままで、上下だけプレイヤーの体の高さに向ける
+	void AimHeight();
+
+	// 進む方向から、モデルの上下の傾き(X回転)を求める
+	float DirectionToRotateX(const Vector3& direction) const;
 
 	// 何かに当たった
 	void OnCollision(const GameEngine::CollisionResult& result);

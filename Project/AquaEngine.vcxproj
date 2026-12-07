@@ -214,6 +214,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\UI\Widgets\ArrowUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\BossHudUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\BreakOverlayUI.cpp" />
+    <ClCompile Include="Application\UI\Widgets\ChainCounterUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\ControlsHudUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\HpBarUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\HpContainer.cpp" />
@@ -657,6 +658,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\UI\Widgets\ArrowUI.h" />
     <ClInclude Include="Application\UI\Widgets\BossHudUI.h" />
     <ClInclude Include="Application\UI\Widgets\BreakOverlayUI.h" />
+    <ClInclude Include="Application\UI\Widgets\ChainCounterUI.h" />
     <ClInclude Include="Application\UI\Widgets\ControlsHudUI.h" />
     <ClInclude Include="Application\UI\Widgets\HpBarUI.h" />
     <ClInclude Include="Application\UI\Widgets\HpContainer.h" />
