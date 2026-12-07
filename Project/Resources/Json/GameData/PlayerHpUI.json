@@ -1,0 +1,40 @@
+{
+    "PlayerHpUI": {
+        "Blink": {
+            "BlinkSpeed": 10.0,
+            "BlinkTime": 1.0
+        },
+        "Cross": {
+            "Position": [
+                127.01000213623047,
+                460.0
+            ],
+            "Size": [
+                26.0,
+                32.0
+            ]
+        },
+        "Face": {
+            "Position": [
+                82.4800033569336,
+                452.0
+            ],
+            "Size": [
+                60.0,
+                60.0
+            ]
+        },
+        "Number": {
+            "Position": [
+                157.60000610351563,
+                452.0
+            ],
+            "Size": [
+                44.0,
+                55.0
+            ],
+            "Spacing": 40.0
+        },
+        "SceneName": "Game"
+    }
+}
