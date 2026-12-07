@@ -862,6 +862,12 @@
     <ClCompile Include="Application\UI\Widgets\MinimapUI.cpp">
       <Filter>Application\UI\Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="Application\UI\Widgets\BreakOverlayUI.cpp">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\UI\Widgets\ResultUI.cpp">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\CollisionConfig.h">
@@ -1646,6 +1652,12 @@
       <Filter>Application\UI\Widgets</Filter>
     </ClInclude>
     <ClInclude Include="Application\UI\Widgets\MinimapUI.h">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\UI\Widgets\BreakOverlayUI.h">
+      <Filter>Application\UI\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\UI\Widgets\ResultUI.h">
       <Filter>Application\UI\Widgets</Filter>
     </ClInclude>
   </ItemGroup>

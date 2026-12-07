@@ -153,6 +153,10 @@ public:
 	bool IsDeathMovie() const { return state_ == State::kDestroy && movieStep_ != MovieStep::kNone; }
 	// 死亡演出が全部終わったか（クリアの表示などはここを見る）
 	bool IsDeathMovieFinished() const { return isDead_ && movieStep_ == MovieStep::kNone; }
+	// 死亡演出の大爆発の段階か（クリアの演出はここから始める）
+	bool IsDeathBlast() const { return state_ == State::kDestroy && movieStep_ == MovieStep::kDeathBlast; }
+	// 死亡演出を大爆発の所で止めておく（カメラが戻る段階へ進まない。結果の画面を出す時）
+	void SetDeathMovieHold(bool isHold) { isDeathMovieHold_ = isHold; }
 	// 死亡演出の閃光の強さ(0~1)
 	float GetDeathFlashRate() const;
 	// 暗転の濃さ(0で普通、1で真っ暗)
@@ -766,6 +770,8 @@ private:
 	float deathFlashTime_ = 0.6f;
 	// 震え始めた時の位置（ここを中心に震える）
 	Vector3 deathBasePos_{};
+	// 死亡演出を大爆発の所で止めておくか
+	bool isDeathMovieHold_ = false;
 
 	// -- 見た目 --
 	// 色で状態を表すか（本番のモデルではオフ）

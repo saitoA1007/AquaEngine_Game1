@@ -37,6 +37,9 @@ public:
 	// 描画処理
 	void Draw() override;
 
+	// 追加の濃さを設定（ブレイクの演出中は消す）
+	void SetExtraAlpha(float alpha) { extraAlpha_ = alpha; }
+
 private:
 	// アイコン1つ分
 	struct Icon {
@@ -78,6 +81,8 @@ private:
 
 	// 今の濃さ（ムービー中は消す）
 	float alpha_ = 1.0f;
+	// 追加の濃さ（ブレイクの演出中は消す）
+	float extraAlpha_ = 1.0f;
 
 	// -- 配置 --
 	// マップの中心（画面のピクセル）

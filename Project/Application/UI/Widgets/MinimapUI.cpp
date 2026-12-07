@@ -57,7 +57,7 @@ void MinimapUI::Update() {
 	debugParame_->ApplyIfDirty();
 
 	// ムービー中は消して、終わったらフェードインする（ほかのUIと同じ濃さ）
-	alpha_ = opacity_ * UiFade::GetAlpha();
+	alpha_ = opacity_ * UiFade::GetAlpha() * extraAlpha_;
 
 	// 背景
 	base_->position_ = position_;

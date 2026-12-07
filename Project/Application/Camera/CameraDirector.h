@@ -34,6 +34,9 @@ public:
 	/// </summary>
 	void SetPillarManager(const PillarManager* pillarManager) { pillarManager_ = pillarManager; }
 
+	// 結果の画面のぼかしの強さを設定(0~1)
+	void SetResultBlurRate(float rate) { resultBlurRate_ = rate; }
+
 	/// <summary>
 	/// 突進のカメラを全部やめて、すぐに演出カメラにする（暗転してムービーに切り替えた瞬間）
 	/// </summary>
@@ -216,6 +219,10 @@ private:
 	float roarShakeAmount_ = 0.25f;
 	// 雄たけびの時の画面のぼかしの強さ（一番強い時）
 	float roarBlurStrength_ = 4.0f;
+	// 結果の画面のぼかしの一番強い時の強さ
+	float resultBlurStrength_ = 6.0f;
+	// 結果の画面のぼかしの強さ(0~1。シーンが決める)
+	float resultBlurRate_ = 0.0f;
 	// ポストエフェクトの管理（エディタでグラフが読み直されることがあるので、ノードは毎回名前で探す）
 	GameEngine::PostEffectManager* postEffectManager_ = nullptr;
 	// ぼかしのノードの名前（PostEffectGraph.jsonの名前と合わせる）

@@ -42,6 +42,28 @@
             ],
             "TintColor": false
         },
+        "Death": {
+            "BigShake": 0.800000011920929,
+            "BigShakeTime": 0.6000000238418579,
+            "BlastIntervalEnd": 0.07999999821186066,
+            "BlastIntervalStart": 0.30000001192092896,
+            "BlastRadius": 6.0,
+            "BlastSpread": 1.0,
+            "BlastTime": 1.5,
+            "FireTime": 0.4000000059604645,
+            "FlashTime": 0.6000000238418579,
+            "ShakeAmount": 0.25,
+            "ShakeTime": 2.0,
+            "SlowHoldTime": 0.6000000238418579,
+            "SlowTimeScale": 0.05000000074505806,
+            "SmallShake": 0.15000000596046448
+        },
+        "Fade": {
+            "BlackHoldTime": 0.30000001192092896,
+            "FadeInTime": 0.800000011920929,
+            "FadeOutTime": 0.800000011920929,
+            "SkipFadeTime": 0.30000001192092896
+        },
         "Freeze": {
             "AfterFreezeInterval": 1.0,
             "BreakFreezeDamage": 100.0,
@@ -84,19 +106,23 @@
             "MoveTime": 0.800000011920929
         },
         "Movie": {
-            "AnnounceTime": 1.5,
+            "AnnounceTime": 1.7999999523162842,
+            "AttachDropHeight": 20.0,
+            "AttachTime": 0.800000011920929,
+            "AttachWaitTime": 0.30000001192092896,
             "CameraReturnTime": 1.0,
             "HandAppearanceHeight": 20.0,
             "HandClosedWidth": 3.359999895095825,
             "LandHeight": 5.699999809265137,
             "MovieRotateY": 3.1415927410125732,
             "OpenDelay": 0.30000001192092896,
-            "OpenTime": 0.6000000238418579,
+            "OpenTime": 1.0,
             "PhaseSlowHoldTime": 1.0,
             "PhaseSlowRecoverTime": 0.30000001192092896,
             "PhaseSlowTimeScale": 0.15000000596046448,
-            "RoarAttackTime": 0.07999999821186066,
-            "RoarTime": 1.2000000476837158,
+            "RoarAttackTime": 0.20000000298023224,
+            "RoarDecayPower": 2.0,
+            "RoarTime": 2.0,
             "SecondPhaseStartHeight": 25.0
         },
         "MultipleStrikes": {
@@ -105,6 +131,7 @@
             "Cooldown": 1.5,
             "Count": 4,
             "HitTime": 0.11999999731779099,
+            "Interval": 0.550000011920929,
             "Offset": 2.5,
             "Radius": 3.0,
             "Range": 3.0,
@@ -153,7 +180,21 @@
             "SpinSpeed": 12.0,
             "SwingTime": 0.15000000596046448,
             "TriggerRadius": 1.5,
+            "WaitTime": 3.0,
             "WindupTime": 0.800000011920929
+        },
+        "PillarThrow": {
+            "AimTime": 0.699999988079071,
+            "Cooldown": 1.5,
+            "Count": 3,
+            "HoldHeight": 6.0,
+            "HoldSpacing": 4.0,
+            "LineLength": 40.0,
+            "LineWidth": 1.5,
+            "PullTime": 0.800000011920929,
+            "Rate": 0.20000000298023224,
+            "RecoveryTime": 0.800000011920929,
+            "Speed": 40.0
         },
         "SceneName": "Game",
         "Shatter": {
@@ -178,6 +219,7 @@
                 12.0
             ],
             "RecoveryTime": 1.0,
+            "Shake": 0.4000000059604645,
             "Speed": 12.0,
             "WindupTime": 1.0
         },

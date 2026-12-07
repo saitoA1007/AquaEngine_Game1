@@ -23,6 +23,9 @@ public:
 	// 描画処理
 	void Draw() override;
 
+	// 追加の濃さを設定（ブレイクの演出中は消す）
+	void SetExtraAlpha(float alpha) { extraAlpha_ = alpha; }
+
 private:
 	// パッドがつながっているか
 	bool IsPadConnected() const;
@@ -52,4 +55,8 @@ private:
 	float scale_ = 0.75f;
 	// 濃さ（1で画像のまま）
 	float alpha_ = 1.0f;
+	// 追加の濃さ（ブレイクの演出中は消す）
+	float extraAlpha_ = 1.0f;
+	// 今の濃さ（0なら描画しない）
+	float currentAlpha_ = 1.0f;
 };

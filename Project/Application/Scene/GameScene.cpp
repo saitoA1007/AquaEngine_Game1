@@ -9,6 +9,9 @@ using namespace GameEngine;
 #include "Application/Camera/CameraShake.h"
 #include "Application/Common/UiFade.h"
 #include "ParticleBehavior.h"
+#include "Application/Common/MovieCleanup.h"
+#include "Application/Boss/Pillar/IcePillar.h"
+#include "FPSCounter.h"
 
 #include <cmath>
 #include <algorithm>
@@ -20,6 +23,8 @@ GameScene::~GameScene() {
 	CameraShake::Clear();
 	// UIは見える状態に戻す（シーンをまたいで残るため）
 	UiFade::SetAlpha(1.0f);
+	// 時間の速さも元に戻す（結果の画面で止めたまま次のシーンへ行かないように）
+	FpsCounter::SetTimeScale(1.0f);
 }
 
 GameScene::GameScene() {
@@ -115,6 +120,10 @@ GameScene::GameScene() {
 	// 攻撃を受けた時の、画面の端の赤い光（HPなどのUIより下に出すので先に作る）
 	damageVignette_ = gameObjectManager_->AddObject<DamageVignetteUI>(player_, textureManager_->GetHandleByName("DamageVignette.png"));
 
+	// 砕いた時の「BREAK!」の演出（ボスのHPより奥に出すので先に作る）
+	breakOverlay_ = gameObjectManager_->AddObject<BreakOverlayUI>(player_, textureManager_->GetHandleByName("BreakChevron.png"),
+		textureManager_->GetHandleByName("BreakText.png"), whiteGH);
+
 	bossHud_ = gameObjectManager_->AddObject<BossHudUI>(boss_, whiteGH,
 		textureManager_->GetHandleByName("HpName_Lef.png"), textureManager_->GetHandleByName("HpName_Rai.png"), textureManager_->GetHandleByName("HpName_Sen.png"),
 		textureManager_->GetHandleByName("HudTriangle_LowerRight.png"), textureManager_->GetHandleByName("HudTriangle_UpperLeft.png"));
@@ -146,12 +155,36 @@ GameScene::GameScene() {
 	// ボスの死亡演出の閃光（UIより上に出すので最後に作る）
 	screenFlash_ = gameObjectManager_->AddObject<ScreenFlashUI>(boss_, whiteGH);
 
+	// 結果の画面（暗転も持っているので、ほぼ一番上に出す）
+	ResultUI::Textures resultTextures;
+	resultTextures.white = whiteGH;
+	resultTextures.gradient = textureManager_->GetHandleByName("ResultGradient.png");
+	resultTextures.defeatFill = textureManager_->GetHandleByName("ResultDefeat_Fill.png");
+	resultTextures.defeatOutline = textureManager_->GetHandleByName("ResultDefeat_Outline.png");
+	resultTextures.defeatGlow = textureManager_->GetHandleByName("ResultDefeat_Glow.png");
+	resultTextures.clearFill = textureManager_->GetHandleByName("ResultClear_Fill.png");
+	resultTextures.clearOutline = textureManager_->GetHandleByName("ResultClear_Outline.png");
+	resultTextures.clearGlow = textureManager_->GetHandleByName("ResultClear_Glow.png");
+	resultTextures.optionBar = textureManager_->GetHandleByName("ResultOptionBar.png");
+	resultTextures.labelRetry = textureManager_->GetHandleByName("ResultLabel_Retry.png");
+	resultTextures.labelTitle = textureManager_->GetHandleByName("ResultLabel_Title.png");
+	resultTextures.cursor = textureManager_->GetHandleByName("ResultCursor.png");
+	result_ = gameObjectManager_->AddObject<ResultUI>(inputCommand_, resultTextures);
+
+	// 結果の流れの調整値
+	resultParame_.Register("SlowTime", resultSlowTime_, 0);
+	resultParame_.Register("FadeTime", resultFadeTime_, 1);
+	resultParame_.Register("HideFrames", resultHideFrames_, 2);
+	resultParame_.Apply();
+
 	// ムービーをスキップする長押しの溜まり具合（暗転より上に出す）
 	skipGauge_ = gameObjectManager_->AddObject<SkipGaugeUI>(textureManager_->GetHandleByName("PillarRingGauge.png"));
 
 	// ムービー中のUIの調整値
 	uiFadeParame_.Register("FadeInTime", uiFadeInTime_, 0);
 	uiFadeParame_.Register("SkipHoldTime", skipHoldTime_, 1);
+	uiFadeParame_.Register("BreakHideOutTime", breakHideOutTime_, 2);
+	uiFadeParame_.Register("BreakHideInTime", breakHideInTime_, 3);
 	uiFadeParame_.Apply();
 	// 最初は登場ムービーなので消しておく
 	UiFade::SetAlpha(0.0f);
@@ -220,19 +253,26 @@ void GameScene::Update() {
 	bossMovieEffect_->Update();
 	// 柱を落とす
 	pillarManager_->Update();
-	// エフェクトを進める（一時停止中は止める）
-	if (!GamePause::IsPaused()) {
+	// エフェクトを進める（一時停止中と、結果の画面で時間が止まっている間は止める）
+	bool isResultStopped = (resultState_ != ResultState::kNone && resultState_ != ResultState::kSlowing);
+	if (!GamePause::IsPaused() && !isResultStopped) {
 		effectsManager_->Update();
 	}
 
 	// 演出中はプレイヤーを動かさない
 	// 突進のカメラ演出が戻りきるまでも動かさない
-	player_->SetCanControl(!boss_->IsMovie() && !cameraDirector_->IsRushCameraActive());
+	// 結果の流れに入ったら動かさない
+	player_->SetCanControl(!boss_->IsMovie() && !cameraDirector_->IsRushCameraActive() && resultState_ == ResultState::kNone);
+
+	// 負けた時・勝った時の結果の流れ
+	UpdateResult();
 
 	// ムービー中はUIを消す
 	UpdateUiFade();
 	// 長押しでムービーをスキップ
 	UpdateSkip();
+	// ブレイクの演出中は、ミニマップと操作説明を消す
+	UpdateBreakHide();
 
 	// プレイヤーのHPをUIに渡す
 	if (player_ && playerHp_) {
@@ -243,8 +283,10 @@ void GameScene::Update() {
 }
 
 void GameScene::Draw() {
-	// エフェクト
-	effectsManager_->Draw();
+	// エフェクト（シーンを移る前に全部描かないようにした後は描かない）
+	if (!isHideAll_) {
+		effectsManager_->Draw();
+	}
 }
 
 void GameScene::InputRegisterCommand() {
@@ -311,6 +353,14 @@ void GameScene::ApplySceneLight() {
 void GameScene::UpdateUiFade() {
 	uiFadeParame_.ApplyIfDirty();
 
+	// 結果の流れに入ったら、遅くなるのと一緒に薄くする
+	if (resultState_ != ResultState::kNone) {
+		float rate = (resultSlowTime_ > 0.0f) ? resultTimer_ / resultSlowTime_ : 1.0f;
+		if (resultState_ != ResultState::kSlowing) { rate = 1.0f; }
+		UiFade::SetAlpha((std::min)(UiFade::GetAlpha(), 1.0f - (std::min)(rate, 1.0f)));
+		return;
+	}
+
 	// とどめのスローの間は、暗転と一緒に薄くする
 	if (boss_->IsMovieSlow()) {
 		UiFade::SetAlpha((std::min)(UiFade::GetAlpha(), 1.0f - boss_->GetScreenFadeRate()));
@@ -329,9 +379,127 @@ void GameScene::UpdateUiFade() {
 	UiFade::SetAlpha((std::min)(alpha + add, 1.0f));
 }
 
+void GameScene::UpdateResult() {
+	resultParame_.ApplyIfDirty();
+	float deltaTime = FpsCounter::GetDeltaTime();
+
+	switch (resultState_) {
+	case ResultState::kNone:
+		// 残機が0になったら負け
+		if (player_->IsDead() || player_->GetHp() <= 0) {
+			StartResult(ResultUI::Type::kDefeat);
+		} else if (boss_->IsDeathBlast() || boss_->IsDeathMovieFinished()) {
+			// ボスの大爆発（スキップした時は演出が終わった時）から勝ち
+			boss_->SetDeathMovieHold(true);
+			StartResult(ResultUI::Type::kClear);
+		}
+		break;
+
+	case ResultState::kSlowing:
+	{
+		// だんだん遅くして、ぼかしを強めていく（一時停止中は止める）
+		if (!GamePause::IsPaused()) {
+			resultTimer_ += deltaTime;
+		}
+		float rate = (resultSlowTime_ > 0.0f) ? (std::min)(resultTimer_ / resultSlowTime_, 1.0f) : 1.0f;
+		// 最初はゆっくり、最後にぐっと止まる
+		float timeScale = 1.0f - rate * rate;
+		FpsCounter::SetTimeScale(timeScale);
+		cameraDirector_->SetResultBlurRate(rate);
+
+		// 時間が止まったら、結果の画面を出す
+		if (rate >= 1.0f) {
+			FpsCounter::SetTimeScale(0.0f);
+			result_->Show(resultType_);
+			resultState_ = ResultState::kShowing;
+			resultTimer_ = 0.0f;
+		}
+		break;
+	}
+
+	case ResultState::kShowing:
+	{
+		// ほかの処理が時間の速さを変えても、止めたままにする
+		FpsCounter::SetTimeScale(0.0f);
+		cameraDirector_->SetResultBlurRate(1.0f);
+
+		// 選んだら暗転していく
+		ResultUI::Choice choice = result_->ConsumeChoice();
+		if (choice != ResultUI::Choice::kNone) {
+			nextSceneName_ = (choice == ResultUI::Choice::kRetry) ? "Game" : "Title";
+			resultState_ = ResultState::kFadeOut;
+			resultTimer_ = 0.0f;
+		}
+		break;
+	}
+
+	case ResultState::kFadeOut:
+	{
+		FpsCounter::SetTimeScale(0.0f);
+		resultTimer_ += deltaTime;
+		float rate = (resultFadeTime_ > 0.0f) ? (std::min)(resultTimer_ / resultFadeTime_, 1.0f) : 1.0f;
+		result_->SetBlackAlpha(rate);
+
+		// 真っ暗になったら、全部描かないようにする
+		if (rate >= 1.0f) {
+			HideAll();
+			resultState_ = ResultState::kHide;
+			hideFrameCount_ = 0;
+		}
+		break;
+	}
+
+	case ResultState::kHide:
+		// 真っ暗のまま数フレーム待ってから、シーンを移る（GPUが使い終わるのを待つ）
+		result_->SetBlackAlpha(1.0f);
+		hideFrameCount_++;
+		if (hideFrameCount_ >= resultHideFrames_ && !isFinished_) {
+			FpsCounter::SetTimeScale(1.0f);
+			GamePause::SetPause(false);
+			isFinished_ = true;
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void GameScene::StartResult(ResultUI::Type type) {
+	resultType_ = type;
+	resultState_ = ResultState::kSlowing;
+	resultTimer_ = 0.0f;
+}
+
+void GameScene::HideAll() {
+	isHideAll_ = true;
+
+	// 弾・爆発・地雷・衝撃波は自分で消える
+	MovieCleanup::Request();
+	// エフェクトを止める
+	GameEffect::StopAll();
+	if (shockWaveFire_) {
+		shockWaveFire_->SetEmitting(false);
+		shockWaveFire_->SetActive(false);
+	}
+
+	// プレイヤー・ボス・手・柱を描かない（動かさない）
+	player_->SetActive(false);
+	boss_->SetActive(false);
+	HandController* hands = boss_->GetHandController();
+	if (hands) {
+		static_cast<IGameObject*>(hands->GetHand(HandSide::kLeft))->SetActive(false);
+		static_cast<IGameObject*>(hands->GetHand(HandSide::kRight))->SetActive(false);
+	}
+	for (IcePillar* pillar : pillarManager_->GetPillars()) {
+		static_cast<IGameObject*>(pillar)->SetActive(false);
+	}
+}
+
 void GameScene::UpdateSkip() {
 	// スキップできない時は溜まりを戻す（押しっぱなしで入ってきた時は、一度離すまで数えない）
-	if (!boss_->CanSkipMovie()) {
+	// 結果の流れに入ったらスキップしない
+	if (!boss_->CanSkipMovie() || resultState_ != ResultState::kNone) {
 		skipHoldTimer_ = 0.0f;
 		isSkipReady_ = false;
 		skipGauge_->SetRate(0.0f);
@@ -356,6 +524,22 @@ void GameScene::UpdateSkip() {
 
 	float rate = (skipHoldTime_ > 0.0f) ? skipHoldTimer_ / skipHoldTime_ : 0.0f;
 	skipGauge_->SetRate(rate);
+}
+
+void GameScene::UpdateBreakHide() {
+	// 砕いた時のカメラの間と、BREAK!が消えきるまでは消しておく
+	bool isHide = player_->IsBreakFocus() || breakOverlay_->IsPlaying();
+	float deltaTime = FpsCounter::GetDeltaTime();
+	if (isHide) {
+		float sub = (breakHideOutTime_ > 0.0f) ? deltaTime / breakHideOutTime_ : 1.0f;
+		breakHideAlpha_ = (std::max)(breakHideAlpha_ - sub, 0.0f);
+	} else {
+		float add = (breakHideInTime_ > 0.0f) ? deltaTime / breakHideInTime_ : 1.0f;
+		breakHideAlpha_ = (std::min)(breakHideAlpha_ + add, 1.0f);
+	}
+	minimap_->SetExtraAlpha(breakHideAlpha_);
+	controlsHud_->SetExtraAlpha(breakHideAlpha_);
+	playerHp_->SetExtraAlpha(breakHideAlpha_);
 }
 
 bool GameScene::IsAnyButtonHeld() const {

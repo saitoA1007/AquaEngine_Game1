@@ -34,14 +34,15 @@ void ControlsHudUI::Update() {
 	isPad_ = IsPadConnected();
 
 	// ムービー中は消して、終わったらフェードインする（ほかのUIと同じ濃さ）
-	float alpha = alpha_ * UiFade::GetAlpha();
+	float alpha = alpha_ * UiFade::GetAlpha() * extraAlpha_;
+	currentAlpha_ = alpha;
 	SetSprite(pad_.get(), padTextureSize_, alpha);
 	SetSprite(keyboard_.get(), keyboardTextureSize_, alpha);
 }
 
 void ControlsHudUI::Draw() {
-	// ムービー中は出さない
-	if (!UiFade::IsVisible()) { return; }
+	// ムービー中やブレイクの演出中は出さない
+	if (currentAlpha_ <= 0.0f) { return; }
 
 	if (isPad_) {
 		renderQueue_->SubmitSprite(pad_.get());

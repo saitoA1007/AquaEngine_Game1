@@ -442,13 +442,15 @@ void CameraDirector::UpdateRoarBlur() {
 	if (!blurVertical || !blurHorizontal) { return; }
 
 	float roar = boss_->GetRoarRate();
-	bool isActive = roar > 0.0f;
+	// 雄たけびのぼかしと、結果の画面のぼかしの強い方を使う
+	float strength = (std::max)(roarBlurStrength_ * roar, resultBlurStrength_ * resultBlurRate_);
+	bool isActive = strength > 0.0f;
 	blurVertical->SetIsActive(isActive);
 	blurHorizontal->SetIsActive(isActive);
 	if (!isActive) { return; }
 
 	// ぼかしの強さ（標準偏差）を変える。エンジンに専用の関数が無いので、読み込みの関数で渡す
-	nlohmann::json params = { { "sd", roarBlurStrength_ * roar } };
+	nlohmann::json params = { { "sd", strength } };
 	blurVertical->LoadParams(params);
 	blurHorizontal->LoadParams(params);
 }
@@ -544,6 +546,7 @@ void CameraDirector::RegisterParam() {
 	debugParame_.Register("RoarBlurStrength", roarBlurStrength_, index++, subGroup);
 	debugParame_.Register("DeathCameraOffset", deathCameraOffset_, index++, subGroup);
 	debugParame_.Register("DeathBlendInTime", deathBlendInTime_, index++, subGroup);
+	debugParame_.Register("ResultBlurStrength", resultBlurStrength_, index++, subGroup);
 
 	debugParame_.Apply();
 }

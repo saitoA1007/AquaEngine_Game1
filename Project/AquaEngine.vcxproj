@@ -213,6 +213,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\UI\Effects\ScreenFlashUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\ArrowUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\BossHudUI.cpp" />
+    <ClCompile Include="Application\UI\Widgets\BreakOverlayUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\ControlsHudUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\HpBarUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\HpContainer.cpp" />
@@ -221,6 +222,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\UI\Widgets\MovieNameUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\PillarGaugeUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\PlayerHpUI.cpp" />
+    <ClCompile Include="Application\UI\Widgets\ResultUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\RushPromptUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\SkipGaugeUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\TimeUI.cpp" />
@@ -654,6 +656,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\UI\Effects\ScreenFlashUI.h" />
     <ClInclude Include="Application\UI\Widgets\ArrowUI.h" />
     <ClInclude Include="Application\UI\Widgets\BossHudUI.h" />
+    <ClInclude Include="Application\UI\Widgets\BreakOverlayUI.h" />
     <ClInclude Include="Application\UI\Widgets\ControlsHudUI.h" />
     <ClInclude Include="Application\UI\Widgets\HpBarUI.h" />
     <ClInclude Include="Application\UI\Widgets\HpContainer.h" />
@@ -662,6 +665,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\UI\Widgets\MovieNameUI.h" />
     <ClInclude Include="Application\UI\Widgets\PillarGaugeUI.h" />
     <ClInclude Include="Application\UI\Widgets\PlayerHpUI.h" />
+    <ClInclude Include="Application\UI\Widgets\ResultUI.h" />
     <ClInclude Include="Application\UI\Widgets\RushPromptUI.h" />
     <ClInclude Include="Application\UI\Widgets\SkipGaugeUI.h" />
     <ClInclude Include="Application\UI\Widgets\TimeUI.h" />

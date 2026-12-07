@@ -62,7 +62,8 @@ void PlayerHpUI::Update() {
 	}
 
 	// ムービー中は消して、終わったらフェードインする（ほかのUIと同じ濃さ）
-	float alpha = UiFade::GetAlpha();
+	float alpha = UiFade::GetAlpha() * extraAlpha_;
+	currentAlpha_ = alpha;
 
 	// 点滅中は数字を消したり出したりする
 	float numberAlpha = alpha;
@@ -90,8 +91,8 @@ void PlayerHpUI::Update() {
 }
 
 void PlayerHpUI::Draw() {
-	// ムービー中は出さない
-	if (!UiFade::IsVisible()) { return; }
+	// ムービー中やブレイクの演出中は出さない
+	if (currentAlpha_ <= 0.0f) { return; }
 
 	renderQueue_->SubmitSprite(face_.get());
 	renderQueue_->SubmitSprite(cross_.get());

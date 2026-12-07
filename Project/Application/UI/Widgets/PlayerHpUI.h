@@ -27,6 +27,9 @@ public:
 	// 今のHPを設定
 	void SetCurrentHp(int32_t hp);
 
+	// 追加の濃さを設定（ブレイクの演出中は消す）
+	void SetExtraAlpha(float alpha) { extraAlpha_ = alpha; }
+
 private:
 	// 帯の何番目の文字を出すか選ぶ（0が×、1から10が0から9）
 	void SetCell(GameEngine::Sprite* sprite, int32_t cell);
@@ -54,6 +57,10 @@ private:
 	bool isHpSet_ = false;
 	// 十の位を出すか
 	bool isTensVisible_ = false;
+	// 追加の濃さ（ブレイクの演出中は消す）
+	float extraAlpha_ = 1.0f;
+	// 今の濃さ（0なら描画しない）
+	float currentAlpha_ = 1.0f;
 
 	// -- 画像 --
 	// 文字1つ分の大きさ（ピクセル）

@@ -747,7 +747,8 @@ void Boss::DestroyUpdate() {
 		if (shockWaveFire_ && movieTimer_ >= deathFireTime_) {
 			shockWaveFire_->SetEmitting(false);
 		}
-		if (movieTimer_ >= deathBlastTime_) {
+		// 結果の画面を出す時は、ここで止めておく
+		if (movieTimer_ >= deathBlastTime_ && !isDeathMovieHold_) {
 			ChangeMovieStep(MovieStep::kCameraReturn);
 		}
 		break;

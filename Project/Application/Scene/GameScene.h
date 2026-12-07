@@ -13,6 +13,8 @@
 #include "Application/UI/Widgets/PlayerHpUI.h"
 #include "Application/UI/Widgets/ControlsHudUI.h"
 #include "Application/UI/Widgets/MinimapUI.h"
+#include "Application/UI/Widgets/BreakOverlayUI.h"
+#include "Application/UI/Widgets/ResultUI.h"
 #include "Application/UI/Widgets/RushPromptUI.h"
 #include "Application/Camera/CameraDirector.h"
 #include "Application/Effect/BossMovieEffect.h"
@@ -93,6 +95,26 @@ private:
 	void UpdateSkip();
 
 	/// <summary>
+	/// ブレイクの演出中は、ミニマップと操作説明を消す
+	/// </summary>
+	void UpdateBreakHide();
+
+	/// <summary>
+	/// 負けた時・勝った時の結果の流れ（スロー→結果の画面→暗転→シーンを移る）
+	/// </summary>
+	void UpdateResult();
+
+	/// <summary>
+	/// 結果の流れを始める
+	/// </summary>
+	void StartResult(ResultUI::Type type);
+
+	/// <summary>
+	/// 全部を描かないようにする（シーンを移る前に、GPUが使っている物を減らす）
+	/// </summary>
+	void HideAll();
+
+	/// <summary>
 	/// キーボード・マウス・パッドのどれかのボタンが押されているか
 	/// </summary>
 	bool IsAnyButtonHeld() const;
@@ -156,6 +178,43 @@ private: // シーン機能
 
 	// 左下のミニマップ
 	MinimapUI* minimap_ = nullptr;
+
+	// 砕いた時の「BREAK!」の演出
+	BreakOverlayUI* breakOverlay_ = nullptr;
+
+	// -- 結果の画面（hierarchyの ResultFlow でいじる） --
+	// 結果の流れの段階
+	enum class ResultState {
+		kNone,    // ゲーム中
+		kSlowing, // だんだん遅くして、ぼかしていく
+		kShowing, // 時間が止まって、結果の画面を出している
+		kFadeOut, // 選んだので暗転している
+		kHide,    // 真っ暗のまま、全部描かずに数フレーム待つ（GPUが使い終わるのを待つ）
+	};
+	ResultState resultState_ = ResultState::kNone;
+	// 結果の画面
+	ResultUI* result_ = nullptr;
+	// 結果の種類
+	ResultUI::Type resultType_ = ResultUI::Type::kDefeat;
+	// 今の段階になってからの時間（実時間）
+	float resultTimer_ = 0.0f;
+	// 真っ暗になってから待ったフレーム数
+	int32_t hideFrameCount_ = 0;
+	// 全部描かないようにしたか
+	bool isHideAll_ = false;
+	GameEngine::DebugParameter resultParame_{ "ResultFlow" };
+	// だんだん遅くして時間が止まるまでの時間（実時間）
+	float resultSlowTime_ = 1.5f;
+	// 選んでから真っ暗になるまでの時間（実時間）
+	float resultFadeTime_ = 0.6f;
+	// 真っ暗になってから、シーンを移るまでに待つフレーム数
+	int32_t resultHideFrames_ = 4;
+	// ブレイクの演出中に、ミニマップと操作説明を消す濃さ
+	float breakHideAlpha_ = 1.0f;
+	// 消すのにかける時間（実時間）
+	float breakHideOutTime_ = 0.1f;
+	// 戻すのにかける時間（実時間）
+	float breakHideInTime_ = 0.4f;
 
 	// 突進できる時の表示
 	RushPromptUI* rushPrompt_ = nullptr;
