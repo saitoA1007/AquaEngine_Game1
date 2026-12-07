@@ -3,6 +3,7 @@
 #include "FPSCounter.h"
 #include "Application/CollisionConfig.h"
 #include "Application/Effect/GameEffect.h"
+#include "Application/Effect/GameSound.h"
 
 #include <cmath>
 
@@ -37,6 +38,7 @@ PlayerBullet::PlayerBullet(GameEngine::Model* model, const Vector3& position, co
 	collider_.SetOnCollisionEnterCallback([this](const CollisionResult&) {
 		collider_.SetActive(false);
 		GameEffect::Play("BulletHit", modelComponent_.worldTransform_.transform_.translate);
+		GameSound::Play("enemyHit");
 		Destroy();
 	});
 }

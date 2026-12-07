@@ -3,6 +3,7 @@
 #include "FPSCounter.h"
 #include "Application/Boss/BossUtility.h"
 #include "Application/Effect/GameEffect.h"
+#include "Application/Effect/GameSound.h"
 
 #include <algorithm>
 
@@ -179,11 +180,13 @@ void Mine::ChangeState(State state) {
 		indicator_.SetCircle(position_, param_.explosionRadius);
 		indicator_.SetProgress(0.0f);
 		indicator_.Show();
+		GameSound::Play("mineArm");
 		break;
 
 	case State::kExplode:
 		indicator_.Hide();
 		GameEffect::Play("MineBlast", position_);
+		GameSound::Play("mineExplosion");
 		// 当たり判定を爆発用に変える
 		SetColliderType(CollisionTypeID::kBossAttack, param_.explosionRadius);
 		collider_.SetActive(true);

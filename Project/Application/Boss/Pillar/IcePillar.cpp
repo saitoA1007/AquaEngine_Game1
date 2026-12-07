@@ -5,6 +5,7 @@
 #include "Application/Camera/CameraShake.h"
 #include "Application/Boss/BossUtility.h"
 #include "Application/Effect/GameEffect.h"
+#include "Application/Effect/GameSound.h"
 
 #include <algorithm>
 #include <random>
@@ -230,6 +231,9 @@ void IcePillar::Break() {
 		GameEffect::Play("PillarBreak", center);
 		if (state_ == State::kThrown) {
 			CameraShake::Add(param_->throwBreakShake, param_->throwBreakShakeTime);
+			GameSound::Play("pillarCrash");
+		} else {
+			GameSound::Play("icePillarBreak");
 		}
 		state_ = State::kBreaking;
 		stateTimer_ = 0.0f;
@@ -240,6 +244,7 @@ void IcePillar::Break() {
 
 	if (state_ != State::kStanding) { return; }
 	GameEffect::Play("PillarBreak", GetCenter());
+	GameSound::Play("icePillarBreak");
 	state_ = State::kBreaking;
 	stateTimer_ = 0.0f;
 	isFrozen_ = false;
@@ -266,6 +271,7 @@ void IcePillar::StartPull(const Vector3& holdPos, float pullTime) {
 	pullStartPos_ = modelComponent_.worldTransform_.transform_.translate;
 	holdPos_ = holdPos;
 	pullTime_ = pullTime;
+	GameSound::Play("pillarLift");
 	// 持たれている間は弾も受けない
 	bodyCollider_.SetActive(false);
 	landingCollider_.SetActive(false);
@@ -285,6 +291,7 @@ void IcePillar::Throw(const Vector3& dir, float speed) {
 
 	// 飛んでいる間はプレイヤーに当たる
 	landingCollider_.SetActive(true);
+	GameSound::Play("pillarThrow");
 }
 
 Vector3 IcePillar::GetThrownCenter() const {
@@ -335,6 +342,7 @@ void IcePillar::OnCollision(const GameEngine::CollisionResult& result) {
 	if (hitCount_ >= param_->hitsToFreeze) {
 		isFrozen_ = true;
 		thawTimer_ = param_->thawTime;
+		GameSound::Play("pillarFreeze");
 	}
 }
 
@@ -347,6 +355,7 @@ void IcePillar::Land() {
 	CameraShake::Add(param_->landShake, param_->landShakeTime);
 	// 根元から砂埃
 	GameEffect::Play("PillarLandDust", groundPos_);
+	GameSound::Play("pillarLand");
 
 	// 弾を受けられるようにして、刺さった瞬間だけダメージを出す
 	bodyCollider_.SetActive(true);

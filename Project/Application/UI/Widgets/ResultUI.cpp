@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "ResultUI.h"
 #include "FPSCounter.h"
+#include "Application/Effect/GameSound.h"
 
 #include <algorithm>
 #include <cmath>
@@ -183,11 +184,16 @@ void ResultUI::Update() {
 		int32_t count = GetOptionCount();
 		if (isUp && !wasUp_) { selectIndex_ = (selectIndex_ + count - 1) % count; }
 		if (isDown && !wasDown_) { selectIndex_ = (selectIndex_ + 1) % count; }
+		// 選ぶ物が変わったら音を鳴らす（選択肢が1つの時は鳴らさない）
+		if (count > 1 && ((isUp && !wasUp_) || (isDown && !wasDown_))) {
+			GameSound::Play("cursor");
+		}
 		wasUp_ = isUp;
 		wasDown_ = isDown;
 
 		if (inputCommand_->IsCommandActive("Decision")) {
 			isDecided_ = true;
+			GameSound::Play("decision");
 			if (type_ == Type::kDefeat && selectIndex_ == 0) {
 				choice_ = Choice::kRetry;
 			} else {

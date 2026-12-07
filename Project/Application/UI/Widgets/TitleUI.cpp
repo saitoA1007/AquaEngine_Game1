@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "TitleUI.h"
 #include "FPSCounter.h"
+#include "Application/Effect/GameSound.h"
 
 #include <algorithm>
 #include <cmath>
@@ -147,11 +148,16 @@ void TitleUI::UpdateSelect() {
 	bool isDown = inputCommand_->IsCommandActive("SelectDown");
 	if (isUp && !wasUp_) { selectIndex_ = (selectIndex_ + 1) % 2; }
 	if (isDown && !wasDown_) { selectIndex_ = (selectIndex_ + 1) % 2; }
+	// 選ぶ物が変わったら音を鳴らす
+	if ((isUp && !wasUp_) || (isDown && !wasDown_)) {
+		GameSound::Play("cursor");
+	}
 	wasUp_ = isUp;
 	wasDown_ = isDown;
 
 	// 決定
 	if (inputCommand_->IsCommandActive("Decision")) {
+		GameSound::Play("decision");
 		if (selectIndex_ == 0) {
 			// スタートは暗転してから知らせる
 			state_ = State::kFadeOut;

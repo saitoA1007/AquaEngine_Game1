@@ -6,6 +6,7 @@ using namespace GameEngine;
 #include "PostProcess/PostEffectData.h"
 #include "Application/Common/GamePause.h"
 #include "Application/Effect/GameEffect.h"
+#include "Application/Effect/GameSound.h"
 #include "Application/Camera/CameraShake.h"
 #include "Application/Common/UiFade.h"
 #include "ParticleBehavior.h"
@@ -25,6 +26,8 @@ GameScene::~GameScene() {
 	UiFade::SetAlpha(1.0f);
 	// 時間の速さも元に戻す（結果の画面で止めたまま次のシーンへ行かないように）
 	FpsCounter::SetTimeScale(1.0f);
+	// BGMを止める（次のシーンで鳴らし直す）
+	GameSound::StopBGM();
 }
 
 GameScene::GameScene() {
@@ -33,6 +36,8 @@ GameScene::GameScene() {
 
 	// エフェクトをどこからでも出せるようにする
 	GameEffect::SetManager(effectsManager_);
+	// 効果音とBGMの音量を用意する
+	GameSound::Initialize();
 
 	// やり直しで第2フェーズからと頼まれていたら、最初の更新で始める（次からはまた第1フェーズから）
 	isStartSecondPhase_ = (startPhase_ == 2);
@@ -268,6 +273,9 @@ void GameScene::Update() {
 	// 平行光源も、変えたらすぐ反映する
 	lightParame_.ApplyIfDirty();
 	ApplySceneLight();
+	// BGM（場面に合わせて曲を変えて、暗転に合わせて小さくする）
+	UpdateBgm();
+	GameSound::Update();
 	// タイトルの間は、タイトルだけ動かす
 	if (flowState_ != FlowState::kBattle) {
 		UpdateTitle();
@@ -281,6 +289,12 @@ void GameScene::Update() {
 
 	// 暗転してムービーに切り替えた瞬間に、柱を消して、プレイヤーを最初の位置に戻す
 	if (boss_->ConsumeMovieCut()) {
+		// 死亡ムービーに切り替えたらBGMは鳴らさない。それ以外は第2フェーズの曲にする
+		if (boss_->IsDeathMovie()) {
+			isBgmSilent_ = true;
+		} else {
+			isSecondPhaseBgm_ = true;
+		}
 		pillarManager_->ClearAll();
 		player_->ResetToStart();
 		cameraDirector_->ResetForMovie();
@@ -693,4 +707,38 @@ void GameScene::SetBattleObjectsActive(bool isActive) {
 		static_cast<IGameObject*>(hands->GetHand(HandSide::kLeft))->SetActive(isActive);
 		static_cast<IGameObject*>(hands->GetHand(HandSide::kRight))->SetActive(isActive);
 	}
+}
+
+void GameScene::UpdateBgm() {
+	std::string bgm = "";
+	float fade = 0.0f;
+
+	if (flowState_ == FlowState::kTitle) {
+		// タイトル。スタートを選んだら暗転と一緒に小さくする
+		bgm = "titleBGM";
+		fade = titleUI_->GetBlackAlpha();
+	} else if (resultState_ == ResultState::kShowing || resultState_ == ResultState::kFadeOut || resultState_ == ResultState::kHide) {
+		// 結果の画面。選んだら暗転と一緒に小さくする
+		bgm = (resultType_ == ResultUI::Type::kClear) ? "clearBGM" : "defeatBGM";
+		if (resultState_ == ResultState::kFadeOut) {
+			fade = (resultFadeTime_ > 0.0f) ? (std::min)(resultTimer_ / resultFadeTime_, 1.0f) : 1.0f;
+		} else if (resultState_ == ResultState::kHide) {
+			fade = 1.0f;
+		}
+	} else if (isBgmSilent_) {
+		// 死亡ムービーに切り替えた後は、爆発の音だけにする
+		bgm = "";
+	} else {
+		// 戦闘中。ボスの暗転と一緒に小さくする
+		bgm = isSecondPhaseBgm_ ? "secondPhaseBGM" : "firstPhaseBGM";
+		fade = boss_->GetScreenFadeRate();
+		// 負けた時のスローの間も、だんだん小さくする
+		if (resultState_ == ResultState::kSlowing) {
+			float rate = (resultSlowTime_ > 0.0f) ? (std::min)(resultTimer_ / resultSlowTime_, 1.0f) : 1.0f;
+			fade = (std::max)(fade, rate);
+		}
+	}
+
+	GameSound::PlayBGM(bgm);
+	GameSound::SetBGMFade(fade);
 }

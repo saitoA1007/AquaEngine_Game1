@@ -11,6 +11,7 @@
 #include "Application/Boss/BossUtility.h"
 #include "Application/Common/GamePause.h"
 #include "Application/Effect/GameEffect.h"
+#include "Application/Effect/GameSound.h"
 #include "Application/Boss/Pillar/PillarManager.h"
 #include "Application/Camera/CameraShake.h"
 #include "ParticleBehavior.h"
@@ -278,6 +279,8 @@ void Boss::ShatterIce() {
 		Vector3 hitPos = GetPos() - dir * bodyRadius_;
 		frozenIce_->ApplyDamage(hitPos, dir, shatterDamage_, shatterRadius_);
 		GameEffect::Play("BossIceBreak", GetPos());
+		GameSound::Play("bossIceBreak");
+		GameSound::Play("bossIceBreak_Ring");
 		isFrozenIceBroken_ = true;
 		// しばらく散らばってから溶けて消える
 		isFrozenIceLeaving_ = true;
@@ -715,6 +718,7 @@ void Boss::DestroyUpdate() {
 		deathBlastTimer_ -= deltaTime;
 		if (deathBlastTimer_ <= 0.0f) {
 			GameEffect::Play("MineBlast", RandomBodyPos());
+			GameSound::Play("mineExplosion");
 			CameraShake::Add(deathSmallShake_, 0.15f);
 			deathBlastTimer_ = BossUtility::Lerp(deathBlastIntervalStart_, deathBlastIntervalEnd_, t);
 		}
@@ -725,6 +729,7 @@ void Boss::DestroyUpdate() {
 			isDead_ = true;
 			GameEffect::Play("ShockWaveRing", { pos.x, groundHeight_, pos.z });
 			GameEffect::Play("MineBlast", pos);
+			GameSound::Play("bossBigExplosion");
 			// 横に付いている手も一緒に消える
 			for (HandSide side : { HandSide::kLeft, HandSide::kRight }) {
 				BossHand* hand = handController_->GetHand(side);
@@ -1066,6 +1071,10 @@ void Boss::UpdateRoar(float deltaTime) {
 	// 手が開き始めてから（待ち時間が終わってから）進める
 	bool isOpenStarted = (movieStep_ == MovieStep::kOpen && movieTimer_ >= openDelay_);
 	if (isOpenStarted || movieStep_ == MovieStep::kAnnounce || movieStep_ == MovieStep::kCameraReturn) {
+		// 雄たけびの始まりに、低い音を鳴らす
+		if (roarTimer_ <= 0.0f) {
+			GameSound::Play("bossRoar");
+		}
 		roarTimer_ += deltaTime;
 	}
 }
@@ -1157,6 +1166,7 @@ void Boss::UpdateSlash() {
 			indicator_.Hide();
 			SetAttackHit(true, slashWidth_ * 0.5f);
 			ChangeAttackStep(AttackStep::kAction);
+			GameSound::Play("rushAttack");
 		}
 		break;
 	}
@@ -1302,6 +1312,7 @@ void Boss::UpdateShockWave() {
 			if (t >= 1.0f) {
 				indicator_.Hide();
 				gameObjectManager_->AddObject<ShockWave>(models_, Vector3{ pos.x, groundHeight_, pos.z }, shockWaveMaxRadius_, shockWaveSpeed_, shockWaveHeight_, shockWaveShake_, shockWaveFire_);
+				GameSound::Play("bossBigExplosion");
 				ChangeAttackStep(AttackStep::kRecovery);
 			}
 		}
@@ -1364,6 +1375,7 @@ void Boss::UpdateMine() {
 			Vector3 throwPos = GetPos();
 			throwPos.y += mineThrowHeight_;
 			gameObjectManager_->AddObject<Mine>(models_, throwPos, RandomStagePos(), mineParam_);
+			GameSound::Play("mineThrow");
 
 			attackCount_++;
 			attackSubTimer_ = mineThrowInterval_;
@@ -1574,6 +1586,7 @@ void Boss::EnterFreeze() {
 	freezeTimer_ = freezeDuration_;
 	ChangeState(State::kFreeze);
 	LogManager::GetInstance().Log("Freeze", "Boss");
+	GameSound::Play("bossFreeze");
 
 	// 砕ける氷を元の形に戻してボスに重ねる
 	if (frozenIce_) {
@@ -1700,6 +1713,7 @@ void Boss::FireBullet(const Vector3& position, const Vector3& direction) {
 	desc.groundHeight = groundHeight_;
 
 	gameObjectManager_->AddObject<EnemyBullet>(models_.bullet, player_, desc);
+	GameSound::Play("handShot");
 }
 
 Vector3 Boss::GetMuzzlePos() const {

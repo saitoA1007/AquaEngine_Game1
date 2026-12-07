@@ -144,6 +144,11 @@ private:
 	/// </summary>
 	void SetBattleObjectsActive(bool isActive);
 
+	/// <summary>
+	/// BGMの更新（場面に合わせて曲を変えて、暗転に合わせて小さくする）
+	/// </summary>
+	void UpdateBgm();
+
 private: // シーン機能
 
 	// -- メインカメラ --
@@ -181,6 +186,10 @@ private: // シーン機能
 	inline static bool isStartTitle_ = true;
 	// 第2フェーズから始めるのを、最初の更新で行うか
 	bool isStartSecondPhase_ = false;
+	// 第2フェーズの曲にしたか（第2フェーズのムービーに切り替えた瞬間から）
+	bool isSecondPhaseBgm_ = false;
+	// BGMを鳴らさないか（死亡ムービーに切り替えた瞬間から）
+	bool isBgmSilent_ = false;
 	// 凍らせられる柱の管理
 	std::unique_ptr<PillarManager> pillarManager_;
 	// 柱の凍結ゲージの表示

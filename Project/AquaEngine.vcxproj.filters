@@ -883,6 +883,9 @@
     <ClCompile Include="Application\UI\Widgets\TitleUI.cpp">
       <Filter>Application\UI\Widgets</Filter>
     </ClCompile>
+    <ClCompile Include="Application\Effect\GameSound.cpp">
+      <Filter>Application\Effect</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\CollisionConfig.h">
@@ -1689,6 +1692,9 @@
     </ClInclude>
     <ClInclude Include="Application\UI\Widgets\TitleUI.h">
       <Filter>Application\UI\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Effect\GameSound.h">
+      <Filter>Application\Effect</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

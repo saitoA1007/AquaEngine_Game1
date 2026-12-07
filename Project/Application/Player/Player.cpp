@@ -12,6 +12,7 @@
 #include "LogManager.h"
 #include "Application/Common/GamePause.h"
 #include "Application/Effect/GameEffect.h"
+#include "Application/Effect/GameSound.h"
 #include "Application/Boss/Pillar/PillarManager.h"
 #include "Application/Camera/CameraShake.h"
 
@@ -329,6 +330,7 @@ void Player::StartDash() {
 
 	// 足元から砂埃
 	GameEffect::Play("RushDust", dashStartPos_);
+	GameSound::Play("playerDash");
 }
 
 void Player::UpdateDash() {
@@ -446,6 +448,7 @@ void Player::Shoot() {
 	// 弾を生成
 	gameObjectManager_->AddObject<PlayerBullet>(bulletModel_, shootPos, forward, bulletSpeed_, bulletLifeTime_, bulletScale_);
 	GameEffect::Play("MuzzleFlash", shootPos);
+	GameSound::Play("playerShot");
 
 	// 次に撃てるまでの時間をセット
 	shootTimer_ = shootInterval_;
@@ -474,6 +477,7 @@ void Player::FindRushTarget() {
 
 void Player::StartRush() {
 	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+	GameSound::Play("rushAttack");
 	Vector3 targetPos = rushTarget_->GetRushPosition();
 
 	// 相手の方へ一直線
@@ -511,6 +515,7 @@ void Player::StartRush() {
 
 void Player::BeginNextDash(bool canUsePillar) {
 	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+	GameSound::Play("rushAttack");
 
 	// 凍った柱があれば、今いる場所から一番近い柱へ
 	IcePillar* pillar = (canUsePillar && pillarManager_) ? pillarManager_->FindNearestFrozen(pos, chainSearchDistance_) : nullptr;
@@ -763,6 +768,7 @@ void Player::TakeDamage(int32_t damage, const std::string& cause) {
 	hp_ = (std::max)(hp_ - damage, 0);
 	damageInvincibleTimer_ = damageInvincibleTime_;
 	GameEffect::Play("PlayerHit", GetBodyCenter());
+	GameSound::Play("playerHit");
 	// カメラを揺らして、画面の端を赤く光らせる
 	CameraShake::Add(damageShake_, damageShakeTime_);
 	damageFlashTimer_ = damageFlashTime_;

@@ -50,6 +50,9 @@ public:
 	// 選んだ物を取得（1回聞いたらkNoneに戻る）
 	Choice ConsumeChoice();
 
+	// 暗転の濃さを取得(0~1。BGMを一緒に小さくするのに使う)
+	float GetBlackAlpha() const { return blackAlpha_; }
+
 private:
 	// 状態
 	enum class State {

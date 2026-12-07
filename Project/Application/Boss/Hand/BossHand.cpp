@@ -9,6 +9,7 @@
 #include "LogManager.h"
 #include "Application/Camera/CameraShake.h"
 #include "Application/Effect/GameEffect.h"
+#include "Application/Effect/GameSound.h"
 #include <cmath>
 #include <algorithm>
 
@@ -294,6 +295,7 @@ void BossHand::UpdateGroundPunch(float deltaTime) {
 			pos.y = groundY;
 			// ズドン
 			GameEffect::Play("FistImpact", { pos.x, param_->groundHeight, pos.z });
+			GameSound::Play("fistAttack");
 			CameraShake::Add(param_->groundPunchShake, param_->groundPunchShakeTime);
 			SetAttackHit(true, param_->slamRadius);
 			isPunchLanded_ = true;
@@ -329,6 +331,8 @@ bool BossHand::BreakFreeze() {
 
 	// 氷を砕く（プレイヤー側から当たったことにする）
 	ShatterIce();
+	GameSound::Play("bossIceBreak");
+	GameSound::Play("bossIceBreak_Ring");
 
 	// 氷が砕けたら、残っている柱も全部砕ける
 	if (pillarManager_) {
@@ -588,6 +592,7 @@ void BossHand::UpdateSlam(float deltaTime) {
 				pos.y = groundY;
 				isSlamLanded_ = true;
 				GameEffect::Play("FistImpact", { pos.x, param_->groundHeight, pos.z });
+				GameSound::Play("groundSlam");
 				CameraShake::Add(param_->slamLandShake, param_->slamLandShakeTime);
 				stepTimer_ = 0.0f;
 				indicator_.Hide();
@@ -648,6 +653,7 @@ void BossHand::UpdatePunch(float deltaTime) {
 			indicator_.Hide();
 			SetAttackHit(true, param_->attackRadius);
 			ChangeStep(AttackStep::kAction);
+			GameSound::Play("rushAttack");
 		}
 		break;
 	}
@@ -815,6 +821,10 @@ void BossHand::UpdatePincer(float deltaTime) {
 		if (stepTimer_ >= param_->pincerActionTime) {
 			pos = contactPos;
 			SetAttackHit(false);
+			// 両手が同時にぶつかるので、音は左手の時だけ鳴らす
+			if (side_ == HandSide::kLeft) {
+				GameSound::Play("pincerClap");
+			}
 			ChangeStep(AttackStep::kRecovery);
 		}
 		break;
@@ -948,6 +958,7 @@ void BossHand::EnterFreeze() {
 	state_ = State::kFreeze;
 	freezeTimer_ = param_->freezeDuration;
 	LogManager::GetInstance().Log("Freeze", (side_ == HandSide::kLeft) ? "LeftHand" : "RightHand");
+	GameSound::Play("bossFreeze");
 	SetAttackHit(false);
 	indicator_.Hide();
 
@@ -1117,6 +1128,7 @@ void BossHand::FireBullet(const Vector3& position, const Vector3& direction, flo
 	desc.groundHeight = param_->groundHeight;
 
 	gameObjectManager_->AddObject<EnemyBullet>(models_.bullet, player_, desc);
+	GameSound::Play("handShot");
 
 	// 撃った反動
 	PlayAnimation("ShotRecoil", false, true);
