@@ -15,6 +15,48 @@
                 0.0,
                 0.0
             ]
+        },
+        {
+            "Name": "FX_PlayerHitStar",
+            "ParticleName": "FX_PlayerHitStar",
+            "ModelName": "plane.obj",
+            "MaxNum": 2,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "Name": "FX_PlayerHitSpike",
+            "ParticleName": "FX_PlayerHitSpike",
+            "ModelName": "plane.obj",
+            "MaxNum": 2,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "Name": "FX_PlayerHitSpark",
+            "ParticleName": "FX_PlayerHitSpark",
+            "ModelName": "plane.obj",
+            "MaxNum": 24,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
         }
     ]
 }

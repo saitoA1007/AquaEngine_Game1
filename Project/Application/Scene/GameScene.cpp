@@ -112,6 +112,9 @@ GameScene::GameScene() {
 
 	// UIを生成（白い画像に色を付けて使う）
 	uint32_t whiteGH = textureManager_->GetHandleByName("white2x2.png");
+	// 攻撃を受けた時の、画面の端の赤い光（HPなどのUIより下に出すので先に作る）
+	damageVignette_ = gameObjectManager_->AddObject<DamageVignetteUI>(player_, textureManager_->GetHandleByName("DamageVignette.png"));
+
 	bossHud_ = gameObjectManager_->AddObject<BossHudUI>(boss_, whiteGH,
 		textureManager_->GetHandleByName("HpName_Lef.png"), textureManager_->GetHandleByName("HpName_Rai.png"), textureManager_->GetHandleByName("HpName_Sen.png"));
 	playerHp_ = gameObjectManager_->AddObject<HpContainer>("PlayerHp", whiteGH);

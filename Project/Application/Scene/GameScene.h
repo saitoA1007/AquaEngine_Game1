@@ -16,6 +16,7 @@
 #include "Application/Boss/Pillar/PillarManager.h"
 #include "Application/UI/Widgets/PillarGaugeUI.h"
 #include "Application/UI/Effects/ScreenFlashUI.h"
+#include "Application/UI/Effects/DamageVignetteUI.h"
 #include "Application/UI/Widgets/SkipGaugeUI.h"
 #include "Application/UI/Widgets/MovieNameUI.h"
 #include "Animator.h"
@@ -147,6 +148,9 @@ private: // シーン機能
 
 	// ボスの死亡演出の閃光
 	ScreenFlashUI* screenFlash_ = nullptr;
+
+	// 攻撃を受けた時の、画面の端の赤い光
+	DamageVignetteUI* damageVignette_ = nullptr;
 
 	// ムービーで出す名前
 	MovieNameUI* movieName_ = nullptr;

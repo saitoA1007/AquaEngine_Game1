@@ -29,6 +29,62 @@
                 0.0,
                 0.0
             ]
+        },
+        {
+            "Name": "FX_BossIceSpark",
+            "ParticleName": "FX_BossIceSpark",
+            "ModelName": "plane.obj",
+            "MaxNum": 48,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "Name": "FX_BossIceStarFlash",
+            "ParticleName": "FX_BossIceStarFlash",
+            "ModelName": "plane.obj",
+            "MaxNum": 2,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "Name": "FX_BossIceSlash",
+            "ParticleName": "FX_BossIceSlash",
+            "ModelName": "plane.obj",
+            "MaxNum": 6,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "Name": "FX_BossIceSpikeBurst",
+            "ParticleName": "FX_BossIceSpikeBurst",
+            "ModelName": "plane.obj",
+            "MaxNum": 2,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
         }
     ]
 }

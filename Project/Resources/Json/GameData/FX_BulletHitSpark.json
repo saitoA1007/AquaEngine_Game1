@@ -1,0 +1,168 @@
+{
+    "FX_BulletHitSpark": {
+        "Emitter": {
+            "ColorEmit": {
+                "Enable": false
+            },
+            "Defalut": {
+                "Color": [
+                    0.78,
+                    1.0,
+                    0.35,
+                    1.0
+                ],
+                "EmittePos": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "LifeTime": 0.22,
+                "Rotate": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "Scale": [
+                    0.1,
+                    0.8,
+                    1.0
+                ]
+            },
+            "DirectionEmit": {
+                "Direction": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "Enable": true,
+                "MaxSpeed": 14,
+                "MinSpeed": 8,
+                "SpreadAngle": 180
+            },
+            "IsActiveBlendAdd": true,
+            "IsBillBoard": true,
+            "IsEmitByDistance": false,
+            "IsLoop": false,
+            "LifeTimeEmit": {
+                "Enable": true,
+                "MaxLifeTime": 0.22,
+                "MinLifeTime": 0.12
+            },
+            "RotateEmit": {
+                "Enable": false
+            },
+            "RotateVelocityEmit": {
+                "Enable": false
+            },
+            "ScaleEmit": {
+                "Enable": false
+            },
+            "ShapeEmit": {
+                "Enable": true,
+                "Shape": {
+                    "_ShapeType": "Sphere",
+                    "_boxSize": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "_emitFromShell": false,
+                    "_radius": 0.2
+                }
+            },
+            "SpawnCoolTime": 0.0,
+            "SpawnDistance": 0.5,
+            "SpawnMaxCount": 6,
+            "TextureEmit": {
+                "Enable": true,
+                "Texture": {
+                    "_TextureName": "IceSpark.png"
+                }
+            },
+            "VelocityEmit": {
+                "Enable": false
+            }
+        },
+        "Particle": {
+            "AlphaOverLifeTime": {
+                "EaseCurve": {
+                    "_EaseCurve": [
+                        {
+                            "inTangent": 1.0,
+                            "mode": "Linear",
+                            "outTangent": 1.0,
+                            "time": 0.0,
+                            "value": 0.0
+                        },
+                        {
+                            "inTangent": 1.0,
+                            "mode": "Linear",
+                            "outTangent": 1.0,
+                            "time": 1.0,
+                            "value": 1.0
+                        }
+                    ]
+                },
+                "Enable": true,
+                "EndAlpha": 0.0
+            },
+            "Attraction": {
+                "Enable": false
+            },
+            "ColorOverLifeTime": {
+                "Enable": false
+            },
+            "GravityField": {
+                "Enable": true,
+                "Direction": [
+                    0.0,
+                    -1.0,
+                    0.0
+                ],
+                "Strength": 10,
+                "MaxSpeed": 0.0
+            },
+            "RotationByVelocity": {
+                "Enable": true
+            },
+            "SizeOverLifeTime": {
+                "EaseCurve": {
+                    "_EaseCurve": [
+                        {
+                            "inTangent": 1.0,
+                            "mode": "Linear",
+                            "outTangent": 1.0,
+                            "time": 0.0,
+                            "value": 0.0
+                        },
+                        {
+                            "inTangent": 1.0,
+                            "mode": "Linear",
+                            "outTangent": 1.0,
+                            "time": 1.0,
+                            "value": 1.0
+                        }
+                    ]
+                },
+                "Enable": true,
+                "EndSize": 1.0,
+                "SeparateAxes": true,
+                "SeparateAxesEndSize": [
+                    0.02,
+                    0.2,
+                    1.0
+                ]
+            },
+            "Trail": {
+                "Enable": false
+            },
+            "VelocityOverLifeTime": {
+                "Enable": false
+            },
+            "Vortex": {
+                "Enable": false
+            }
+        },
+        "SceneName": "Game"
+    }
+}

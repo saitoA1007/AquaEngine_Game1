@@ -82,6 +82,8 @@ public:
 	const IRushTarget* GetRushTarget() const { return rushTarget_; }
 	// 無敵か（溜めと突進中、被弾後しばらくは無敵）
 	bool IsInvincible() const { return IsRushing() || damageInvincibleTimer_ > 0.0f; }
+	// 攻撃を受けた時の、画面の端の赤い光の濃さ(0~1)
+	float GetDamageFlashRate() const;
 
 	// HPを取得
 	int32_t GetHp() const { return hp_; }
@@ -287,6 +289,16 @@ private:
 	float damageInvincibleTime_ = 1.5f;
 	// 無敵の残り時間
 	float damageInvincibleTimer_ = 0.0f;
+	// 攻撃を受けた時のカメラの揺れの強さ
+	float damageShake_ = 0.35f;
+	// 攻撃を受けた時のカメラの揺れの時間
+	float damageShakeTime_ = 0.2f;
+	// 攻撃を受けた時の、画面の端の赤い光の一番濃い時の濃さ
+	float damageFlashAlpha_ = 0.7f;
+	// 画面の端の赤い光が消えるまでの時間（実時間）
+	float damageFlashTime_ = 0.45f;
+	// 画面の端の赤い光の残り時間
+	float damageFlashTimer_ = 0.0f;
 	// 無敵中の点滅の速さ（1秒に何回）
 	float blinkSpeed_ = 15.0f;
 	// やられたか

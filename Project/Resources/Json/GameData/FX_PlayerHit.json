@@ -1,7 +1,7 @@
 {
     "FX_PlayerHit": {
         "Emitter": {
-            "SpawnMaxCount": 16,
+            "SpawnMaxCount": 24,
             "SpawnCoolTime": 0.0,
             "IsLoop": false,
             "IsBillBoard": true,
@@ -21,9 +21,9 @@
                     0.0
                 ],
                 "Scale": [
-                    0.3,
-                    0.3,
-                    0.3
+                    0.5,
+                    0.5,
+                    0.5
                 ],
                 "Color": [
                     1.0,
@@ -58,8 +58,8 @@
                     1.0,
                     0.0
                 ],
-                "MinSpeed": 3.0,
-                "MaxSpeed": 7.0,
+                "MinSpeed": 4,
+                "MaxSpeed": 10,
                 "SpreadAngle": 180.0
             },
             "LifeTimeEmit": {

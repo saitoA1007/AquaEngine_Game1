@@ -1,0 +1,48 @@
+{
+    "Duration": 0.1,
+    "IsLoop": false,
+    "Tracks": [
+        {
+            "Name": "FX_PillarStarFlash",
+            "ParticleName": "FX_PillarStarFlash",
+            "ModelName": "plane.obj",
+            "MaxNum": 2,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "Name": "FX_PillarSpikeBurst",
+            "ParticleName": "FX_PillarSpikeBurst",
+            "ModelName": "plane.obj",
+            "MaxNum": 2,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "Name": "FX_PillarSlash",
+            "ParticleName": "FX_PillarSlash",
+            "ModelName": "plane.obj",
+            "MaxNum": 4,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        }
+    ]
+}

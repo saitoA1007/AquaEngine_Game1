@@ -13,6 +13,7 @@
 #include "Application/Common/GamePause.h"
 #include "Application/Effect/GameEffect.h"
 #include "Application/Boss/Pillar/PillarManager.h"
+#include "Application/Camera/CameraShake.h"
 
 #include <vector>
 #include <algorithm>
@@ -78,6 +79,13 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	debugParame_.Register("BodyOffsetY", bodyOffsetY_, index++, "Health");
 	debugParame_.Register("InvincibleTime", damageInvincibleTime_, index++, "Health");
 	debugParame_.Register("BlinkSpeed", blinkSpeed_, index++, "Health");
+
+	// 攻撃を受けた時の手応え
+	index = 0;
+	debugParame_.Register("Shake", damageShake_, index++, "Damage");
+	debugParame_.Register("ShakeTime", damageShakeTime_, index++, "Damage");
+	debugParame_.Register("FlashAlpha", damageFlashAlpha_, index++, "Damage");
+	debugParame_.Register("FlashTime", damageFlashTime_, index++, "Damage");
 	debugParame_.Apply();
 
 	// 最初の位置と向きを覚えておく（ムービーの時に戻す）
@@ -113,6 +121,11 @@ void Player::Update() {
 	// 被弾後の無敵時間（スローの影響を受けないように実時間）
 	if (damageInvincibleTimer_ > 0.0f && !GamePause::IsPaused()) {
 		damageInvincibleTimer_ -= FpsCounter::GetDeltaTime();
+	}
+
+	// 画面の端の赤い光（実時間で消えていく）
+	if (damageFlashTimer_ > 0.0f && !GamePause::IsPaused()) {
+		damageFlashTimer_ -= FpsCounter::GetDeltaTime();
 	}
 
 	if (IsRushing()) {
@@ -463,6 +476,8 @@ void Player::UpdateRush() {
 		if (t >= 1.0f) {
 			// 柱に着いたら砕いて、次の行き先へ
 			if (currentPillar_) {
+				// 当たった手応え（プレイヤーの体の位置に、鋭い光を出す）
+				GameEffect::Play("PillarRushHit", GetBodyCenter());
 				currentPillar_->Break();
 				currentPillar_ = nullptr;
 				chainCount_++;
@@ -595,6 +610,13 @@ void Player::OnCollision(const GameEngine::CollisionResult& result) {
 	}
 }
 
+float Player::GetDamageFlashRate() const {
+	if (damageFlashTimer_ <= 0.0f || damageFlashTime_ <= 0.0f) { return 0.0f; }
+	// 受けた瞬間が一番濃くて、だんだん消える（最後はゆっくり）
+	float t = damageFlashTimer_ / damageFlashTime_;
+	return damageFlashAlpha_ * t * t;
+}
+
 void Player::TakeDamage(int32_t damage, const std::string& cause) {
 	// 無敵中・やられた後は受けない
 	if (IsInvincible() || isDead_) { return; }
@@ -602,6 +624,9 @@ void Player::TakeDamage(int32_t damage, const std::string& cause) {
 	hp_ = (std::max)(hp_ - damage, 0);
 	damageInvincibleTimer_ = damageInvincibleTime_;
 	GameEffect::Play("PlayerHit", GetBodyCenter());
+	// カメラを揺らして、画面の端を赤く光らせる
+	CameraShake::Add(damageShake_, damageShakeTime_);
+	damageFlashTimer_ = damageFlashTime_;
 	LogManager::GetInstance().Log("Damage : HP " + std::to_string(hp_) + " / " + std::to_string(maxHp_) + " (by " + cause + ")", "Player");
 
 	// 0になったらやられた（ゲームオーバーはまだ無いのでログだけ）

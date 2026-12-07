@@ -15,6 +15,34 @@
                 0.0,
                 0.0
             ]
+        },
+        {
+            "Name": "FX_BulletHitStar",
+            "ParticleName": "FX_BulletHitStar",
+            "ModelName": "plane.obj",
+            "MaxNum": 2,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "Name": "FX_BulletHitSpark",
+            "ParticleName": "FX_BulletHitSpark",
+            "ModelName": "plane.obj",
+            "MaxNum": 8,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
         }
     ]
 }

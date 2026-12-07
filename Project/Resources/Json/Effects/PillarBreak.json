@@ -15,6 +15,20 @@
                 0.0,
                 0.0
             ]
+        },
+        {
+            "Name": "FX_PillarSpark",
+            "ParticleName": "FX_PillarSpark",
+            "ModelName": "plane.obj",
+            "MaxNum": 16,
+            "EmitMode": "Burst",
+            "StartTime": 0.0,
+            "Duration": 1.0,
+            "Offset": [
+                0.0,
+                0.0,
+                0.0
+            ]
         }
     ]
 }
