@@ -114,6 +114,8 @@ private:
 	float enemyBoxSize_ = 2.0f;
 	// 凍った柱1本を囲む箱の大きさ（中心から端まで）
 	float pillarBoxSize_ = 2.0f;
+	// 凍った柱もカメラに収めるか（ミニマップで見せるので、今はオフ）
+	bool isIncludeFrozenPillars_ = false;
 	// 柱の管理
 	const PillarManager* pillarManager_ = nullptr;
 	// 箱の高さ（浮いている手も入るように）

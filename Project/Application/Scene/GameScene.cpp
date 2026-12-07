@@ -116,8 +116,9 @@ GameScene::GameScene() {
 	damageVignette_ = gameObjectManager_->AddObject<DamageVignetteUI>(player_, textureManager_->GetHandleByName("DamageVignette.png"));
 
 	bossHud_ = gameObjectManager_->AddObject<BossHudUI>(boss_, whiteGH,
-		textureManager_->GetHandleByName("HpName_Lef.png"), textureManager_->GetHandleByName("HpName_Rai.png"), textureManager_->GetHandleByName("HpName_Sen.png"));
-	playerHp_ = gameObjectManager_->AddObject<HpContainer>("PlayerHp", whiteGH);
+		textureManager_->GetHandleByName("HpName_Lef.png"), textureManager_->GetHandleByName("HpName_Rai.png"), textureManager_->GetHandleByName("HpName_Sen.png"),
+		textureManager_->GetHandleByName("HudTriangle_LowerRight.png"), textureManager_->GetHandleByName("HudTriangle_UpperLeft.png"));
+	playerHp_ = gameObjectManager_->AddObject<PlayerHpUI>(textureManager_->GetHandleByName("PlayerFace.png"), textureManager_->GetHandleByName("HpDigits.png"));
 
 	// 突進できる時の表示
 	uint32_t rushSpaceGH = textureManager_->GetHandleByName("RushButton_Space.png");
@@ -126,8 +127,18 @@ GameScene::GameScene() {
 
 	// 柱の凍結ゲージ
 	pillarGauge_ = gameObjectManager_->AddObject<PillarGaugeUI>(pillarManager_.get(), mainCamera_.get(), textureManager_->GetHandleByName("PillarRingGauge.png"));
-	playerHp_->SetMaxHp(player_->GetMaxHp());
 	playerHp_->SetCurrentHp(player_->GetHp());
+
+	// 右下の操作説明（パッドとキーボードで絵を切り替える）
+	controlsHud_ = gameObjectManager_->AddObject<ControlsHudUI>(textureManager_->GetHandleByName("ControlsHud_Pad.png"), textureManager_->GetHandleByName("ControlsHud_Keyboard.png"));
+
+	// 左下のミニマップ
+	MinimapUI::Textures minimapTextures;
+	minimapTextures.base = textureManager_->GetHandleByName("MinimapBase.png");
+	minimapTextures.arrow = textureManager_->GetHandleByName("MinimapArrow.png");
+	minimapTextures.dot = textureManager_->GetHandleByName("MinimapDot.png");
+	minimapTextures.diamond = textureManager_->GetHandleByName("MinimapDiamond.png");
+	minimap_ = gameObjectManager_->AddObject<MinimapUI>(player_, boss_, pillarManager_.get(), minimapTextures);
 
 	// ムービーで出す名前（暗転より下に出すので、閃光より先に作る）
 	movieName_ = gameObjectManager_->AddObject<MovieNameUI>(boss_, textureManager_->GetHandleByName("Name_RaiLef_Reveal.png"), textureManager_->GetHandleByName("Name_Sen_Reveal.png"));
@@ -275,7 +286,9 @@ void GameScene::InputRegisterCommand() {
 	// 弾を撃つ
 	inputCommand_->RegisterCommand("Shoot", { KeyBinding{ DIK_SPACE, PressType::kPush }, PadButtonBinding{ XINPUT_GAMEPAD_RIGHT_SHOULDER, PressType::kPush }, PadTriggerBinding{ PadSide::kRight, PressType::kPush } });
 	// 凍った相手に突進（押した瞬間だけ。撃ちながら押し直すと突進）
-	inputCommand_->RegisterCommand("Rush", { KeyBinding{ DIK_SPACE, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_RIGHT_SHOULDER, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kTrigger }, PadTriggerBinding{ PadSide::kRight, PressType::kTrigger } });
+	inputCommand_->RegisterCommand("Rush", { KeyBinding{ DIK_SPACE, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_RIGHT_SHOULDER, PressType::kTrigger }, PadTriggerBinding{ PadSide::kRight, PressType::kTrigger } });
+	// 回避（押した瞬間だけ）
+	inputCommand_->RegisterCommand("Dash", { KeyBinding{ DIK_LSHIFT, PressType::kTrigger }, KeyBinding{ DIK_LCONTROL, PressType::kTrigger }, PadButtonBinding{ XINPUT_GAMEPAD_A, PressType::kTrigger } });
 }
 
 void GameScene::ApplySceneLight() {
@@ -325,7 +338,8 @@ void GameScene::UpdateSkip() {
 		return;
 	}
 
-	bool isHold = inputCommand_->IsCommandActive("SkipMovie");
+	// どのボタンでも、長押しすればスキップ
+	bool isHold = IsAnyButtonHeld();
 	if (!isHold) {
 		// 離したら溜まりを戻す
 		isSkipReady_ = true;
@@ -342,6 +356,24 @@ void GameScene::UpdateSkip() {
 
 	float rate = (skipHoldTime_ > 0.0f) ? skipHoldTimer_ / skipHoldTime_ : 0.0f;
 	skipGauge_->SetRate(rate);
+}
+
+bool GameScene::IsAnyButtonHeld() const {
+	// キーボード
+	for (int key = 0; key < 256; key++) {
+		if (input_->PushKey(static_cast<BYTE>(key))) { return true; }
+	}
+	// マウス
+	for (int button = 0; button < 8; button++) {
+		if (input_->PushMouse(button)) { return true; }
+	}
+	// パッドのボタン（十字キー・スタート・スティック押し込み・LB・RB・A・B・X・Yなど）
+	for (int bit = 0; bit < 16; bit++) {
+		if (input_->PushPad(static_cast<WORD>(1 << bit))) { return true; }
+	}
+	// パッドのトリガー
+	if (input_->GetPushPadLeftTrigger() || input_->GetPushPadRightTrigger()) { return true; }
+	return false;
 }
 
 void GameScene::UpdateFollowCamera() {

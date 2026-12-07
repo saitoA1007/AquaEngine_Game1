@@ -13,7 +13,8 @@ class Boss;
 /// </summary>
 class BossHudUI : public GameEngine::IGameObject {
 public:
-	BossHudUI(Boss* boss, uint32_t texture, uint32_t lefNameTexture, uint32_t raiNameTexture, uint32_t senNameTexture);
+	BossHudUI(Boss* boss, uint32_t texture, uint32_t lefNameTexture, uint32_t raiNameTexture, uint32_t senNameTexture,
+		uint32_t lowerRightTriangle, uint32_t upperLeftTriangle);
 	~BossHudUI() = default;
 
 	// 初期化処理
@@ -26,16 +27,26 @@ public:
 	void Draw() override;
 
 private:
+	// 右に傾いた平行四辺形1枚分（左の三角・真ん中の四角・右の三角を並べて作る）
+	struct Slant {
+		// 左の三角（右下半分が塗られた画像）
+		std::unique_ptr<GameEngine::Sprite> left;
+		// 真ん中の四角
+		std::unique_ptr<GameEngine::Sprite> mid;
+		// 右の三角（左上半分が塗られた画像）
+		std::unique_ptr<GameEngine::Sprite> right;
+	};
+
 	// ゲージ1本分
 	struct Gauge {
 		// 枠
-		std::unique_ptr<GameEngine::Sprite> frame;
+		Slant frame;
 		// 背景
-		std::unique_ptr<GameEngine::Sprite> back;
+		Slant back;
 		// 減った分が遅れて縮む部分
-		std::unique_ptr<GameEngine::Sprite> effect;
+		Slant effect;
 		// 中身
-		std::unique_ptr<GameEngine::Sprite> fill;
+		Slant fill;
 		// 遅れて縮む部分の割合
 		float effectRatio = 1.0f;
 		// 縮み始めるまでの時間
@@ -50,6 +61,9 @@ private:
 	Boss* boss_ = nullptr;
 	// 使う画像（白い画像に色を付けて使う）
 	uint32_t texture_ = 0;
+	// 平行四辺形の端の三角の画像（右下半分が塗られた物、左上半分が塗られた物）
+	uint32_t lowerRightTriangle_ = 0;
+	uint32_t upperLeftTriangle_ = 0;
 	// パラメータ機能
 	std::unique_ptr<GameEngine::DebugParameter> debugParame_;
 
@@ -95,6 +109,8 @@ private:
 	float rowGap_ = 4.0f;
 	// 枠の太さ
 	float frameThickness_ = 2.0f;
+	// 傾き（高さ1ピクセルあたり、右へずれるピクセル数）
+	float slant_ = 0.6f;
 	// スプライトの基準点（左上なら0,0、中心なら0.5,0.5）
 	Vector2 spriteAnchor_ = { 0.0f,0.0f };
 
@@ -126,8 +142,17 @@ private:
 	void UpdateGauge(Gauge& gauge, float left, float top, float width, float height,
 		float ratio, const Vector4& fillColor, bool isVisible, bool useEffect, float deltaTime);
 
+	// 平行四辺形を作る
+	void InitSlant(Slant& slant);
+
+	// 平行四辺形を配置（bottomLeftは左下の角のX）
+	void SetSlant(Slant& slant, float bottomLeft, float top, float width, float height, const Vector4& color);
+
 	// スプライトを四角として配置
 	void SetRect(GameEngine::Sprite* sprite, float left, float top, float width, float height, const Vector4& color);
+
+	// 平行四辺形を描画
+	void DrawSlant(const Slant& slant);
 
 	// ゲージを描画
 	void DrawGauge(const Gauge& gauge);

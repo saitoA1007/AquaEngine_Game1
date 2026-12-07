@@ -81,7 +81,9 @@ public:
 	// 今狙える相手（いなければnullptr）
 	const IRushTarget* GetRushTarget() const { return rushTarget_; }
 	// 無敵か（溜めと突進中、被弾後しばらくは無敵）
-	bool IsInvincible() const { return IsRushing() || damageInvincibleTimer_ > 0.0f; }
+	bool IsInvincible() const { return IsRushing() || damageInvincibleTimer_ > 0.0f || dashInvincibleTimer_ > 0.0f; }
+	// 回避中か
+	bool IsDashing() const { return isDashing_; }
 	// 攻撃を受けた時の、画面の端の赤い光の濃さ(0~1)
 	float GetDamageFlashRate() const;
 
@@ -137,6 +139,40 @@ private:
 	float startRotateY_ = 0.0f;
 	// スティックが反応しない範囲（0~1）
 	float stickDeadZone_ = 0.25f;
+
+	// -- 回避（短く素早く移動する。続けて2回までできる） --
+	// 1回で進む距離
+	float dashDistance_ = 6.0f;
+	// 1回にかける時間
+	float dashTime_ = 0.18f;
+	// 2回目の距離の倍率
+	float secondDashScale_ = 1.0f;
+	// 無敵の時間（回避を始めてから）
+	float dashInvincibleTime_ = 0.2f;
+	// 1回目が終わってから、2回目を受け付ける時間
+	float dashChainWindow_ = 0.5f;
+	// 2回使い切った後、また回避できるまでの時間
+	float dashCooldown_ = 0.6f;
+	// 回避中か
+	bool isDashing_ = false;
+	// 回避してからの時間
+	float dashTimer_ = 0.0f;
+	// 今の回避の向き
+	Vector3 dashDir_ = { 0.0f,0.0f,1.0f };
+	// 今の回避の距離
+	float currentDashDistance_ = 0.0f;
+	// 回避を始めた位置
+	Vector3 dashStartPos_ = { 0.0f,0.0f,0.0f };
+	// 続けて回避した回数（0、1、2）
+	int32_t dashCount_ = 0;
+	// 2回目を受け付ける残り時間
+	float dashChainTimer_ = 0.0f;
+	// 使い切った後の待ちの残り時間
+	float dashCooldownTimer_ = 0.0f;
+	// 回避の無敵の残り時間
+	float dashInvincibleTimer_ = 0.0f;
+	// 1回目の途中で次の回避が押されたか（終わったらすぐ2回目をする）
+	bool isDashQueued_ = false;
 
 
 	// 弾を生成する機能
@@ -235,6 +271,8 @@ private:
 	GameEngine::EffectObject* rushAuraEffect_ = nullptr;
 	// 連鎖の軌跡
 	GameEngine::EffectObject* chainTrailEffect_ = nullptr;
+	// 回避中の残像
+	GameEngine::EffectObject* dashTrailEffect_ = nullptr;
 	// 最後に飛んだ相手がボス本体か
 	bool isBreakTargetBoss_ = false;
 	// 最後の相手へ飛んだ回数
@@ -311,6 +349,16 @@ private:
 
 	// 移動
 	void Move();
+	// 入力の向きを取得（入力がなければfalse）
+	bool GetInputDir(Vector3& dir) const;
+	// 回避できるか
+	bool CanDash() const;
+	// 回避を始める
+	void StartDash();
+	// 回避の更新
+	void UpdateDash();
+	// 回避の受付・待ちの時間を進める
+	void UpdateDashTimers(float deltaTime);
 	// 左スティックの傾きを取得（-1~1、長さは1まで）
 	Vector2 GetLeftStick() const;
 	// 向きの更新

@@ -39,6 +39,15 @@ Player::Player(GameEngine::InputCommand* inputCommand, GameEngine::Model* model,
 	debugParame_.Register("MoveSpeed", moveSpeed_);
 	debugParame_.Register("StickDeadZone", stickDeadZone_);
 	debugParame_.Register("TurnSpeed", turnSpeed_);
+
+	// 回避
+	int dashIndex = 0;
+	debugParame_.Register("Distance", dashDistance_, dashIndex++, "Dash");
+	debugParame_.Register("Time", dashTime_, dashIndex++, "Dash");
+	debugParame_.Register("SecondScale", secondDashScale_, dashIndex++, "Dash");
+	debugParame_.Register("InvincibleTime", dashInvincibleTime_, dashIndex++, "Dash");
+	debugParame_.Register("ChainWindow", dashChainWindow_, dashIndex++, "Dash");
+	debugParame_.Register("Cooldown", dashCooldown_, dashIndex++, "Dash");
 	debugParame_.RegisterWorld("", modelComponent_.worldTransform_);
 
 	int index = 0;
@@ -128,12 +137,31 @@ void Player::Update() {
 		damageFlashTimer_ -= FpsCounter::GetDeltaTime();
 	}
 
+	// 回避の受付・待ちの時間（一時停止中は止める）
+	if (!GamePause::IsPaused()) {
+		UpdateDashTimers(FpsCounter::GetGameDeltaTime());
+	}
+
 	if (IsRushing()) {
 		// 突進中は他の操作をしない
 		UpdateRush();
 	} else if (!canControl_ || GamePause::IsPaused()) {
 		// 演出中は動かない（突進のマーカーも出さない）
 		rushTarget_ = nullptr;
+		// 演出が始まったら回避もやめる
+		if (!canControl_) {
+			isDashing_ = false;
+			isDashQueued_ = false;
+		}
+	} else if (isDashing_) {
+		// 回避中は撃たない・突進しない（次の回避の入力だけ受け付ける）
+		if (inputCommand_->IsCommandActive("Dash") && dashCount_ == 1) {
+			isDashQueued_ = true;
+		}
+		UpdateDash();
+	} else if (inputCommand_->IsCommandActive("Dash") && CanDash()) {
+		// 回避
+		StartDash();
 	} else {
 		// 移動
 		Move();
@@ -245,6 +273,109 @@ void Player::UpdateEffects() {
 	GameEffect::UpdateLoop(rushAuraEffect_, "RushAura", IsRushDash(), bodyPos);
 	// 連鎖の軌跡
 	GameEffect::UpdateLoop(chainTrailEffect_, "ChainTrail", IsChainDash(), bodyPos);
+	// 回避中の残像
+	GameEffect::UpdateLoop(dashTrailEffect_, "ChainTrail", isDashing_, bodyPos);
+}
+
+bool Player::GetInputDir(Vector3& dir) const {
+	// スティックが倒れていれば、その向き
+	Vector2 stick = GetLeftStick();
+	float stickLength = std::sqrt(stick.x * stick.x + stick.y * stick.y);
+	if (stickLength > stickDeadZone_) {
+		dir = { stick.x / stickLength, 0.0f, stick.y / stickLength };
+		return true;
+	}
+
+	// キーボード
+	dir = { 0.0f,0.0f,0.0f };
+	if (inputCommand_->IsCommandActive("MoveUp")) { dir.z += 1.0f; }
+	if (inputCommand_->IsCommandActive("MoveDown")) { dir.z -= 1.0f; }
+	if (inputCommand_->IsCommandActive("MoveLeft")) { dir.x -= 1.0f; }
+	if (inputCommand_->IsCommandActive("MoveRight")) { dir.x += 1.0f; }
+	if (dir.x == 0.0f && dir.z == 0.0f) { return false; }
+	dir.Normalize();
+	return true;
+}
+
+bool Player::CanDash() const {
+	// 使い切った後の待ち中はできない
+	if (dashCooldownTimer_ > 0.0f) { return false; }
+	// 1回目か、2回目の受付中ならできる
+	if (dashCount_ == 0) { return true; }
+	return dashCount_ == 1 && dashChainTimer_ > 0.0f;
+}
+
+void Player::StartDash() {
+	// 入力の向きへ。入力がなければ向いている方へ
+	if (!GetInputDir(dashDir_)) {
+		dashDir_ = GetForward();
+	}
+
+	// 2回目は倍率を掛ける
+	bool isSecond = (dashCount_ == 1);
+	currentDashDistance_ = dashDistance_ * (isSecond ? secondDashScale_ : 1.0f);
+	dashCount_++;
+	dashChainTimer_ = 0.0f;
+	isDashQueued_ = false;
+
+	dashStartPos_ = GetPos();
+	dashTimer_ = 0.0f;
+	isDashing_ = true;
+	dashInvincibleTimer_ = dashInvincibleTime_;
+
+	// 回避する向きを向く
+	targetRotateY_ = std::atan2(dashDir_.x, dashDir_.z);
+	modelComponent_.worldTransform_.transform_.rotate.y = targetRotateY_;
+
+	// 足元から砂埃
+	GameEffect::Play("RushDust", dashStartPos_);
+}
+
+void Player::UpdateDash() {
+	dashTimer_ += FpsCounter::GetGameDeltaTime();
+
+	// 最初に一気に進んで、最後はゆっくり止まる
+	float t = (dashTime_ > 0.0f) ? BossUtility::Clamp01(dashTimer_ / dashTime_) : 1.0f;
+	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+	Vector3 move = dashDir_ * (currentDashDistance_ * BossUtility::EaseOutCubic(t));
+	pos.x = dashStartPos_.x + move.x;
+	pos.z = dashStartPos_.z + move.z;
+
+	if (t < 1.0f) { return; }
+
+	// 終わり
+	isDashing_ = false;
+	if (dashCount_ >= 2) {
+		// 2回使い切ったので、しばらく待つ
+		dashCount_ = 0;
+		dashCooldownTimer_ = dashCooldown_;
+	} else {
+		// 2回目を受け付ける
+		dashChainTimer_ = dashChainWindow_;
+		// 途中で押されていたら、すぐ2回目
+		if (isDashQueued_) {
+			StartDash();
+		}
+	}
+}
+
+void Player::UpdateDashTimers(float deltaTime) {
+	// 回避の無敵
+	if (dashInvincibleTimer_ > 0.0f) {
+		dashInvincibleTimer_ -= deltaTime;
+	}
+	// 使い切った後の待ち
+	if (dashCooldownTimer_ > 0.0f) {
+		dashCooldownTimer_ -= deltaTime;
+	}
+	// 2回目の受付（回避中は減らさない。過ぎたら1回目からやり直せる）
+	if (!isDashing_ && dashCount_ == 1) {
+		dashChainTimer_ -= deltaTime;
+		if (dashChainTimer_ <= 0.0f) {
+			dashChainTimer_ = 0.0f;
+			dashCount_ = 0;
+		}
+	}
 }
 
 void Player::ResetToStart() {
@@ -262,6 +393,14 @@ void Player::ResetToStart() {
 	chainCount_ = 0;
 	hitStopState_ = HitStopState::kNone;
 	hitStopTimer_ = 0.0f;
+
+	// 回避もやめる
+	isDashing_ = false;
+	isDashQueued_ = false;
+	dashCount_ = 0;
+	dashChainTimer_ = 0.0f;
+	dashCooldownTimer_ = 0.0f;
+	dashInvincibleTimer_ = 0.0f;
 
 	modelComponent_.Update();
 }

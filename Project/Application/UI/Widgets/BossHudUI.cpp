@@ -9,9 +9,12 @@
 
 using namespace GameEngine;
 
-BossHudUI::BossHudUI(Boss* boss, uint32_t texture, uint32_t lefNameTexture, uint32_t raiNameTexture, uint32_t senNameTexture) {
+BossHudUI::BossHudUI(Boss* boss, uint32_t texture, uint32_t lefNameTexture, uint32_t raiNameTexture, uint32_t senNameTexture,
+	uint32_t lowerRightTriangle, uint32_t upperLeftTriangle) {
 	boss_ = boss;
 	texture_ = texture;
+	lowerRightTriangle_ = lowerRightTriangle;
+	upperLeftTriangle_ = upperLeftTriangle;
 
 	// パラメータ機能
 	debugParame_ = std::make_unique<DebugParameter>("BossHud");
@@ -24,6 +27,7 @@ BossHudUI::BossHudUI(Boss* boss, uint32_t texture, uint32_t lefNameTexture, uint
 	debugParame_->Register("FreezeBarHeight", freezeBarHeight_, index++, "Layout");
 	debugParame_->Register("RowGap", rowGap_, index++, "Layout");
 	debugParame_->Register("FrameThickness", frameThickness_, index++, "Layout");
+	debugParame_->Register("Slant", slant_, index++, "Layout");
 	debugParame_->Register("SpriteAnchor", spriteAnchor_, index++, "Layout");
 	index = 0;
 	debugParame_->Register("EffectDelay", effectDelay_, index++, "Effect");
@@ -173,16 +177,48 @@ void BossHudUI::SetName(GameEngine::Sprite* sprite, float barLeft, float barTop)
 }
 
 void BossHudUI::InitGauge(Gauge& gauge) {
-	gauge.frame = std::make_unique<Sprite>();
-	gauge.back = std::make_unique<Sprite>();
-	gauge.effect = std::make_unique<Sprite>();
-	gauge.fill = std::make_unique<Sprite>();
+	InitSlant(gauge.frame);
+	InitSlant(gauge.back);
+	InitSlant(gauge.effect);
+	InitSlant(gauge.fill);
+}
 
-	// 白い画像に色を乗せて使う
-	gauge.frame->textureHandle_ = texture_;
-	gauge.back->textureHandle_ = texture_;
-	gauge.effect->textureHandle_ = texture_;
-	gauge.fill->textureHandle_ = texture_;
+void BossHudUI::InitSlant(Slant& slant) {
+	slant.left = std::make_unique<Sprite>();
+	slant.mid = std::make_unique<Sprite>();
+	slant.right = std::make_unique<Sprite>();
+
+	// 白い画像に色を乗せて使う（両端は三角の画像）
+	slant.left->textureHandle_ = lowerRightTriangle_;
+	slant.mid->textureHandle_ = texture_;
+	slant.right->textureHandle_ = upperLeftTriangle_;
+}
+
+void BossHudUI::SetSlant(Slant& slant, float bottomLeft, float top, float width, float height, const Vector4& color) {
+	// 上の辺が下の辺より右にずれる量
+	float shift = slant_ * height;
+	width = (std::max)(width, 0.0f);
+
+	// 左の三角：左下の角から右上へ斜めに上がる
+	SetRect(slant.left.get(), bottomLeft, top, shift, height, color);
+	// 真ん中の四角
+	SetRect(slant.mid.get(), bottomLeft + shift, top, (std::max)(width - shift, 0.0f), height, color);
+	// 右の三角：右下の角から右上へ斜めに上がる
+	SetRect(slant.right.get(), bottomLeft + (std::max)(width, shift), top, shift, height, color);
+
+	// 長さが0の時は端も出さない
+	if (width <= 0.0f) {
+		slant.left->size_ = { 0.0f,0.0f };
+		slant.right->size_ = { 0.0f,0.0f };
+		slant.left->Update();
+		slant.right->Update();
+	}
+}
+
+void BossHudUI::DrawSlant(const Slant& slant) {
+	renderQueue_->SubmitSprite(slant.left.get());
+	renderQueue_->SubmitSprite(slant.mid.get());
+	renderQueue_->SubmitSprite(slant.right.get());
 }
 
 void BossHudUI::UpdateGauge(Gauge& gauge, float left, float top, float width, float height,
@@ -213,11 +249,14 @@ void BossHudUI::UpdateGauge(Gauge& gauge, float left, float top, float width, fl
 	gauge.prevRatio = ratio;
 
 	// -- 配置 --
+	// 傾いた線がHPバーから凍結ゲージまでつながるように、HPバーの左下の角を基準にして、下の段ほど左へずらす
+	float anchorBottom = topY_ + hpBarHeight_;
+	float bottomLeft = left - slant_ * ((top + height) - anchorBottom);
 	float t = frameThickness_;
-	SetRect(gauge.frame.get(), left - t, top - t, width + t * 2.0f, height + t * 2.0f, frameColor_);
-	SetRect(gauge.back.get(), left, top, width, height, backColor_);
-	SetRect(gauge.effect.get(), left, top, width * gauge.effectRatio, height, effectColor_);
-	SetRect(gauge.fill.get(), left, top, width * ratio, height, fillColor);
+	SetSlant(gauge.frame, bottomLeft - t - slant_ * t, top - t, width + t * 2.0f, height + t * 2.0f, frameColor_);
+	SetSlant(gauge.back, bottomLeft, top, width, height, backColor_);
+	SetSlant(gauge.effect, bottomLeft, top, width * gauge.effectRatio, height, effectColor_);
+	SetSlant(gauge.fill, bottomLeft, top, width * ratio, height, fillColor);
 }
 
 void BossHudUI::SetRect(GameEngine::Sprite* sprite, float left, float top, float width, float height, const Vector4& color) {
@@ -235,8 +274,8 @@ void BossHudUI::DrawGauge(const Gauge& gauge) {
 	if (!gauge.isVisible) { return; }
 
 	// 奥から順に描画
-	renderQueue_->SubmitSprite(gauge.frame.get());
-	renderQueue_->SubmitSprite(gauge.back.get());
-	renderQueue_->SubmitSprite(gauge.effect.get());
-	renderQueue_->SubmitSprite(gauge.fill.get());
+	DrawSlant(gauge.frame);
+	DrawSlant(gauge.back);
+	DrawSlant(gauge.effect);
+	DrawSlant(gauge.fill);
 }

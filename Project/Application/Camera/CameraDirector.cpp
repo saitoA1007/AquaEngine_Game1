@@ -91,7 +91,7 @@ void CameraDirector::UpdateFraming(float deltaTime, const Vector3& rotate) {
 	}
 
 	// 凍った柱も写す（凍っていない柱は入れない。突進中は入れない）
-	if (pillarManager_ && !player_->IsRushing()) {
+	if (isIncludeFrozenPillars_ && pillarManager_ && !player_->IsRushing()) {
 		for (const IcePillar* pillar : pillarManager_->GetPillars()) {
 			if (!pillar->IsFrozen()) { continue; }
 			const Vector3& pillarPos = pillar->GetGroundPos();
@@ -526,6 +526,7 @@ void CameraDirector::RegisterParam() {
 	debugParame_.Register("PlayerBoxSize", playerBoxSize_, index++, subGroup);
 	debugParame_.Register("EnemyBoxSize", enemyBoxSize_, index++, subGroup);
 	debugParame_.Register("PillarBoxSize", pillarBoxSize_, index++, subGroup);
+	debugParame_.Register("IncludeFrozenPillars", isIncludeFrozenPillars_, index++, subGroup);
 	debugParame_.Register("BoxHeight", frameBoxHeight_, index++, subGroup);
 	debugParame_.Register("MinDistance", frameMinDistance_, index++, subGroup);
 	debugParame_.Register("MaxDistance", frameMaxDistance_, index++, subGroup);

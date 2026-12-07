@@ -10,6 +10,9 @@
 #include "Application/Boss/Boss.h"
 #include "Application/UI/Widgets/BossHudUI.h"
 #include "Application/UI/Widgets/HpContainer.h"
+#include "Application/UI/Widgets/PlayerHpUI.h"
+#include "Application/UI/Widgets/ControlsHudUI.h"
+#include "Application/UI/Widgets/MinimapUI.h"
 #include "Application/UI/Widgets/RushPromptUI.h"
 #include "Application/Camera/CameraDirector.h"
 #include "Application/Effect/BossMovieEffect.h"
@@ -89,6 +92,11 @@ private:
 	/// </summary>
 	void UpdateSkip();
 
+	/// <summary>
+	/// キーボード・マウス・パッドのどれかのボタンが押されているか
+	/// </summary>
+	bool IsAnyButtonHeld() const;
+
 private: // シーン機能
 
 	// -- メインカメラ --
@@ -141,7 +149,13 @@ private: // シーン機能
 	BossHudUI* bossHud_ = nullptr;
 
 	// プレイヤーのHP
-	HpContainer* playerHp_ = nullptr;
+	PlayerHpUI* playerHp_ = nullptr;
+
+	// 右下の操作説明
+	ControlsHudUI* controlsHud_ = nullptr;
+
+	// 左下のミニマップ
+	MinimapUI* minimap_ = nullptr;
 
 	// 突進できる時の表示
 	RushPromptUI* rushPrompt_ = nullptr;
