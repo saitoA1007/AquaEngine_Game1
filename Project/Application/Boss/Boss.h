@@ -293,6 +293,8 @@ private:
 	void UpdatePillarThrow();
 	// 槍投げで、i本目の槍を持つ位置（ボスの頭の上に横に並べる）
 	Vector3 GetThrowHoldPos(int32_t index) const;
+	// 槍を投げる位置（ボスの前、プレイヤーの体の高さ。backDistanceだけ後ろへ引く）
+	Vector3 GetThrowLaunchPos(const Vector3& dir, float backDistance) const;
 	// 槍投げで持っている槍を全部砕く（攻撃が途中で止まった時）
 	void ReleaseThrowPillars();
 
@@ -670,13 +672,19 @@ private:
 	float pillarHoldHeight_ = 6.0f;      // ボスのどれだけ上で持つか
 	float pillarHoldSpacing_ = 4.0f;     // 持っている槍同士の間隔
 	float pillarAimTime_ = 0.7f;         // 1本ごとの狙う時間（予告の線が溜まる時間）
-	float pillarThrowSpeed_ = 40.0f;     // 飛ぶ速さ
+	float pillarThrowSpeed_ = 80.0f;     // 飛ぶ速さ
+	float pillarLaunchHeight_ = 1.2f;    // 投げる高さ（地面から。プレイヤーの体の高さくらい）
+	float pillarLaunchForward_ = 2.0f;   // 投げる位置の、ボスからの前の距離
+	float pillarLaunchMoveTime_ = 0.35f; // 投げる位置へ下ろして、横に倒すまでの時間
+	float pillarPullBackTime_ = 0.15f;   // 投げる直前に後ろへ引く時間（引き始めで狙いが決まる）
+	float pillarPullBackDistance_ = 1.5f; // 投げる直前に後ろへ引く距離
 	float pillarThrowLineWidth_ = 1.5f;  // 予告の線の幅
 	float pillarThrowLineLength_ = 40.0f; // 予告の線の長さ
 	float pillarThrowRecoveryTime_ = 0.8f; // 硬直
 	float pillarThrowCooldown_ = 1.5f;   // 次の攻撃まで
 	std::vector<IcePillar*> throwPillars_; // 持っている槍
 	int32_t throwIndex_ = 0;             // 次に投げる槍の番号
+	Vector3 pillarThrowDir_ = { 0.0f,0.0f,1.0f }; // 槍を投げる向き（横だけ）
 
 	// -- 凍結 --
 	// 凍結ゲージ

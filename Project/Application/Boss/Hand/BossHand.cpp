@@ -1126,6 +1126,8 @@ void BossHand::FireBullet(const Vector3& position, const Vector3& direction, flo
 	desc.homingTurnSpeed = homingTurnSpeed;
 	desc.homingTime = homingTime;
 	desc.groundHeight = param_->groundHeight;
+	desc.wallCenter = arenaCenter_;
+	desc.wallRadius = arenaRadius_;
 
 	gameObjectManager_->AddObject<EnemyBullet>(models_.bullet, player_, desc);
 	GameSound::Play("handShot");

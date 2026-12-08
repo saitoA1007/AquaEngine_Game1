@@ -20,9 +20,9 @@
             "EnemyBoxSize": 2.0,
             "FovY": 0.5299999713897705,
             "IncludeFrozenPillars": false,
-            "Margin": 7.289999961853027,
+            "Margin": 9.0,
             "MaxDistance": 150.72999572753906,
-            "MinDistance": 17.809999465942383,
+            "MinDistance": 17.5,
             "PillarBoxSize": 2.259999990463257,
             "PlayerBoxSize": 2.0,
             "Speed": 3.0

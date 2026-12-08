@@ -17,7 +17,7 @@ Mine::Mine(const BossModels& models, const Vector3& startPosition, const Vector3
 	startPosition_ = startPosition;
 
 	// 地雷は平べったくして、最初は投げた位置に置く
-	mineModel_.worldTransform_.Initialize({ {param_.scale, param_.scale * 0.3f, param_.scale},{0.0f,0.0f,0.0f},startPosition_ });
+	mineModel_.worldTransform_.Initialize({ {param_.scale, param_.scale, param_.scale},{0.0f,0.0f,0.0f},startPosition_ });
 	mineModel_.materialData_->color = armingColor_;
 
 	// 爆発は最初は小さくしておく

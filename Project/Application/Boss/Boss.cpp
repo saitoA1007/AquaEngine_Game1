@@ -1477,15 +1477,11 @@ void Boss::UpdatePillarThrow() {
 
 	case AttackStep::kAction:
 	{
-		// 持つ位置をボスに合わせる
-		for (int32_t i = 0; i < static_cast<int32_t>(throwPillars_.size()); i++) {
-			throwPillars_[i]->SetHoldPos(GetThrowHoldPos(i));
-		}
-
 		// 途中で砕かれた槍は飛ばす
 		int32_t count = static_cast<int32_t>(throwPillars_.size());
 		while (throwIndex_ < count && !throwPillars_[throwIndex_]->IsHeld()) {
 			throwIndex_++;
+			attackSubTimer_ = 0.0f;
 		}
 		// 全部投げたら硬直へ
 		if (throwIndex_ >= count) {
@@ -1494,20 +1490,53 @@ void Boss::UpdatePillarThrow() {
 			break;
 		}
 
-		// 1本ずつ、狙う線を出してから投げる（狙いは投げる瞬間に決める）
+		// 持つ位置をボスに合わせる（今から投げる槍以外）
+		for (int32_t i = 0; i < count; i++) {
+			if (i != throwIndex_) {
+				throwPillars_[i]->SetHoldPos(GetThrowHoldPos(i));
+			}
+		}
+
+		// 1本ずつ、体の高さまで下ろして横に倒し、少し後ろへ引いてからまっすぐ投げる
 		IcePillar* pillar = throwPillars_[throwIndex_];
+		bool isStart = (attackSubTimer_ <= 0.0f);
 		attackSubTimer_ += deltaTime;
-		Vector3 from = pillar->GetCenter();
-		Vector3 target = player_ ? player_->GetBodyCenter() : GetPlayerGroundPos();
-		Vector3 lineDir = BossUtility::DirectionXZ(from, target, attackDir_);
-		indicator_.SetRect({ from.x, groundHeight_, from.z }, lineDir, pillarThrowLineLength_, pillarThrowLineWidth_);
+
+		// 後ろへ引き始めるまでは、プレイヤーの方を狙い続ける（引き始めで狙いが決まる）
+		float pullBackStart = (std::max)(pillarAimTime_ - pillarPullBackTime_, 0.0f);
+		if (isStart || attackSubTimer_ < pullBackStart) {
+			pillarThrowDir_ = BossUtility::DirectionXZ(GetPos(), GetPlayerGroundPos(), pillarThrowDir_);
+		}
+
+		// 後ろへ引く量
+		float pullBackRate = 1.0f;
+		if (pillarPullBackTime_ > 0.0f) {
+			pullBackRate = BossUtility::Clamp01((attackSubTimer_ - pullBackStart) / pillarPullBackTime_);
+		}
+		Vector3 launchPos = GetThrowLaunchPos(pillarThrowDir_, pillarPullBackDistance_ * BossUtility::EaseOutCubic(pullBackRate));
+
+		// 頭の上から投げる位置へ下ろす
+		if (isStart) {
+			pillar->MoveHoldPos(launchPos, pillarLaunchMoveTime_);
+		} else {
+			pillar->SetHoldPos(launchPos);
+		}
+
+		// 下ろしながら横に倒して、先をプレイヤーの方へ向ける
+		float tiltRate = 1.0f;
+		if (pillarLaunchMoveTime_ > 0.0f) {
+			tiltRate = BossUtility::Clamp01(attackSubTimer_ / pillarLaunchMoveTime_);
+		}
+		pillar->SetAim(pillarThrowDir_, BossUtility::EaseOutCubic(tiltRate));
+
+		// 飛んでくる線の予告
+		indicator_.SetRect({ launchPos.x, groundHeight_, launchPos.z }, pillarThrowDir_, pillarThrowLineLength_, pillarThrowLineWidth_);
 		indicator_.SetProgress(BossUtility::Clamp01(attackSubTimer_ / pillarAimTime_));
 		indicator_.Show();
 
 		if (attackSubTimer_ >= pillarAimTime_) {
-			Vector3 dir = target - from;
-			dir.Normalize();
-			pillar->Throw(dir, pillarThrowSpeed_);
+			// 横にまっすぐ飛ばす（壁に当たったら砕ける）
+			pillar->Throw(pillarThrowDir_, pillarThrowSpeed_, arenaCenter_, arenaRadius_);
 			throwIndex_++;
 			attackSubTimer_ = 0.0f;
 			indicator_.Hide();
@@ -1538,6 +1567,13 @@ Vector3 Boss::GetThrowHoldPos(int32_t index) const {
 	float offset = (static_cast<float>(index) - center) * pillarHoldSpacing_;
 	Vector3 pos = GetPos();
 	return { pos.x + right.x * offset, pos.y + pillarHoldHeight_, pos.z + right.z * offset };
+}
+
+Vector3 Boss::GetThrowLaunchPos(const Vector3& dir, float backDistance) const {
+	// ボスの前の、プレイヤーの体の高さ。引いた分だけボスの方へ下げる
+	Vector3 pos = GetPos();
+	float forward = pillarLaunchForward_ - backDistance;
+	return { pos.x + dir.x * forward, groundHeight_ + pillarLaunchHeight_, pos.z + dir.z * forward };
 }
 
 void Boss::ReleaseThrowPillars() {
@@ -1711,6 +1747,8 @@ void Boss::FireBullet(const Vector3& position, const Vector3& direction) {
 	desc.lifeTime = shotLifeTime_;
 	desc.scale = shotScale_;
 	desc.groundHeight = groundHeight_;
+	desc.wallCenter = arenaCenter_;
+	desc.wallRadius = arenaRadius_;
 
 	gameObjectManager_->AddObject<EnemyBullet>(models_.bullet, player_, desc);
 	GameSound::Play("handShot");
@@ -1911,6 +1949,11 @@ void Boss::RegisterParam() {
 	debugParame_.Register("HoldSpacing", pillarHoldSpacing_, index++, subGroup);
 	debugParame_.Register("AimTime", pillarAimTime_, index++, subGroup);
 	debugParame_.Register("Speed", pillarThrowSpeed_, index++, subGroup);
+	debugParame_.Register("LaunchHeight", pillarLaunchHeight_, index++, subGroup);
+	debugParame_.Register("LaunchForward", pillarLaunchForward_, index++, subGroup);
+	debugParame_.Register("LaunchMoveTime", pillarLaunchMoveTime_, index++, subGroup);
+	debugParame_.Register("PullBackTime", pillarPullBackTime_, index++, subGroup);
+	debugParame_.Register("PullBackDistance", pillarPullBackDistance_, index++, subGroup);
 	debugParame_.Register("LineWidth", pillarThrowLineWidth_, index++, subGroup);
 	debugParame_.Register("LineLength", pillarThrowLineLength_, index++, subGroup);
 	debugParame_.Register("RecoveryTime", pillarThrowRecoveryTime_, index++, subGroup);

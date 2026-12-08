@@ -8,7 +8,7 @@ namespace GameEngine { class EffectObject; }
 
 class PlayerBullet : public GameEngine::IGameObject {
 public:
-	PlayerBullet(GameEngine::Model* model, const Vector3& position, const Vector3& direction, float speed, float lifeTime, float scale);
+	PlayerBullet(GameEngine::Model* model, const Vector3& position, const Vector3& direction, float speed, float lifeTime, float scale, const Vector3& wallCenter, float wallRadius);
 	~PlayerBullet();
 
 	// 初期化処理
@@ -41,4 +41,9 @@ private:
 
 	// 残りの寿命(秒)
 	float lifeTime_ = 0.0f;
+
+	// 壁の真ん中
+	Vector3 wallCenter_ = { 0.0f,0.0f,0.0f };
+	// 壁の半径（これより外に出たら壁に当たって消える）
+	float wallRadius_ = 1000.0f;
 };

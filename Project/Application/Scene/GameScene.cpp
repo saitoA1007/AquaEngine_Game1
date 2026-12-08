@@ -99,7 +99,7 @@ GameScene::GameScene() {
 	bossModels.handAnimationsL = &handAnimationsL_;
 	bossModels.bullet = modelManager_->GetNameByModel("BossBullet.obj");
 	bossModels.sphere = modelManager_->GetNameByModel("sphere.obj");
-	bossModels.mine = modelManager_->GetNameByModel("cube.obj");
+	bossModels.mine = modelManager_->GetNameByModel("Mine.obj");
 	bossModels.rangeCircle = modelManager_->GetNameByModel("sphere.obj");
 	bossModels.rangeRect = modelManager_->GetNameByModel("cube.obj");
 	boss_ = gameObjectManager_->AddObject<Boss>(bossModels, gameObjectManager_, player_);

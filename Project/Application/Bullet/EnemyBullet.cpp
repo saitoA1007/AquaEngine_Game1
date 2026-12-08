@@ -87,6 +87,12 @@ void EnemyBullet::Update() {
 		if (pos.y < desc_.groundHeight) {
 			Destroy();
 		}
+
+		// 壁に当たったら砕ける
+		if (BossUtility::DistanceXZ(pos, desc_.wallCenter) >= desc_.wallRadius) {
+			GameEffect::Play("BulletHit", pos);
+			Destroy();
+		}
 	}
 
 	// 進む方向を向かせる

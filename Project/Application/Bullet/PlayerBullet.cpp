@@ -9,11 +9,13 @@
 
 using namespace GameEngine;
 
-PlayerBullet::PlayerBullet(GameEngine::Model* model, const Vector3& position, const Vector3& direction, float speed, float lifeTime, float scale) : modelComponent_(model) {
+PlayerBullet::PlayerBullet(GameEngine::Model* model, const Vector3& position, const Vector3& direction, float speed, float lifeTime, float scale, const Vector3& wallCenter, float wallRadius) : modelComponent_(model) {
 
 	direction_ = direction;
 	speed_ = speed;
 	lifeTime_ = lifeTime;
+	wallCenter_ = wallCenter;
+	wallRadius_ = wallRadius;
 
 	// 進む方向を向かせる
 	float rotateY = std::atan2(direction_.x, direction_.z);
@@ -73,6 +75,15 @@ void PlayerBullet::Update() {
 	// 寿命が切れたら消える
 	lifeTime_ -= deltaTime;
 	if (lifeTime_ <= 0.0f) {
+		Destroy();
+	}
+
+	// 壁に当たったら砕ける
+	const Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+	float dx = pos.x - wallCenter_.x;
+	float dz = pos.z - wallCenter_.z;
+	if (std::sqrt(dx * dx + dz * dz) >= wallRadius_) {
+		GameEffect::Play("BulletHit", pos);
 		Destroy();
 	}
 

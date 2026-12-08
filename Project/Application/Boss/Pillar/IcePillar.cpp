@@ -135,6 +135,10 @@ void IcePillar::Update() {
 		if (GetThrownCenter().y <= param_->groundHeight || throwMoved_ >= param_->throwMaxDistance) {
 			Break();
 		}
+		// 柱の先が壁に着いたら砕ける
+		else if (BossUtility::DistanceXZ(GetThrownTipPos(), wallCenter_) >= wallRadius_) {
+			Break();
+		}
 		break;
 	}
 
@@ -289,13 +293,30 @@ void IcePillar::StartPull(const Vector3& holdPos, float pullTime) {
 	landingCollider_.SetActive(false);
 }
 
-void IcePillar::Throw(const Vector3& dir, float speed) {
+void IcePillar::MoveHoldPos(const Vector3& holdPos, float moveTime) {
+	if (state_ != State::kPulled) { return; }
+	// 今いる位置から、新しい位置へ動き直す
+	stateTimer_ = 0.0f;
+	pullStartPos_ = modelComponent_.worldTransform_.transform_.translate;
+	holdPos_ = holdPos;
+	pullTime_ = moveTime;
+}
+
+void IcePillar::SetAim(const Vector3& dir, float tiltRate) {
+	if (state_ != State::kPulled) { return; }
+	rotateY_ = BossUtility::DirectionToRotateY(dir);
+	rotateX_ = param_->throwPitch * tiltRate;
+}
+
+void IcePillar::Throw(const Vector3& dir, float speed, const Vector3& wallCenter, float wallRadius) {
 	if (state_ != State::kPulled) { return; }
 	state_ = State::kThrown;
 	stateTimer_ = 0.0f;
 	throwDir_ = dir;
 	throwSpeed_ = speed;
 	throwMoved_ = 0.0f;
+	wallCenter_ = wallCenter;
+	wallRadius_ = wallRadius;
 
 	// 柱の先を飛ぶ向きへ向ける
 	rotateY_ = BossUtility::DirectionToRotateY(dir);
@@ -311,6 +332,13 @@ Vector3 IcePillar::GetThrownCenter() const {
 	const Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
 	float halfLength = param_->centerHeight * param_->scale * param_->heightScale;
 	return pos + throwDir_ * halfLength;
+}
+
+Vector3 IcePillar::GetThrownTipPos() const {
+	// 根元から、飛ぶ向きに柱の長さだけ進んだ所
+	const Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
+	float length = param_->modelHeight * param_->scale * param_->heightScale;
+	return pos + throwDir_ * length;
 }
 
 Vector3 IcePillar::GetCenter() const {

@@ -446,7 +446,7 @@ void Player::Shoot() {
 	Vector3 shootPos = GetBodyCenter() + forward * shootOffset_;
 
 	// 弾を生成
-	gameObjectManager_->AddObject<PlayerBullet>(bulletModel_, shootPos, forward, bulletSpeed_, bulletLifeTime_, bulletScale_);
+	gameObjectManager_->AddObject<PlayerBullet>(bulletModel_, shootPos, forward, bulletSpeed_, bulletLifeTime_, bulletScale_, arenaCenter_, arenaRadius_);
 	GameEffect::Play("MuzzleFlash", shootPos);
 	GameSound::Play("playerShot");
 

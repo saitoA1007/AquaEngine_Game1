@@ -96,7 +96,7 @@
             "ThrowHeight": 2.0,
             "ThrowInterval": 0.5,
             "TriggerRadius": 1.5,
-            "WindupTime": 0.6499999761581421
+            "WindupTime": 1.0
         },
         "Move": {
             "AfterMoveInterval": 0.30000001192092896,
@@ -189,8 +189,13 @@
             "Count": 3,
             "HoldHeight": 6.0,
             "HoldSpacing": 4.0,
+            "LaunchForward": 2.0,
+            "LaunchHeight": 1.2000000476837158,
+            "LaunchMoveTime": 0.3499999940395355,
             "LineLength": 40.0,
             "LineWidth": 1.5,
+            "PullBackDistance": 1.5,
+            "PullBackTime": 0.15000000596046448,
             "PullTime": 0.800000011920929,
             "Rate": 0.20000000298023224,
             "RecoveryTime": 0.800000011920929,

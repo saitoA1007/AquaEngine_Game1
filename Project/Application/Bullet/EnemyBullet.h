@@ -37,6 +37,10 @@ public:
 		bool isAimHeight = true;
 		// 地面の高さ（これより下に行ったら消える）
 		float groundHeight = -1000.0f;
+		// 壁の真ん中
+		Vector3 wallCenter = { 0.0f,0.0f,0.0f };
+		// 壁の半径（これより外に出たら壁に当たって消える）
+		float wallRadius = 1000.0f;
 	};
 
 	EnemyBullet(GameEngine::Model* model, const Player* target, const Desc& desc);

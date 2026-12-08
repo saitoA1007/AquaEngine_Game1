@@ -143,11 +143,27 @@ public:
 	void SetHoldPos(const Vector3& holdPos) { holdPos_ = holdPos; }
 
 	/// <summary>
+	/// 持たれる位置を、今の位置から時間をかけて動かす（投げる位置へ下ろす時）
+	/// </summary>
+	/// <param name="holdPos">新しく持たれる位置</param>
+	/// <param name="moveTime">着くまでの時間</param>
+	void MoveHoldPos(const Vector3& holdPos, float moveTime);
+
+	/// <summary>
+	/// 持たれている間に、先を狙う向きへ向けて横に倒す
+	/// </summary>
+	/// <param name="dir">狙う向き</param>
+	/// <param name="tiltRate">倒れ具合(0で立ったまま、1で横倒し)</param>
+	void SetAim(const Vector3& dir, float tiltRate);
+
+	/// <summary>
 	/// 投げられる（まっすぐ飛んで、プレイヤーか地面に当たるか、遠くまで飛んだら砕ける）
 	/// </summary>
 	/// <param name="dir">飛ぶ向き</param>
 	/// <param name="speed">飛ぶ速さ</param>
-	void Throw(const Vector3& dir, float speed);
+	/// <param name="wallCenter">壁の真ん中</param>
+	/// <param name="wallRadius">壁の半径（柱の先がここまで来たら砕ける）</param>
+	void Throw(const Vector3& dir, float speed, const Vector3& wallCenter, float wallRadius);
 	// 凍結ゲージの溜まり具合(0~1)
 	float GetFreezeRate() const;
 	// 解けるまでの残り時間の割合(0~1)
@@ -170,6 +186,8 @@ private:
 
 	// 投げられて飛んでいる時の、柱の真ん中の位置
 	Vector3 GetThrownCenter() const;
+	// 投げられて飛んでいる時の、柱の先の位置
+	Vector3 GetThrownTipPos() const;
 
 	// 弾が当たった
 	void OnCollision(const GameEngine::CollisionResult& result);
@@ -221,6 +239,10 @@ private:
 	float throwSpeed_ = 40.0f;
 	// 飛んだ距離
 	float throwMoved_ = 0.0f;
+	// 壁の真ん中
+	Vector3 wallCenter_ = { 0.0f,0.0f,0.0f };
+	// 壁の半径
+	float wallRadius_ = 1000.0f;
 
 	// -- 凍結 --
 	// 凍っているか
