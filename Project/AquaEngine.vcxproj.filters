@@ -838,9 +838,6 @@
     <ClCompile Include="Application\Camera\CameraShake.cpp">
       <Filter>Application\Camera</Filter>
     </ClCompile>
-    <ClCompile Include="Application\Scene\TitleScene.cpp">
-      <Filter>Application\Scene</Filter>
-    </ClCompile>
     <ClCompile Include="Application\UI\Effects\ScreenFlashUI.cpp">
       <Filter>Application\UI\Effects</Filter>
     </ClCompile>
@@ -1653,9 +1650,6 @@
     </ClInclude>
     <ClInclude Include="Application\Camera\CameraShake.h">
       <Filter>Application\Camera</Filter>
-    </ClInclude>
-    <ClInclude Include="Application\Scene\TitleScene.h">
-      <Filter>Application\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Application\UI\Effects\ScreenFlashUI.h">
       <Filter>Application\UI\Effects</Filter>
