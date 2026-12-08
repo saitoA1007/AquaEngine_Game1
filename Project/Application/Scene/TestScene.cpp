@@ -80,7 +80,7 @@ void TestScene::Update() {
 
 void TestScene::DebugUpdate() {
 #ifdef USE_IMGUI
-	auto* light = renderQueue_->GetLightManager();
+	//auto* light = renderQueue_->GetLightManager();
 
 	ImGui::Begin("test");
 
