@@ -249,6 +249,9 @@
     <Filter Include="Application\Boss\Piller">
       <UniqueIdentifier>{6c6cd1cb-686e-4440-a11e-5278180ab196}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Application\Common">
+      <UniqueIdentifier>{340e023c-b745-46f0-81b5-4203b075eeb8}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
@@ -891,6 +894,9 @@
     </ClCompile>
     <ClCompile Include="Application\UI\Widgets\SealStoneGaugeUI.cpp">
       <Filter>Application\UI\Widgets</Filter>
+    </ClCompile>
+    <ClCompile Include="Application\Common\FullScreen.cpp">
+      <Filter>Application\Common</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1707,6 +1713,18 @@
     </ClInclude>
     <ClInclude Include="Application\UI\Widgets\SealStoneGaugeUI.h">
       <Filter>Application\UI\Widgets</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Common\FullScreen.h">
+      <Filter>Application\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Common\GamePause.h">
+      <Filter>Application\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Common\MovieCleanup.h">
+      <Filter>Application\Common</Filter>
+    </ClInclude>
+    <ClInclude Include="Application\Common\UiFade.h">
+      <Filter>Application\Common</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

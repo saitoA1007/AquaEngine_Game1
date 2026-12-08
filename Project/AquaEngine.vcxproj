@@ -188,6 +188,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\Camera\CameraDirector.cpp" />
     <ClCompile Include="Application\Camera\CameraShake.cpp" />
     <ClCompile Include="Application\Camera\TitleCamera.cpp" />
+    <ClCompile Include="Application\Common\FullScreen.cpp" />
     <ClCompile Include="Application\Demo\FructureDemo.cpp" />
     <ClCompile Include="Application\Demo\IceDemo.cpp" />
     <ClCompile Include="Application\Demo\PBRDemo.cpp">
@@ -646,6 +647,10 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\Camera\CameraDirector.h" />
     <ClInclude Include="Application\Camera\CameraShake.h" />
     <ClInclude Include="Application\Camera\TitleCamera.h" />
+    <ClInclude Include="Application\Common\FullScreen.h" />
+    <ClInclude Include="Application\Common\GamePause.h" />
+    <ClInclude Include="Application\Common\MovieCleanup.h" />
+    <ClInclude Include="Application\Common\UiFade.h" />
     <ClInclude Include="Application\Demo\FructureDemo.h" />
     <ClInclude Include="Application\Demo\IceDemo.h" />
     <ClInclude Include="Application\Demo\PBRDemo.h" />

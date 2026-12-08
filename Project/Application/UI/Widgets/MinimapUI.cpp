@@ -3,6 +3,7 @@
 #include "Application/Player/Player.h"
 #include "Application/Boss/Boss.h"
 #include "Application/Boss/Pillar/PillarManager.h"
+#include "Application/Stage/SealStone.h"
 #include "Application/Common/UiFade.h"
 
 #include <cmath>
@@ -44,6 +45,7 @@ MinimapUI::MinimapUI(const Player* player, Boss* boss, const PillarManager* pill
 	// アイコン
 	InitIcon(playerIcon_, textures_.arrow);
 	InitIcon(bossIcon_, textures_.dot);
+	InitIcon(sealStoneIcon_, textures_.dot);
 	InitIcon(handIcons_[0], textures_.dot);
 	InitIcon(handIcons_[1], textures_.dot);
 	RebuildPillars();
@@ -90,7 +92,8 @@ void MinimapUI::Update() {
 			HandController* controller = boss_->GetHandController();
 			for (int i = 0; i < 2; i++) {
 				BossHand* hand = controller ? controller->GetHand(static_cast<HandSide>(i)) : nullptr;
-				handIcons_[i].isVisible = hand && !hand->IsStun();
+				// 止めて隠している間（タイトル・チュートリアル）も出さない
+				handIcons_[i].isVisible = hand && hand->IsActive() && !hand->IsStun();
 				if (handIcons_[i].isVisible) {
 					SetIcon(handIcons_[i], hand->GetPos(), handSize_, handColor_);
 				}
@@ -100,6 +103,12 @@ void MinimapUI::Update() {
 			bossIcon_.isVisible = true;
 			SetIcon(bossIcon_, boss_->GetPos(), bossSize_, bossColor_);
 		}
+	}
+
+	// 封印石（見せている間だけ。ボスと同じ見た目）
+	sealStoneIcon_.isVisible = sealStone_ && sealStone_->IsVisible() && !sealStone_->IsBroken();
+	if (sealStoneIcon_.isVisible) {
+		SetIcon(sealStoneIcon_, sealStone_->GetRushPosition(), bossSize_, bossColor_);
 	}
 
 	// プレイヤー（向いている方へ矢じりを回す）
@@ -124,6 +133,7 @@ void MinimapUI::Draw() {
 		if (icon.isVisible) { renderQueue_->SubmitSprite(icon.sprite.get()); }
 	}
 	if (bossIcon_.isVisible) { renderQueue_->SubmitSprite(bossIcon_.sprite.get()); }
+	if (sealStoneIcon_.isVisible) { renderQueue_->SubmitSprite(sealStoneIcon_.sprite.get()); }
 	if (playerIcon_.isVisible) { renderQueue_->SubmitSprite(playerIcon_.sprite.get()); }
 }
 

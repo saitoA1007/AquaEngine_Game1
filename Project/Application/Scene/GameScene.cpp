@@ -11,6 +11,7 @@ using namespace GameEngine;
 #include "Application/Common/UiFade.h"
 #include "ParticleBehavior.h"
 #include "Application/Common/MovieCleanup.h"
+#include "Application/Common/FullScreen.h"
 #include "Application/Boss/Pillar/IcePillar.h"
 #include "FPSCounter.h"
 
@@ -170,6 +171,8 @@ GameScene::GameScene() {
 	minimapTextures.dot = textureManager_->GetHandleByName("MinimapDot.png");
 	minimapTextures.diamond = textureManager_->GetHandleByName("MinimapDiamond.png");
 	minimap_ = gameObjectManager_->AddObject<MinimapUI>(player_, boss_, pillarManager_.get(), minimapTextures);
+	// チュートリアルの封印石もミニマップに出す
+	minimap_->SetSealStone(sealStone_);
 
 	// ムービーで出す名前（暗転より下に出すので、閃光より先に作る）
 	movieName_ = gameObjectManager_->AddObject<MovieNameUI>(boss_, textureManager_->GetHandleByName("Name_RaiLef_Reveal.png"), textureManager_->GetHandleByName("Name_Sen_Reveal.png"));
@@ -258,6 +261,9 @@ void GameScene::Initialize() {
 }
 
 void GameScene::Update() {
+	// Release版は、起動して最初の更新でフルスクリーンにする
+	FullScreen::StartIfNeeded();
+
 	// 第2フェーズから始める時は、最初の更新でボスを第2フェーズの演出にする
 	if (isStartSecondPhase_) {
 		isStartSecondPhase_ = false;
@@ -794,9 +800,8 @@ void GameScene::StartTutorial() {
 	player_->SetExtraRushTarget(sealStone_);
 	UpdateFollowCamera();
 
-	// ボスの体力とミニマップは、本番まで出さない
+	// ボスの体力は、本番まで出さない
 	bossHud_->SetActive(false);
-	minimap_->SetActive(false);
 
 	// タイトルの暗転から、結果画面の暗転に持ち替えて明るくしていく
 	titleUI_->Hide();
@@ -866,7 +871,6 @@ void GameScene::UpdateTutorial() {
 			sealStone_->SetVisible(false);
 			player_->SetExtraRushTarget(nullptr);
 			bossHud_->SetActive(true);
-			minimap_->SetActive(true);
 			StartBattle();
 			flowState_ = FlowState::kStartBattle;
 		}

@@ -44,6 +44,8 @@ public:
 	bool IsFrozen() const { return isFrozen_; }
 	// 砕けたか
 	bool IsBroken() const { return isBroken_; }
+	// 見せているか
+	bool IsVisible() const { return isVisible_; }
 	// ゲージを出す位置（石の上）
 	Vector3 GetGaugePos() const;
 

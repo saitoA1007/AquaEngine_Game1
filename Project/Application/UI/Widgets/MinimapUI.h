@@ -9,6 +9,7 @@
 class Player;
 class Boss;
 class PillarManager;
+class SealStone;
 
 /// <summary>
 /// 左下に出すミニマップ
@@ -40,6 +41,9 @@ public:
 	// 追加の濃さを設定（ブレイクの演出中は消す）
 	void SetExtraAlpha(float alpha) { extraAlpha_ = alpha; }
 
+	// チュートリアルの封印石を設定（ボスと同じ見た目で出す）
+	void SetSealStone(const SealStone* sealStone) { sealStone_ = sealStone; }
+
 private:
 	// アイコン1つ分
 	struct Icon {
@@ -63,6 +67,8 @@ private:
 	const Player* player_ = nullptr;
 	Boss* boss_ = nullptr;
 	const PillarManager* pillarManager_ = nullptr;
+	// チュートリアルの封印石
+	const SealStone* sealStone_ = nullptr;
 	Textures textures_;
 
 	// パラメータ機能
@@ -74,6 +80,8 @@ private:
 	Icon playerIcon_;
 	// ボス
 	Icon bossIcon_;
+	// 封印石
+	Icon sealStoneIcon_;
 	// 手（左、右の順）
 	Icon handIcons_[2];
 	// 柱
