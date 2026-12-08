@@ -206,7 +206,7 @@ GameScene::GameScene() {
 	resultParame_.Apply();
 
 	// ムービーをスキップする長押しの溜まり具合（暗転より上に出す）
-	skipGauge_ = gameObjectManager_->AddObject<SkipGaugeUI>(textureManager_->GetHandleByName("PillarRingGauge.png"));
+	skipGauge_ = gameObjectManager_->AddObject<SkipGaugeUI>(textureManager_->GetHandleByName("PillarRingGauge.png"), textureManager_->GetHandleByName("SkipHoldText.png"));
 
 	// タイトルのカメラとUI（暗転を持っているので一番上に出す）
 	titleCamera_ = std::make_unique<TitleCamera>();
@@ -588,11 +588,18 @@ void GameScene::UpdateSkip() {
 		skipHoldTimer_ = 0.0f;
 		isSkipReady_ = false;
 		skipGauge_->SetRate(0.0f);
+		// ムービーが終わったら文字も消す（次のムービーでは、また押されるまで出さない）
+		skipGauge_->SetTextVisible(false);
 		return;
 	}
 
 	// どのボタンでも、長押しすればスキップ
 	bool isHold = IsAnyButtonHeld();
+
+	// 何か押されたら「ボタン長押しでスキップ」を出す（ムービーが終わるまで出しておく）
+	if (isHold) {
+		skipGauge_->SetTextVisible(true);
+	}
 	if (!isHold) {
 		// 離したら溜まりを戻す
 		isSkipReady_ = true;
@@ -631,10 +638,6 @@ bool GameScene::IsAnyButtonHeld() const {
 	// キーボード
 	for (int key = 0; key < 256; key++) {
 		if (input_->PushKey(static_cast<BYTE>(key))) { return true; }
-	}
-	// マウス
-	for (int button = 0; button < 8; button++) {
-		if (input_->PushMouse(button)) { return true; }
 	}
 	// パッドのボタン（十字キー・スタート・スティック押し込み・LB・RB・A・B・X・Yなど）
 	for (int bit = 0; bit < 16; bit++) {

@@ -96,7 +96,7 @@
             "ThrowHeight": 2.0,
             "ThrowInterval": 0.5,
             "TriggerRadius": 1.5,
-            "WindupTime": 1.0
+            "WindupTime": 1.5
         },
         "Move": {
             "AfterMoveInterval": 0.30000001192092896,

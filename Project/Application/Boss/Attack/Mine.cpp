@@ -41,6 +41,12 @@ Mine::Mine(const BossModels& models, const Vector3& startPosition, const Vector3
 	indicator_.SetCircle(position_, param_.explosionRadius * param_.landingMarkerRatio);
 	indicator_.SetProgress(0.0f);
 	indicator_.Show();
+
+	// 作られたフレームは更新より先に描かれることがあるので、ここで一度位置を反映しておく
+	// （しないと、予告の円や地雷がステージの真ん中に元の大きさで出てしまう）
+	mineModel_.Update();
+	explosionModel_.Update();
+	indicator_.Update();
 }
 
 Mine::~Mine() {
