@@ -85,7 +85,7 @@
         "Health": {
             "BreakDamage": 160.0,
             "BulletDamage": 2.0,
-            "MaxHp": 400.0
+            "MaxHp": 300.0
         },
         "PairShot": {
             "Count": 5,

@@ -214,7 +214,7 @@ GameScene::GameScene() {
 	titleTextures.white = whiteGH;
 	titleTextures.optionBar = textureManager_->GetHandleByName("ResultOptionBar.png");
 	titleTextures.cursor = textureManager_->GetHandleByName("ResultCursor.png");
-	titleTextures.logo = textureManager_->GetHandleByName("TitleLogo_Temp.png");
+	titleTextures.logo = textureManager_->GetHandleByName("TitleLogo.png");
 	titleTextures.labelStart = textureManager_->GetHandleByName("TitleLabel_Start.png");
 	titleTextures.labelQuit = textureManager_->GetHandleByName("TitleLabel_Quit.png");
 	titleUI_ = gameObjectManager_->AddObject<TitleUI>(inputCommand_, titleTextures);

@@ -519,7 +519,6 @@ void Player::StartRush() {
 
 void Player::BeginNextDash(bool canUsePillar) {
 	Vector3& pos = modelComponent_.worldTransform_.transform_.translate;
-	GameSound::Play("rushAttack");
 
 	// 凍った柱があれば、今いる場所から一番近い柱へ
 	IcePillar* pillar = (canUsePillar && pillarManager_) ? pillarManager_->FindNearestFrozen(pos, chainSearchDistance_) : nullptr;

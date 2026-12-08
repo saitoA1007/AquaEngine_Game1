@@ -102,14 +102,14 @@ private:
 	// -- 画像の大きさ（ピクセル） --
 	Vector2 screenSize_ = { 1280.0f,720.0f };
 	Vector2 barTextureSize_ = { 400.0f,64.0f };
-	Vector2 logoTextureSize_ = { 1024.0f,160.0f };
+	Vector2 logoTextureSize_ = { 1457.0f,480.0f };
 	Vector2 labelTextureSize_ = { 320.0f,64.0f };
 
 	// -- タイトルの文字 --
-	Vector2 titlePosition_ = { 640.0f,150.0f };
+	Vector2 titlePosition_ = { 640.0f,190.0f };
 	// 画像の何倍で出すか
-	float titleScale_ = 0.8f;
-	Vector4 titleColor_ = { 0.9f,0.96f,1.0f,1.0f };
+	float titleScale_ = 0.6f;
+	Vector4 titleColor_ = { 1.0f,1.0f,1.0f,1.0f };
 
 	// -- 選択肢 --
 	// 1つ目の選択肢の中心

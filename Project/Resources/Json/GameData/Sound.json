@@ -1,0 +1,42 @@
+{
+    "Sound": {
+        "BGM": {
+            "clearBGM": 1.0,
+            "defeatBGM": 1.0,
+            "firstPhaseBGM": 0.949999988079071,
+            "secondPhaseBGM": 1.0,
+            "titleBGM": 0.800000011920929
+        },
+        "BGMVolume": 0.5,
+        "MinInterval": 0.05000000074505806,
+        "SE": {
+            "bossBigExplosion": 1.2999999523162842,
+            "bossFreeze": 2.0,
+            "bossIceBreak": 2.5,
+            "bossIceBreak_Ring": 1.899999976158142,
+            "bossRoar": 1.100000023841858,
+            "cursor": 0.6000000238418579,
+            "decision": 0.699999988079071,
+            "enemyHit": 0.4000000059604645,
+            "fistAttack": 1.100000023841858,
+            "groundSlam": 1.2000000476837158,
+            "handShot": 0.6000000238418579,
+            "icePillarBreak": 1.2000000476837158,
+            "mineArm": 0.5,
+            "mineExplosion": 1.0,
+            "mineThrow": 0.75,
+            "pillarCrash": 0.800000011920929,
+            "pillarFreeze": 0.75,
+            "pillarLand": 1.2999999523162842,
+            "pillarLift": 0.5,
+            "pillarThrow": 1.0,
+            "pincerClap": 1.399999976158142,
+            "playerDash": 0.6000000238418579,
+            "playerHit": 0.8999999761581421,
+            "playerShot": 0.5,
+            "rushAttack": 0.699999988079071
+        },
+        "SEVolume": 1.2000000476837158,
+        "SceneName": "Game"
+    }
+}
