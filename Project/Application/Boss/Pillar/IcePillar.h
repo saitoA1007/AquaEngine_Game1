@@ -94,6 +94,12 @@ public:
 	void StartDrop(const Vector3& groundPos, float startDelay = 0.0f);
 
 	/// <summary>
+	/// 落とさずに、最初から刺さった状態で置く（揺れ・砂埃・音は出さない）
+	/// </summary>
+	/// <param name="groundPos">置く地面の位置</param>
+	void PlaceStanding(const Vector3& groundPos);
+
+	/// <summary>
 	/// 砕く（縮んで消える。落ちる前ならそのまま消える）
 	/// </summary>
 	void Break();

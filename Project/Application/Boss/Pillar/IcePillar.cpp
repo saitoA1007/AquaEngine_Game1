@@ -216,6 +216,18 @@ void IcePillar::StartDrop(const Vector3& groundPos, float startDelay) {
 	rotateY_ = dist(randomEngine);
 }
 
+void IcePillar::PlaceStanding(const Vector3& groundPos) {
+	// 落とす時と同じように中身を初期化してから、刺さった状態にする
+	StartDrop(groundPos, 0.0f);
+	modelComponent_.worldTransform_.transform_.translate = groundPos_;
+	state_ = State::kStanding;
+	stateTimer_ = 0.0f;
+
+	// 弾は受けるが、刺さった時のダメージは出さない
+	bodyCollider_.SetActive(true);
+	landingCollider_.SetActive(false);
+}
+
 void IcePillar::Break() {
 	// 落ちる前なら、そのまま消す
 	if (IsDropping()) {

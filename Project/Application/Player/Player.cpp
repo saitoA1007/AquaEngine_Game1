@@ -461,6 +461,10 @@ void Player::FindRushTarget() {
 	// 候補を集める
 	std::vector<IRushTarget*> targets;
 	boss_->GetRushTargets(targets);
+	// ボス以外の的も候補に入れる
+	if (extraRushTarget_) {
+		targets.push_back(extraRushTarget_);
+	}
 
 	// 凍っている相手の中で一番近いものを狙う
 	float nearest = rushMaxDistance_;

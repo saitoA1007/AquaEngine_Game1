@@ -29,6 +29,8 @@
 #include "Application/Camera/TitleCamera.h"
 #include "Application/Stage/IceFloor.h"
 #include "Application/Stage/SkyDome.h"
+#include "Application/Stage/SealStone.h"
+#include "Application/UI/Widgets/SealStoneGaugeUI.h"
 #include "Animator.h"
 
 #include <map>
@@ -145,6 +147,21 @@ private:
 	void SetBattleObjectsActive(bool isActive);
 
 	/// <summary>
+	/// 封印石の周りに柱を立てる（タイトルとチュートリアル用）
+	/// </summary>
+	void PlaceTutorialPillars();
+
+	/// <summary>
+	/// チュートリアルを始める（タイトルが真っ暗になった時。プレイヤーだけ出す）
+	/// </summary>
+	void StartTutorial();
+
+	/// <summary>
+	/// チュートリアルの更新（封印石を砕いたら、スロー→暗転→本番）
+	/// </summary>
+	void UpdateTutorial();
+
+	/// <summary>
 	/// BGMの更新（場面に合わせて曲を変えて、暗転に合わせて小さくする）
 	/// </summary>
 	void UpdateBgm();
@@ -206,10 +223,39 @@ private: // シーン機能
 	// 今の段階
 	enum class FlowState {
 		kTitle,       // タイトル
+		kTutorial,    // チュートリアル（封印石を砕くまで）
 		kStartBattle, // 本番を始めた直後（タイトルの暗転を外す）
 		kBattle,      // 本番
 	};
 	FlowState flowState_ = FlowState::kBattle;
+
+	// -- チュートリアル --
+	// 段階
+	enum class TutorialStep {
+		kFadeIn,  // 暗転から明るくする
+		kPlay,    // 遊んでいる（封印石を砕くまで）
+		kSlow,    // 砕いた瞬間のスロー
+		kFadeOut, // スローのまま暗転する
+	};
+	TutorialStep tutorialStep_ = TutorialStep::kFadeIn;
+	// 段階に入ってからの時間（実時間）
+	float tutorialTimer_ = 0.0f;
+	// 真ん中の封印石
+	SealStone* sealStone_ = nullptr;
+	// 封印石の凍結ゲージ
+	SealStoneGaugeUI* sealStoneGauge_ = nullptr;
+	// チュートリアルの調整値
+	GameEngine::DebugParameter tutorialParame_{ "Tutorial" };
+	// 明るくする時間
+	float tutorialFadeInTime_ = 0.6f;
+	// 砕いた後のスローの時間（実時間）と、時間の速さ
+	float tutorialSlowTime_ = 1.0f;
+	float tutorialSlowScale_ = 0.25f;
+	// スローのまま暗転する時間
+	float tutorialFadeOutTime_ = 0.8f;
+	// 封印石の周りに立てる柱の数と、封印石からの距離
+	int32_t tutorialPillarCount_ = 3;
+	float tutorialPillarRadius_ = 7.0f;
 	// タイトルのカメラ
 	std::unique_ptr<TitleCamera> titleCamera_;
 	// タイトルのUI

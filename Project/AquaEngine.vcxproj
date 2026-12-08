@@ -211,6 +211,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\Scene\TitleScene.cpp" />
     <ClCompile Include="Application\Scene\Transition\Fade.cpp" />
     <ClCompile Include="Application\Stage\IceFloor.cpp" />
+    <ClCompile Include="Application\Stage\SealStone.cpp" />
     <ClCompile Include="Application\Stage\SkyDome.cpp" />
     <ClCompile Include="Application\UI\Effects\DamageVignetteUI.cpp" />
     <ClCompile Include="Application\UI\Effects\DimmerUI.cpp" />
@@ -229,6 +230,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\UI\Widgets\PlayerHpUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\ResultUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\RushPromptUI.cpp" />
+    <ClCompile Include="Application\UI\Widgets\SealStoneGaugeUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\SkipGaugeUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\TimeUI.cpp" />
     <ClCompile Include="Application\UI\Widgets\TitleUI.cpp" />
@@ -660,6 +662,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\Scene\TitleScene.h" />
     <ClInclude Include="Application\Scene\Transition\Fade.h" />
     <ClInclude Include="Application\Stage\IceFloor.h" />
+    <ClInclude Include="Application\Stage\SealStone.h" />
     <ClInclude Include="Application\Stage\SkyDome.h" />
     <ClInclude Include="Application\UI\Effects\DamageVignetteUI.h" />
     <ClInclude Include="Application\UI\Effects\DimmerUI.h" />
@@ -678,6 +681,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\UI\Widgets\PlayerHpUI.h" />
     <ClInclude Include="Application\UI\Widgets\ResultUI.h" />
     <ClInclude Include="Application\UI\Widgets\RushPromptUI.h" />
+    <ClInclude Include="Application\UI\Widgets\SealStoneGaugeUI.h" />
     <ClInclude Include="Application\UI\Widgets\SkipGaugeUI.h" />
     <ClInclude Include="Application\UI\Widgets\TimeUI.h" />
     <ClInclude Include="Application\UI\Widgets\TitleUI.h" />

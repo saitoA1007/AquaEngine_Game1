@@ -40,6 +40,12 @@ public:
 	void BreakAll();
 
 	/// <summary>
+	/// 落とさずに、最初から刺さった状態の柱を1本置く（チュートリアル用）
+	/// </summary>
+	/// <param name="pos">置く地面の位置</param>
+	void PlaceStanding(const Vector3& pos);
+
+	/// <summary>
 	/// 全部の柱をすぐに消す（ムービーに入る時）
 	/// </summary>
 	void ClearAll();

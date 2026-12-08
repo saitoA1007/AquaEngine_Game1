@@ -113,6 +113,9 @@ GameScene::GameScene() {
 	player_->SetPillarManager(pillarManager_.get());
 	pillarManager_->SetBoss(boss_);
 
+	// 真ん中の封印石（チュートリアルで砕くと、ボス戦が始まる）
+	sealStone_ = gameObjectManager_->AddObject<SealStone>(modelManager_->GetNameByModel("SealStone.obj"), modelManager_->GetNameByModel("SealStone_Ice.obj"));
+
 	// 氷の床（下にあるステージの床を、氷越しに見せる）
 	iceFloor_ = gameObjectManager_->AddObject<IceFloor>(modelManager_->GetNameByModel("ArenaFloor.obj"));
 
@@ -152,6 +155,9 @@ GameScene::GameScene() {
 
 	// 柱の凍結ゲージ
 	pillarGauge_ = gameObjectManager_->AddObject<PillarGaugeUI>(pillarManager_.get(), mainCamera_.get(), textureManager_->GetHandleByName("PillarRingGauge.png"));
+	// 封印石の凍結ゲージ（ボスの凍結ゲージと同じ見た目で、石の頭上に出す）
+	sealStoneGauge_ = gameObjectManager_->AddObject<SealStoneGaugeUI>(sealStone_, mainCamera_.get(), textureManager_->GetHandleByName("white2x2.png"),
+		textureManager_->GetHandleByName("HudTriangle_LowerRight.png"), textureManager_->GetHandleByName("HudTriangle_UpperLeft.png"));
 	playerHp_->SetCurrentHp(player_->GetHp());
 
 	// 右下の操作説明（パッドとキーボードで絵を切り替える）
@@ -227,9 +233,22 @@ GameScene::GameScene() {
 	debugParame_.Register("IsAutoLookAt", isAutoLookAt_, index++);
 	debugParame_.Apply();
 
+	// チュートリアルの調整値
+	index = 0;
+	tutorialParame_.Register("FadeInTime", tutorialFadeInTime_, index++);
+	tutorialParame_.Register("SlowTime", tutorialSlowTime_, index++);
+	tutorialParame_.Register("SlowScale", tutorialSlowScale_, index++);
+	tutorialParame_.Register("FadeOutTime", tutorialFadeOutTime_, index++);
+	tutorialParame_.Register("PillarCount", tutorialPillarCount_, index++);
+	tutorialParame_.Register("PillarRadius", tutorialPillarRadius_, index++);
+	tutorialParame_.Apply();
+
 	// タイトルから始める時は、プレイヤー・ボス・手を止めて隠す
 	if (isTitle) {
 		EnterTitle();
+	} else {
+		// リトライの時は、封印石は出さない
+		sealStone_->SetVisible(false);
 	}
 }
 
@@ -647,6 +666,10 @@ void GameScene::EnterTitle() {
 	// HUDは消しておく
 	UiFade::SetAlpha(0.0f);
 
+	// 封印石の周りに柱を立てておく（タイトルから見えている）
+	sealStone_->SetVisible(true);
+	PlaceTutorialPillars();
+
 	// タイトルを出す
 	titleUI_->Show();
 }
@@ -663,9 +686,9 @@ void GameScene::UpdateTitle() {
 
 		TitleUI::Choice choice = titleUI_->ConsumeChoice();
 		if (choice == TitleUI::Choice::kStart) {
-			// 真っ暗になったので、本番を始める
-			StartBattle();
-			flowState_ = FlowState::kStartBattle;
+			// 真っ暗になったので、チュートリアルを始める
+			StartTutorial();
+			flowState_ = FlowState::kTutorial;
 		} else if (choice == TitleUI::Choice::kQuit) {
 			// アプリを閉じる
 			PostQuitMessage(0);
@@ -673,9 +696,14 @@ void GameScene::UpdateTitle() {
 		break;
 	}
 
+	case FlowState::kTutorial:
+		UpdateTutorial();
+		break;
+
 	case FlowState::kStartBattle:
-		// ボスの暗転に切り替わったので、タイトルの暗転を外す
+		// ボスの暗転に切り替わったので、タイトルとチュートリアルの暗転を外す
 		titleUI_->Hide();
+		result_->SetBlackAlpha(0.0f);
 		UpdateFollowCamera();
 		cameraDirector_->Update(mainCamera_.get());
 		flowState_ = FlowState::kBattle;
@@ -706,6 +734,9 @@ void GameScene::SetBattleObjectsActive(bool isActive) {
 	if (hands) {
 		static_cast<IGameObject*>(hands->GetHand(HandSide::kLeft))->SetActive(isActive);
 		static_cast<IGameObject*>(hands->GetHand(HandSide::kRight))->SetActive(isActive);
+		// 止めている間は、弾を受ける当たり判定も切る
+		hands->GetHand(HandSide::kLeft)->SetBodyColliderActive(isActive);
+		hands->GetHand(HandSide::kRight)->SetBodyColliderActive(isActive);
 	}
 }
 
@@ -717,6 +748,9 @@ void GameScene::UpdateBgm() {
 		// タイトル。スタートを選んだら暗転と一緒に小さくする
 		bgm = "titleBGM";
 		fade = titleUI_->GetBlackAlpha();
+	} else if (flowState_ == FlowState::kTutorial) {
+		// チュートリアルの間は、BGMを鳴らさない
+		bgm = "";
 	} else if (resultState_ == ResultState::kShowing || resultState_ == ResultState::kFadeOut || resultState_ == ResultState::kHide) {
 		// 結果の画面。選んだら暗転と一緒に小さくする
 		bgm = (resultType_ == ResultUI::Type::kClear) ? "clearBGM" : "defeatBGM";
@@ -741,4 +775,105 @@ void GameScene::UpdateBgm() {
 
 	GameSound::PlayBGM(bgm);
 	GameSound::SetBGMFade(fade);
+}
+
+void GameScene::PlaceTutorialPillars() {
+	// 封印石を中心に、等間隔で立てる
+	Vector3 center = sealStone_->GetRushPosition();
+	for (int32_t i = 0; i < tutorialPillarCount_; i++) {
+		float angle = 6.2831853f * static_cast<float>(i) / static_cast<float>((std::max)(tutorialPillarCount_, 1)) + 1.5707963f;
+		Vector3 pos = { center.x + std::cos(angle) * tutorialPillarRadius_, 0.0f, center.z + std::sin(angle) * tutorialPillarRadius_ };
+		pillarManager_->PlaceStanding(pos);
+	}
+}
+
+void GameScene::StartTutorial() {
+	// プレイヤーだけ出す（ボスと手は、封印石を砕くまで隠したまま）
+	player_->SetActive(true);
+	player_->ResetToStart();
+	player_->SetExtraRushTarget(sealStone_);
+	UpdateFollowCamera();
+
+	// ボスの体力とミニマップは、本番まで出さない
+	bossHud_->SetActive(false);
+	minimap_->SetActive(false);
+
+	// タイトルの暗転から、結果画面の暗転に持ち替えて明るくしていく
+	titleUI_->Hide();
+	result_->SetBlackAlpha(1.0f);
+	tutorialStep_ = TutorialStep::kFadeIn;
+	tutorialTimer_ = 0.0f;
+}
+
+void GameScene::UpdateTutorial() {
+	tutorialParame_.ApplyIfDirty();
+
+	// スローでも同じ速さで進むように実時間で数える
+	tutorialTimer_ += FpsCounter::GetDeltaTime();
+
+	// カメラはプレイヤーに付いていく
+	UpdateFollowCamera();
+
+	switch (tutorialStep_) {
+	case TutorialStep::kFadeIn:
+	{
+		// 暗転から明るくして、HUDも一緒に出す
+		float rate = (tutorialFadeInTime_ > 0.0f) ? (std::min)(tutorialTimer_ / tutorialFadeInTime_, 1.0f) : 1.0f;
+		result_->SetBlackAlpha(1.0f - rate);
+		UiFade::SetAlpha(rate);
+		player_->SetCanControl(true);
+		if (rate >= 1.0f) {
+			tutorialStep_ = TutorialStep::kPlay;
+			tutorialTimer_ = 0.0f;
+		}
+		break;
+	}
+
+	case TutorialStep::kPlay:
+		UiFade::SetAlpha(1.0f);
+		player_->SetCanControl(true);
+
+		// 封印石を砕いたらスローにする
+		if (sealStone_->IsBroken()) {
+			tutorialStep_ = TutorialStep::kSlow;
+			tutorialTimer_ = 0.0f;
+		}
+		break;
+
+	case TutorialStep::kSlow:
+		// ほかの処理が時間の速さを戻しても、スローのままにする
+		UiFade::SetAlpha(1.0f);
+		FpsCounter::SetTimeScale(tutorialSlowScale_);
+		if (tutorialTimer_ >= tutorialSlowTime_) {
+			tutorialStep_ = TutorialStep::kFadeOut;
+			tutorialTimer_ = 0.0f;
+		}
+		break;
+
+	case TutorialStep::kFadeOut:
+	{
+		// スローのまま暗転する
+		FpsCounter::SetTimeScale(tutorialSlowScale_);
+		float rate = (tutorialFadeOutTime_ > 0.0f) ? (std::min)(tutorialTimer_ / tutorialFadeOutTime_, 1.0f) : 1.0f;
+		result_->SetBlackAlpha(rate);
+		UiFade::SetAlpha(1.0f - rate);
+
+		// 真っ暗になったら、片付けて本番を始める
+		if (rate >= 1.0f) {
+			FpsCounter::SetTimeScale(1.0f);
+			MovieCleanup::Request();
+			pillarManager_->ClearAll();
+			sealStone_->SetVisible(false);
+			player_->SetExtraRushTarget(nullptr);
+			bossHud_->SetActive(true);
+			minimap_->SetActive(true);
+			StartBattle();
+			flowState_ = FlowState::kStartBattle;
+		}
+		break;
+	}
+
+	default:
+		break;
+	}
 }

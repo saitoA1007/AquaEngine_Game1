@@ -108,6 +108,14 @@ void PillarManager::StartRain() {
 	}
 }
 
+void PillarManager::PlaceStanding(const Vector3& pos) {
+	IcePillar* pillar = FindFreePillar();
+	if (!pillar) { return; }
+	spawnCount_++;
+	pillar->SetSpawnOrder(spawnCount_);
+	pillar->PlaceStanding(pos);
+}
+
 void PillarManager::BreakAll() {
 	for (IcePillar* pillar : pillars_) {
 		pillar->Break();

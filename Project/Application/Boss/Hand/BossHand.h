@@ -376,6 +376,10 @@ public:
 	void FinishAppearance();
 	// 見えなくする（ボスの死亡演出で、本体と一緒に消える）
 	void SetHidden(bool isHidden) { isHidden_ = isHidden; }
+
+	// 弾を受ける当たり判定を出すか（タイトル・チュートリアルで隠している間は切る。
+	// 止めている間は当たり判定が原点に残って、弾を吸ってしまうため）
+	void SetBodyColliderActive(bool isActive) { bodyCollider_.SetActive(isActive); }
 	// 凍結ゲージを取得
 	const FreezeGauge& GetFreezeGauge() const { return freezeGauge_; }
 	// HPを取得

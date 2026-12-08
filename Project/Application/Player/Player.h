@@ -53,6 +53,9 @@ public:
 	/// </summary>
 	void SetPillarManager(PillarManager* pillarManager) { pillarManager_ = pillarManager; }
 
+	// ボス以外の突進の的を設定（チュートリアルの封印石。nullptrで外す）
+	void SetExtraRushTarget(IRushTarget* target) { extraRushTarget_ = target; }
+
 	// 最後の相手（手かボス）へ飛んでいるところか、当たった後のスロー中か（カメラが寄る）
 	// （柱を連鎖した時だけ。柱を使わずに直行した時はfalse）
 	bool IsFinalFocus() const { return isChainFinish_ && (isFinalDash_ || (IsRushing() && hitStopState_ != HitStopState::kNone)); }
@@ -214,6 +217,8 @@ private:
 	Boss* boss_ = nullptr;
 	// 今狙える相手（一番近い凍った相手）
 	IRushTarget* rushTarget_ = nullptr;
+	// ボス以外の突進の的
+	IRushTarget* extraRushTarget_ = nullptr;
 	// 突進の状態
 	RushState rushState_ = RushState::kNone;
 	// 状態の経過時間

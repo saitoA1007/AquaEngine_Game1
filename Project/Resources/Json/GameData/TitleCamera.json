@@ -1,0 +1,14 @@
+{
+    "TitleCamera": {
+        "Center": [
+            0.0,
+            0.0,
+            0.0
+        ],
+        "Distance": 52.27000045776367,
+        "Height": 43.91999816894531,
+        "LookAtHeight": 2.0,
+        "OrbitSpeed": 0.15000000596046448,
+        "SceneName": "Game"
+    }
+}
