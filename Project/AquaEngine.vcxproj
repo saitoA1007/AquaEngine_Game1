@@ -182,7 +182,6 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Application\Boss\Hand\HandController.cpp" />
     <ClCompile Include="Application\Boss\Pillar\IcePillar.cpp" />
     <ClCompile Include="Application\Boss\Pillar\PillarManager.cpp" />
-    <ClCompile Include="Application\Bullet\Bullet.cpp" />
     <ClCompile Include="Application\Bullet\EnemyBullet.cpp" />
     <ClCompile Include="Application\Bullet\PlayerBullet.cpp" />
     <ClCompile Include="Application\Camera\CameraDirector.cpp" />
@@ -641,7 +640,6 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Application\Boss\Hand\HandController.h" />
     <ClInclude Include="Application\Boss\Pillar\IcePillar.h" />
     <ClInclude Include="Application\Boss\Pillar\PillarManager.h" />
-    <ClInclude Include="Application\Bullet\Bullet.h" />
     <ClInclude Include="Application\Bullet\EnemyBullet.h" />
     <ClInclude Include="Application\Bullet\PlayerBullet.h" />
     <ClInclude Include="Application\Camera\CameraDirector.h" />

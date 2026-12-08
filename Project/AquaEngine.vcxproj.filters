@@ -781,9 +781,6 @@
     <ClCompile Include="Application\Player\Player.cpp">
       <Filter>Application\Player</Filter>
     </ClCompile>
-    <ClCompile Include="Application\Bullet\Bullet.cpp">
-      <Filter>Application\Bullet</Filter>
-    </ClCompile>
     <ClCompile Include="Application\Boss\Boss.cpp">
       <Filter>Application\Boss</Filter>
     </ClCompile>
@@ -1590,9 +1587,6 @@
     <ClInclude Include="EngineSource\Common\ParallelFor.h" />
     <ClInclude Include="Application\Player\Player.h">
       <Filter>Application\Player</Filter>
-    </ClInclude>
-    <ClInclude Include="Application\Bullet\Bullet.h">
-      <Filter>Application\Bullet</Filter>
     </ClInclude>
     <ClInclude Include="Application\Boss\BossModels.h">
       <Filter>Application\Boss</Filter>
