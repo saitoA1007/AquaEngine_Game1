@@ -36,6 +36,8 @@ public:
 
 	// 結果の画面のぼかしの強さを設定(0~1)
 	void SetResultBlurRate(float rate) { resultBlurRate_ = rate; }
+	// 画面のぼかしだけ更新する（カメラを動かさないタイトルでも、前のシーンのぼかしを残さないため）
+	void UpdateBlurOnly() { UpdateRoarBlur(); }
 
 	/// <summary>
 	/// 突進のカメラを全部やめて、すぐに演出カメラにする（暗転してムービーに切り替えた瞬間）

@@ -684,6 +684,10 @@ void GameScene::UpdateTitle() {
 	// タイトルの間はHUDを消しておく
 	UiFade::SetAlpha(0.0f);
 
+	// 結果の画面のぼかしが残らないように切る（ぼかしの処理はシーンをまたいで残るため）
+	cameraDirector_->SetResultBlurRate(0.0f);
+	cameraDirector_->UpdateBlurOnly();
+
 	switch (flowState_) {
 	case FlowState::kTitle:
 	{

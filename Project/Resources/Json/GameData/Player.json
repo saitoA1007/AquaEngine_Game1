@@ -17,12 +17,26 @@
             "Speed": 20.0
         },
         "Chain": {
-            "ChainDamageRate": 0.25,
+            "ChainDamageRate": 0.20000000298023224,
             "ChainDashTime": 0.15000000596046448,
             "ChainSearchDistance": 100.0,
             "DirectDashTimeScale": 0.699999988079071,
             "DoubleBreakBonus": 1.5,
             "FinalDashTimeScale": 0.3499999940395355
+        },
+        "Damage": {
+            "FlashAlpha": 0.699999988079071,
+            "FlashTime": 0.44999998807907104,
+            "Shake": 0.3499999940395355,
+            "ShakeTime": 0.20000000298023224
+        },
+        "Dash": {
+            "ChainWindow": 0.5,
+            "Cooldown": 0.6000000238418579,
+            "Distance": 6.0,
+            "InvincibleTime": 0.20000000298023224,
+            "SecondScale": 1.0,
+            "Time": 0.18000000715255737
         },
         "Health": {
             "BlinkSpeed": 15.0,

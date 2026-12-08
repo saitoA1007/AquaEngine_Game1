@@ -23,6 +23,11 @@
         },
         "Common": {
             "ArenaMargin": 1.5,
+            "AttachOffset": [
+                5.5,
+                3.0,
+                0.5
+            ],
             "AttackRadius": 1.2000000476837158,
             "BodyRadius": 2.6500000953674316,
             "BulletLifeTime": 5.0,
@@ -62,17 +67,25 @@
             "FreezeDuration": 10.0,
             "Gauge": {
                 "DecayDelay": 5.0,
-                "DecaySpeed": 8.5,
-                "HitAmount": 5.0,
+                "DecaySpeed": 7.5,
+                "HitAmount": 8.0,
                 "Max": 100.0,
                 "Stage1Ratio": 0.33000001311302185,
                 "Stage2Ratio": 0.6600000262260437
             }
         },
+        "GroundPunch": {
+            "FallSpeed": 50.0,
+            "RaiseHeight": 4.0,
+            "RecoveryTime": 0.800000011920929,
+            "Shake": 0.800000011920929,
+            "ShakeTime": 0.3499999940395355,
+            "WindupTime": 0.800000011920929
+        },
         "Health": {
             "BreakDamage": 160.0,
             "BulletDamage": 2.0,
-            "MaxHp": 300.0
+            "MaxHp": 400.0
         },
         "PairShot": {
             "Count": 5,
@@ -85,6 +98,7 @@
             "RaiseHeight": 4.0,
             "RecoveryTime": 1.0,
             "SwingTime": 0.15000000596046448,
+            "WaitTime": 3.0,
             "WindupTime": 0.800000011920929
         },
         "Pincer": {
@@ -139,8 +153,12 @@
             "FallSpeed": 40.0,
             "Height": 6.0,
             "HitTime": 0.15000000596046448,
+            "LandShake": 0.5,
+            "LandShakeTime": 0.25,
             "Radius": 3.0,
             "RecoveryTime": 0.800000011920929,
+            "ShakeMax": 0.3499999940395355,
+            "ShakeSpeed": 45.0,
             "TrackRatio": 0.699999988079071,
             "TrackSpeed": 8.0,
             "WindupTime": 1.2000000476837158
