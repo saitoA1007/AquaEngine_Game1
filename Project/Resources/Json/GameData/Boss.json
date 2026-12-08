@@ -230,7 +230,7 @@
         },
         "Shot": {
             "Cooldown": 1.2000000476837158,
-            "Count": 10,
+            "Count": 8,
             "Interval": 0.5,
             "LifeTime": 5.0,
             "MuzzleOffset": [

@@ -17,10 +17,10 @@
         "Framing": {
             "AspectRatio": 2.388000011444092,
             "BoxHeight": 3.059999942779541,
-            "EnemyBoxSize": 2.0,
+            "EnemyBoxSize": 3.0,
             "FovY": 0.5299999713897705,
             "IncludeFrozenPillars": false,
-            "Margin": 9.0,
+            "Margin": 8.5,
             "MaxDistance": 150.72999572753906,
             "MinDistance": 17.5,
             "PillarBoxSize": 2.259999990463257,
